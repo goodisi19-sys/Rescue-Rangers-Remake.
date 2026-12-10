@@ -4,7 +4,7 @@
 Two images are produced from ``engine/campaign.s`` and ``engine/fixed.s``:
 
 * bank 13 code at $A000-$BFFF (8 KiB available, tables live below $A000);
-* fixed-bank stubs at $FEC0-$FFF9 (314 bytes of 0xFF padding; the installer
+* fixed-bank stubs at $FEDF-$FFDF (257 bytes of exact PAL 0xFF padding; the installer
   verifies every byte before writing).
 
 The assembler is the project-local ``tools/asm6502.py``; no external toolchain
@@ -21,8 +21,8 @@ from pathlib import Path
 from asm6502 import AssemblyError, assemble
 from engine_pack import CODE_BASE, screen_address
 
-FIXED_BASE = 0xFEC0
-FIXED_END = 0xFFFA  # reset/NMI/IRQ vectors
+FIXED_BASE = 0xFEDF
+FIXED_END = 0xFFE0  # exclusive; original bytes resume here
 ENGINE_BANK = 13
 SLOT_BASE = 33
 

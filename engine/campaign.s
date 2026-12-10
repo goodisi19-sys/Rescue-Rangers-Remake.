@@ -304,6 +304,8 @@ eng_stage_of:
 ; Output: A = page 0..191 with C=0; C=1 when the address is not an engine slot.
 ; ---------------------------------------------------------------------------
 eng_screen_lookup:
+        lda AREA
+        bne .none
         jsr eng_screen_slot
         bcs .none
         jsr eng_screen_page
