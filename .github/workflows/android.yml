@@ -66,6 +66,20 @@ jobs:
           godot --headless --path . --script res://tests/restaurant.gd 2>&1 | tee /tmp/restaurant.log
           grep -q 'RESTAURANT TESTS PASSED' /tmp/restaurant.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/restaurant.log; then exit 1; fi
+      - name: Capture actual game frames
+        run: |
+          set -o pipefail
+          mkdir -p build/visual
+          command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb xauth)
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/visual_capture.gd 2>&1 | tee /tmp/visual.log
+          grep -q 'VISUAL CAPTURE PASSED' /tmp/visual.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/visual.log; then exit 1; fi
+          test "$(find build/visual -name '*.png' | wc -l)" -eq 4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescue-runtime-screenshots
+          path: build/visual/*.png
+          if-no-files-found: error
       - name: Export ARM64 debug APK
         run: |
           mkdir -p build
