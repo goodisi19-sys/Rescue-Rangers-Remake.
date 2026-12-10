@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/goodisi19-sys/Rescue-Rangers-Remake.` (the trailing dot is part of the name)
 Working branch: `expansion/deepseek-native-engine`
-Last code commit at handoff: `ca02c07` (this document is committed on top of it; use `git log -1` on the branch for the current head)
+Last code commit at handoff: `dba9ae9` (this document is committed on top of it; use `git log -1` on the branch for the current head)
 Pull request: https://github.com/goodisi19-sys/Rescue-Rangers-Remake./pull/15
 Stacked on: PR #14 (`expansion/codex-native-playthrough`), which is stacked on #12/#11/#10. Base of this PR: `expansion/original-nes`.
 
@@ -50,7 +50,13 @@ boss segments and the campaign finish.
    (entry, bonus exit, return spawn), checkpoints from `C` markers, and every
    config points object/prize streams at a single `0xFF` terminator so an
    expansion segment never inherits stage-1 enemies.
-9. **Shared route modules** — `tools/pal_segment_routes.py` and
+9. **Actors and bosses** — `engine/actors.s` and `tools/actor_pack.py` provide
+   nine mechanisms, four boss phase machines, player/boss HP and
+   invulnerability, AABB collisions, published rects/forces, ammo recovery and
+   boss-exit trigger kind 4.  `tools/sim_actors.py` and `tools/test_actors.py`
+   verify every mechanism and fight synthetically.  Native sprite/collision
+   wiring is the remaining blocker (see `design/ACTORS_AND_BOSSES.md`).
+10. **Shared route modules** — `tools/pal_segment_routes.py` and
    `tools/pal_segment_table.py` were cherry-picked from
    `expansion/chatgpt-development` (authorship preserved). A regression test
    checks the packed segments against their encoded edge table (34 edges, 24
@@ -109,7 +115,9 @@ original engine cannot yet see layout rows in bank 10 or screen pages in banks
 8-9. This is the single blocker for a real playthrough. Do not claim a playable
 campaign until it is removed.
 
-Also unfinished: boss activation (stage flags exist, no consumer), the ending
+Actor/boss behaviour exists and is synthetically verified, but the native
+sprite, collision and thrown-object hooks are not traced yet, so no real boss
+fight is claimed.  Also unfinished: boss activation (stage flags exist, no consumer), the ending
 sequence (the finish trigger restarts the console), checkpoints beyond
 segment-level native respawn, music per segment (config byte 19 is packed),
 Android integration of the dispatcher, and device verification.

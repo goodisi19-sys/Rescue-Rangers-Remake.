@@ -131,6 +131,25 @@ Layout rows address engine screen slots `33..40` (virtual addresses
 screen reader still computes its own address, so the screen-read hook is not
 installed yet.
 
+## Actors, bosses and mechanisms
+
+The actor runtime (`engine/actors.s`, `tools/actor_pack.py`) extends the engine
+with nine mechanisms and four boss fights.  It is table-driven, bound to native
+rows, keeps a guarded state block at `$0680-$06BF`, publishes collision rects
+and forces for the native adapter and opens boss exits through trigger kind 4.
+See `design/ACTORS_AND_BOSSES.md` for the data format, behaviours and the
+adapter contract.
+
+## Review fixes (PR #17)
+
+* route capacity is one coherent 255-step limit (eight-page screen table,
+  config split at 128 records per bank, installer split);
+* the last segment keeps its authored boundary exit and targets the `$FF`
+  finish sentinel instead of finishing on entry;
+* `fx_tick` preserves A/X/Y/P and the PRG bank across the actor and trigger
+  calls; a synthetic bank-2 probe asserts it;
+* configs keep the verified template CHR banks instead of zeroing them.
+
 ## Toolchain
 
 | Tool | Purpose |
