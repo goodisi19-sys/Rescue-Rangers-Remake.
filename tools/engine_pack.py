@@ -124,7 +124,7 @@ def _entry_spawn(bundle, screen_id):
     return 24, 192
 
 
-def build(catalog, layouts, bindings, blueprints, template, *, music=None):
+def build(catalog, layouts, bindings, blueprints, template, *, music=None, bonus_music=None):
     """Return an engine image for the whole campaign.
 
     ``layouts`` is ``bind_campaign_layout``'s per-stage manifest,
@@ -140,6 +140,8 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
     if music is not None and (not isinstance(music, dict) or set(music) != set(order)
             or any(type(v) is not int or not 0 <= v <= 255 for v in music.values())):
         raise CampaignError("Music table must assign a byte to every campaign stage")
+    if bonus_music is not None and (type(bonus_music) is not int or not 0 <= bonus_music <= 255):
+        raise CampaignError("Bonus music must be a command byte")
     music = music or {}
     page_of = {}
     segments = []
@@ -191,7 +193,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                     "kind": "bonus", "screens": [target],
                     "spawn_cell": (0, 12),
                     "pixel_spawn": (exit_cell[0] * 16 + 8, (exit_cell[1] + 1) * 16),
-                    "flags": FLAG_BONUS, "music": music.get(stage, 0),
+                    "flags": FLAG_BONUS, "music": music.get(stage, 0) if bonus_music is None else bonus_music,
                     "layout_row": bonus_row, "exit_cell": exit_cell,
                 })
                 segments.append({
