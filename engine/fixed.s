@@ -77,25 +77,29 @@ fx_tick:
         pha
         tya
         pha
+        lda BANK_SHADOW
+        pha
         lda GAME_STATE
         cmp #4
         bne .original
         lda AREA
         bne .original
-        ldy BANK_SHADOW
         inc MAPPER_LOCK
         lda #ENGINE_BANK
         jsr BANK_SELECT
+        jsr ENG_ACTORS_UPDATE
         jsr ENG_TICK
         pha
         php
-        tya
+        tsx
+        lda $0103,x
         jsr BANK_SELECT
         plp
         pla
         dec MAPPER_LOCK
         bcs .exit
 .original:
+        pla
         pla
         tay
         pla

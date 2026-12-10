@@ -77,6 +77,16 @@ def constants(campaign: dict) -> str:
         "STAGE_TABLE_SIZE": len(campaign["stages"]) * 8,
         "ENGINE_BANK": ENGINE_BANK,
         "CODE_BASE": CODE_BASE,
+        "ACT_STATE": 0x0680,
+        "ACT_TABLE": 0x9300,
+        "ACT_POOL": 0x9340,
+        "ACT_BOSS": 0x9B00,
+        "ROW_TABLE": 0x9A00,
+        "ACTOR_RECORD": 12,
+        "MAX_STAGES": 16,
+        "PLAYER_X": 0x00C0,
+        "PLAYER_FOOT_Y": 0x00C2,
+        "KIND_BOSS_EXIT": 4,
     }
     for slot in range(8):
         values[f"SLOT{slot}"] = screen_address(slot)
@@ -90,7 +100,8 @@ def build(campaign: dict, root: Path):
     if campaign["total"] > 255:
         raise BuildError("The 8-bit step cursor cannot address this campaign")
     prefix = constants(campaign)
-    bank_source = (root / "engine/campaign.s").read_text(encoding="utf-8")
+    bank_source = ((root / "engine/campaign.s").read_text(encoding="utf-8")
+                   + "\n" + (root / "engine/actors.s").read_text(encoding="utf-8"))
     fixed_source = (root / "engine/fixed.s").read_text(encoding="utf-8")
     try:
         bank = assemble(prefix + bank_source, CODE_BASE)
@@ -106,6 +117,9 @@ def build(campaign: dict, root: Path):
         "ENG_SCREEN_SLOT": bank.symbols.get("eng_screen_slot"),
         "ENG_STAGE_OF": bank.symbols.get("eng_stage_of"),
         "ENG_SCREEN_LOOKUP": bank.symbols.get("eng_screen_lookup"),
+        "ENG_ACTORS_INIT": bank.symbols.get("eng_actors_init"),
+        "ENG_ACTORS_SEGMENT": bank.symbols.get("eng_actors_segment"),
+        "ENG_ACTORS_UPDATE": bank.symbols.get("eng_actors_update"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")

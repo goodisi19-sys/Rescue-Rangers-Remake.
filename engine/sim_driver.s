@@ -231,6 +231,18 @@ play:
         lda #13
         jsr $C2C5
         ldx STEP
+        lda TRIGGER0_KIND,x
+        cmp #4
+        bne .notboss0
+        lda #1
+        sta $068D
+.notboss0:
+        lda TRIGGER1_KIND,x
+        cmp #4
+        bne .notboss1
+        lda #1
+        sta $068D
+.notboss1:
         lda SCENARIO
         beq .boundary
         lda TRIGGER1_KIND,x

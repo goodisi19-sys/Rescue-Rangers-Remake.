@@ -38,6 +38,8 @@ eng_tick:
         beq .finish0
         cmp #KIND_CELL
         beq .cell0
+        cmp #KIND_BOSS_EXIT
+        beq .boss0
         lda CAMERA_X
         cmp TRIGGER0_CAMERA,x
         bne .miss0
@@ -52,6 +54,18 @@ eng_tick:
         rts
 .finish0:
         lda #$FF
+        sec
+        rts
+.boss0:
+        lda CAMERA_X
+        cmp TRIGGER0_CAMERA,x
+        bne .miss0
+        lda PLAYER_X
+        cmp TRIGGER0_Y,x
+        bcc .miss0
+        lda ACT_STATE + 13
+        beq .miss0
+        lda TRIGGER0_TARGET,x
         sec
         rts
 .cell0:
@@ -84,6 +98,8 @@ eng_tick:
         beq .finish1
         cmp #KIND_CELL
         beq .cell1
+        cmp #KIND_BOSS_EXIT
+        beq .boss1
         lda CAMERA_X
         cmp TRIGGER1_CAMERA,x
         bne .miss1
@@ -98,6 +114,18 @@ eng_tick:
         rts
 .finish1:
         lda #$FF
+        sec
+        rts
+.boss1:
+        lda CAMERA_X
+        cmp TRIGGER1_CAMERA,x
+        bne .miss1
+        lda PLAYER_X
+        cmp TRIGGER1_Y,x
+        bcc .miss1
+        lda ACT_STATE + 13
+        beq .miss1
+        lda TRIGGER1_TARGET,x
         sec
         rts
 .cell1:

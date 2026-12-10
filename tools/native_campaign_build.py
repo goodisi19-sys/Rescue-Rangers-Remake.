@@ -30,6 +30,7 @@ import hashlib
 import json
 from pathlib import Path
 
+import actor_pack
 from bind_level_metatiles import bind_metatiles
 from build_engine import FIXED_BASE, FIXED_END, build as build_engine
 from compile_campaign import build as compile_catalog
@@ -104,7 +105,8 @@ def config_template(source):
     return bytes(config)
 
 
-def build_campaign(blueprints, bindings_profile, native_ids, template, music=None):
+def build_campaign(blueprints, bindings_profile, native_ids, template, music=None,
+                   actors=None):
     """Compile, pack and assemble the whole campaign without a ROM."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
     _, layouts = bind_campaign_layout(catalog, native_ids)
@@ -112,7 +114,13 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     profile = {symbol: {"metatile": tile, "collision": kind}
                for symbol, (tile, kind) in bindings_profile.items()}
     bindings = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
-    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music)
+    actor_tables = None
+    boss_rows = None
+    if actors is not None:
+        actor_tables, actor_manifest = actor_pack.build(catalog["order"], actors)
+        boss_rows = actor_manifest["rows"]
+    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music,
+                          actor_tables=actor_tables, boss_rows=boss_rows)
     engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
     return image, engine, catalog
 
@@ -135,6 +143,7 @@ def plan(image, engine):
             {"name": "tick", "address": TICK_SITE, "length": TICK_LENGTH},
         ],
         "status": STATUS,
+        "actors": {"table": 0x9300, "pool": 0x9340, "rows": 0x9A00, "boss": 0x9B00},
     }
 
 
@@ -238,7 +247,8 @@ def self_test():
            for bp in blueprints}
     profile = {".": (0x93, "empty"), "#": (0xD3, "solid"),
                "=": (0xC0, "platform"), "~": (0xA7, "hazard")}
-    image, engine, _ = build_campaign(blueprints, profile, ids, bytes(25))
+    actors = json.loads((ROOT / "design/actors/campaign_actors.json").read_text(encoding="utf-8"))
+    image, engine, _ = build_campaign(blueprints, profile, ids, bytes(25), actors=actors)
     output, manifest = install(source, image, engine, check_rom=False)
     assert len(output) == HEADER + 16 * BANK + 16 * 0x2000, len(output)
     assert manifest["patches"][0]["address"] == SELECTOR_SITE
@@ -316,7 +326,8 @@ def main():
         return
     source = args.rom.read_bytes()
     template = config_template(source)
-    image, engine, _ = build_campaign(blueprints, profile, ids, template, music)
+    actors = json.loads((ROOT / "design/actors/campaign_actors.json").read_text(encoding="utf-8"))
+    image, engine, _ = build_campaign(blueprints, profile, ids, template, music, actors=actors)
     output, manifest = install(source, image, engine,
                                enable_screen_hook=args.enable_screen_hook)
     if args.out.suffix.lower() != ".nes" or args.out.exists():

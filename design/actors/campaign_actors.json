@@ -1,0 +1,574 @@
+{
+  "schema": 1,
+  "stages": {
+    "1-1": [
+      {
+        "type": "mechanism",
+        "behavior": "conveyor",
+        "row": 0,
+        "cell": [
+          6,
+          12
+        ],
+        "params": [
+          0,
+          2
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "steam_valve",
+        "row": 0,
+        "cell": [
+          11,
+          12
+        ],
+        "params": [
+          96,
+          24,
+          32
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 1,
+        "cell": [
+          5,
+          11
+        ],
+        "params": [
+          0,
+          1,
+          31
+        ]
+      }
+    ],
+    "1-2": [
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 0,
+        "cell": [
+          8,
+          12
+        ],
+        "params": [
+          1,
+          0,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "electric_trap",
+        "row": 1,
+        "cell": [
+          6,
+          12
+        ],
+        "params": [
+          96,
+          24
+        ]
+      }
+    ],
+    "2-1": [
+      {
+        "type": "mechanism",
+        "behavior": "wind_gust",
+        "row": 0,
+        "cell": [
+          8,
+          10
+        ],
+        "params": [
+          128,
+          48,
+          0
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 1,
+        "cell": [
+          4,
+          11
+        ],
+        "params": [
+          0,
+          1,
+          31
+        ]
+      }
+    ],
+    "2-2": [
+      {
+        "type": "mechanism",
+        "behavior": "rising_water",
+        "row": 0,
+        "cell": [
+          8,
+          12
+        ],
+        "params": [
+          208,
+          2
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "magnetic_crane",
+        "row": 0,
+        "cell": [
+          12,
+          10
+        ],
+        "params": [
+          1,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "steam_valve",
+        "row": 1,
+        "cell": [
+          5,
+          12
+        ],
+        "params": [
+          80,
+          20,
+          40
+        ]
+      }
+    ],
+    "3-1": [
+      {
+        "type": "mechanism",
+        "behavior": "electric_trap",
+        "row": 0,
+        "cell": [
+          7,
+          12
+        ],
+        "params": [
+          112,
+          32
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 1,
+        "cell": [
+          6,
+          11
+        ],
+        "params": [
+          1,
+          0,
+          31
+        ]
+      }
+    ],
+    "3-2": [
+      {
+        "type": "mechanism",
+        "behavior": "conveyor",
+        "row": 0,
+        "cell": [
+          4,
+          12
+        ],
+        "params": [
+          1,
+          2
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 0,
+        "cell": [
+          10,
+          11
+        ],
+        "params": [
+          0,
+          1,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "wind_gust",
+        "row": 1,
+        "cell": [
+          8,
+          10
+        ],
+        "params": [
+          144,
+          40,
+          1
+        ]
+      }
+    ],
+    "4-1": [
+      {
+        "type": "mechanism",
+        "behavior": "magnetic_crane",
+        "row": 0,
+        "cell": [
+          8,
+          9
+        ],
+        "params": [
+          1,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "gear",
+        "row": 1,
+        "cell": [
+          6,
+          12
+        ],
+        "params": [
+          1,
+          31
+        ]
+      }
+    ],
+    "4-2": [
+      {
+        "type": "mechanism",
+        "behavior": "press",
+        "row": 0,
+        "cell": [
+          5,
+          12
+        ],
+        "params": [
+          128,
+          32
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "conveyor",
+        "row": 0,
+        "cell": [
+          10,
+          12
+        ],
+        "params": [
+          0,
+          3
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "press",
+        "row": 1,
+        "cell": [
+          8,
+          12
+        ],
+        "params": [
+          96,
+          24
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "electric_trap",
+        "row": 1,
+        "cell": [
+          12,
+          12
+        ],
+        "params": [
+          120,
+          32
+        ]
+      }
+    ],
+    "5-1": [
+      {
+        "type": "mechanism",
+        "behavior": "electric_trap",
+        "row": 0,
+        "cell": [
+          5,
+          12
+        ],
+        "params": [
+          96,
+          24
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "electric_trap",
+        "row": 0,
+        "cell": [
+          10,
+          12
+        ],
+        "params": [
+          96,
+          24
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "gear",
+        "row": 1,
+        "cell": [
+          7,
+          12
+        ],
+        "params": [
+          0,
+          15
+        ]
+      }
+    ],
+    "5-2": [
+      {
+        "type": "mechanism",
+        "behavior": "gear",
+        "row": 0,
+        "cell": [
+          5,
+          10
+        ],
+        "params": [
+          1,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 0,
+        "cell": [
+          10,
+          11
+        ],
+        "params": [
+          1,
+          0,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "wind_gust",
+        "row": 1,
+        "cell": [
+          8,
+          10
+        ],
+        "params": [
+          160,
+          48,
+          0
+        ]
+      }
+    ],
+    "6-1": [
+      {
+        "type": "mechanism",
+        "behavior": "wind_gust",
+        "row": 0,
+        "cell": [
+          7,
+          10
+        ],
+        "params": [
+          128,
+          56,
+          1
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 0,
+        "cell": [
+          11,
+          11
+        ],
+        "params": [
+          0,
+          1,
+          31
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "magnetic_crane",
+        "row": 1,
+        "cell": [
+          6,
+          9
+        ],
+        "params": [
+          1,
+          31
+        ]
+      }
+    ],
+    "6-2": [
+      {
+        "type": "mechanism",
+        "behavior": "steam_valve",
+        "row": 0,
+        "cell": [
+          5,
+          12
+        ],
+        "params": [
+          96,
+          32,
+          48
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "press",
+        "row": 0,
+        "cell": [
+          11,
+          12
+        ],
+        "params": [
+          128,
+          32
+        ]
+      },
+      {
+        "type": "mechanism",
+        "behavior": "conveyor",
+        "row": 1,
+        "cell": [
+          8,
+          12
+        ],
+        "params": [
+          1,
+          2
+        ]
+      }
+    ]
+  },
+  "bosses": {
+    "2-2": {
+      "boss": "mole",
+      "hp": 5,
+      "row": 1,
+      "cell": [
+        8,
+        12
+      ],
+      "phases": [
+        {
+          "attack": "emerge",
+          "duration": 90,
+          "vulnerable": 45,
+          "telegraph": 24,
+          "speed": 1
+        },
+        {
+          "attack": "emerge",
+          "duration": 70,
+          "vulnerable": 36,
+          "telegraph": 16,
+          "speed": 2
+        }
+      ]
+    },
+    "3-2": {
+      "boss": "mepps",
+      "hp": 5,
+      "row": 1,
+      "cell": [
+        9,
+        12
+      ],
+      "phases": [
+        {
+          "attack": "jump",
+          "duration": 80,
+          "vulnerable": 40,
+          "telegraph": 20,
+          "speed": 2
+        },
+        {
+          "attack": "jump",
+          "duration": 64,
+          "vulnerable": 32,
+          "telegraph": 14,
+          "speed": 3
+        }
+      ]
+    },
+    "6-2": {
+      "boss": "fat_cat",
+      "hp": 8,
+      "row": 1,
+      "cell": [
+        8,
+        12
+      ],
+      "phases": [
+        {
+          "attack": "slam",
+          "duration": 100,
+          "vulnerable": 48,
+          "telegraph": 28,
+          "speed": 1
+        },
+        {
+          "attack": "slam",
+          "duration": 72,
+          "vulnerable": 36,
+          "telegraph": 18,
+          "speed": 2
+        }
+      ]
+    },
+    "5-1": {
+      "boss": "robo_cat",
+      "hp": 7,
+      "row": 1,
+      "cell": [
+        9,
+        12
+      ],
+      "phases": [
+        {
+          "attack": "dash",
+          "duration": 96,
+          "vulnerable": 44,
+          "telegraph": 24,
+          "speed": 2
+        },
+        {
+          "attack": "dash",
+          "duration": 72,
+          "vulnerable": 32,
+          "telegraph": 16,
+          "speed": 3
+        }
+      ]
+    }
+  }
+}

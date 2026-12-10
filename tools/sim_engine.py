@@ -21,11 +21,13 @@ import glob
 import json
 from pathlib import Path
 
+import actor_pack
 from asm6502 import AssemblyError, assemble
 from bind_level_metatiles import bind_metatiles
 from build_engine import build as build_engine
 from compile_campaign import build as build_catalog
 from compile_level_blueprint import compile_blueprint
+import engine_pack
 from engine_pack import (CODE_BASE, FLAG_FINAL, KIND_CELL, KIND_FINISH,
                          build as build_image, screen_address)
 from nes_cpu import Machine
@@ -47,6 +49,17 @@ DONE = 0x0501
 
 class SimulationError(RuntimeError):
     """Raised when the synthetic cartridge does not follow the campaign."""
+
+
+def load_actors(order):
+    config = json.loads((ROOT / "design/actors/campaign_actors.json").read_text(encoding="utf-8"))
+    return actor_pack.build(order, config)
+
+
+def build_campaign_image(catalog, layouts, bindings, bundles):
+    tables, manifest = load_actors(catalog["order"])
+    return engine_pack.build(catalog, layouts, bindings, bundles, bytes(25),
+                             actor_tables=tables, boss_rows=manifest["rows"])
 
 
 def load_campaign():

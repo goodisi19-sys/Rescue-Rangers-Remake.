@@ -53,7 +53,10 @@ TRIGGERS_PER_SEGMENT = 2
 TRIGGER_PAGE = 0x100
 SCREEN_PAGE_TABLE = 0x8900
 SLOT_BASE = 33
-KIND_NONE, KIND_BOUNDARY, KIND_CELL, KIND_FINISH = 0, 1, 2, 3
+ACT_TABLE = 0x9300
+ACT_ROWS = 0x9A00
+ACT_BOSS = 0x9B00
+KIND_NONE, KIND_BOUNDARY, KIND_CELL, KIND_FINISH, KIND_BOSS_EXIT = 0, 1, 2, 3, 4
 FLAG_ENTRY, FLAG_BONUS, FLAG_BOSS, FLAG_FINAL = 1, 2, 4, 8
 
 
@@ -127,7 +130,8 @@ def _entry_spawn(bundle, screen_id):
     return 24, 192
 
 
-def build(catalog, layouts, bindings, blueprints, template, *, music=None):
+def build(catalog, layouts, bindings, blueprints, template, *, music=None,
+          actor_tables=None, boss_rows=None):
     """Return an engine image for the whole campaign.
 
     ``layouts`` is ``bind_campaign_layout``'s per-stage manifest,
@@ -249,12 +253,22 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
             door_camera = layouts[segment["stage"]]["rows"][segment["row"]]["slots"][source][2]
             segment["triggers"].append(
                 _trigger(KIND_CELL, cell[0], cell[1], following, door_camera))
+    # Boss exits: the last segment of a boss row only opens after the fight.
+    for stage, row in (boss_rows or {}).items():
+        candidates = [index for index, segment in enumerate(segments)
+                      if segment["stage"] == stage and segment["row"] == row]
+        if not candidates:
+            raise CampaignError(f"{stage}: boss row {row} has no segment")
+        index = candidates[-1]
+        kind, cell_x, cell_y, target, camera = segments[index]["triggers"][0]
+        segments[index]["triggers"][0] = _trigger(KIND_BOSS_EXIT, cell_x, cell_y, target, camera)
+        segments[index]["kind"] = "boss"
     for segment in segments:
         if len(segment["triggers"]) > TRIGGERS_PER_SEGMENT:
             raise CampaignError("Too many triggers on one segment")
         for item in segment["triggers"]:
             kind, cell_x, cell_y, target, camera = item
-            if kind not in (KIND_BOUNDARY, KIND_CELL, KIND_FINISH):
+            if kind not in (KIND_BOUNDARY, KIND_CELL, KIND_FINISH, KIND_BOSS_EXIT):
                 raise CampaignError("Invalid trigger kind")
             if kind == KIND_FINISH:
                 continue
@@ -262,7 +276,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                 raise CampaignError("Trigger target outside the campaign")
             if not 0 <= camera < 8:
                 raise CampaignError("Trigger camera outside the native row")
-            if kind == KIND_BOUNDARY:
+            if kind in (KIND_BOUNDARY, KIND_BOSS_EXIT):
                 if not 0 <= cell_y <= 255:
                     raise CampaignError("Boundary threshold outside a byte")
             elif not (0 <= cell_x < 16 and 0 <= cell_y < 15):
@@ -392,6 +406,17 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                         (trigger_pages, TABLE_BASE["trigger"]),
                         (screen_pages, TABLE_BASE["screen"])):
         engine_bank[base - 0x8000:base - 0x8000 + len(table)] = table
+    rows = bytes(segment["row"] for segment in segments)
+    if len(rows) > ACT_BOSS - ACT_ROWS:
+        raise CampaignError("Row table exceeds its page")
+    engine_bank[ACT_ROWS - 0x8000:ACT_ROWS - 0x8000 + len(rows)] = rows
+    if actor_tables is not None:
+        pool = actor_tables["pool"]
+        boss = actor_tables["boss"]
+        if len(pool) != ACT_ROWS - ACT_TABLE or len(boss) != 0xA000 - ACT_BOSS:
+            raise CampaignError("Actor tables have an unexpected size")
+        engine_bank[ACT_TABLE - 0x8000:ACT_ROWS - 0x8000] = pool
+        engine_bank[ACT_BOSS - 0x8000:0xA000 - 0x8000] = boss
     banks = dict(screen_banks)
     banks[LAYOUT_BANK] = bytes(layout_images).ljust(0x4000, b"\xff")
     banks[ENGINE_BANK] = bytes(engine_bank)
