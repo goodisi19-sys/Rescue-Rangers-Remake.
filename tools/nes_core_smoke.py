@@ -25,14 +25,32 @@ class AV(C.Structure):
     _fields_=[("geometry",Geometry),("timing",Timing)]
 
 def fixture():
-    # Entirely original test cartridge: poll controller A into internal RAM $00.
-    # No commercial game assets. Mapper 1, 32 KiB PRG, 8 KiB CHR, PAL.
-    header=b"NES\x1a"+bytes([2,1,0x10,0,0,1,0,0,0,0,0,0])
-    prg=bytearray([0xea])*32768
-    code=bytes.fromhex("78 d8 a2 ff 9a a9 00 8d 00 20 8d 01 20 a9 01 8d 16 40 a9 00 8d 16 40 ad 16 40 29 01 85 00 4c 0d c0")
-    prg[16384:16384+len(code)]=code
-    prg[-6:]=bytes.fromhex("00 c0 00 c0 00 c0")
-    return header+prg+bytes(8192)
+    """Original test code reads expanded PRG banks and polls controller A."""
+    from expand_prg import BANK, HEADER, SOURCE_CHR, expand
+
+    header = b"NES\x1a" + bytes([8, 16, 0x10, 8, 0, 0, 0, 0, 1, 0, 0, 0])
+    prg = bytearray([0xea]) * (8 * BANK)
+    code = bytearray.fromhex(
+        "78 d8 a2 ff 9a "  # SEI, CLD, initialize stack
+        "a9 00 8d 00 20 8d 01 20 "  # Disable NMI and rendering
+        "a9 80 8d 00 80"  # Reset MMC1 shift register, fix last bank
+    )
+    markers = {0: 0x31, 8: 0x82, 14: 0xe7}
+    for address, bank in enumerate(markers, start=1):
+        # Five serial writes, low bit first. LDA separates successive STAs.
+        for bit in range(5):
+            code.extend((0xa9, (bank >> bit) & 1, 0x8d, 0x00, 0xe0))
+        code.extend((0xad, 0x00, 0x80, 0x85, address))  # LDA $8000; STA zp
+
+    poll = 0xc000 + len(code)
+    code.extend(bytes.fromhex("a9 01 8d 16 40 a9 00 8d 16 40 ad 16 40 29 01 85 00 4c"))
+    code.extend(poll.to_bytes(2, "little"))
+    prg[7 * BANK:7 * BANK + len(code)] = code
+    prg[-6:] = bytes.fromhex("00 c0 00 c0 00 c0")
+    rom = bytearray(expand(header + prg + bytes(SOURCE_CHR)))
+    for bank, marker in markers.items():
+        rom[HEADER + bank * BANK] = marker
+    return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None):
     lib=C.CDLL(str(core.resolve()))
@@ -154,4 +172,8 @@ if __name__=="__main__":
         print(json.dumps({"original":original,"patched":patched,"changed_later_frames":later,"scope":"boot and partial traversal only"},indent=2))
     else:
         if a.patch: p.error("--patch requires --restaurant-probe")
-        run(a.core,a.rom.read_bytes() if a.rom else fixture(),a.frames,a.rom is None)
+        if a.rom:
+            run(a.core, a.rom.read_bytes(), a.frames, False)
+        else:
+            rom, expected_ram = fixture()
+            run(a.core, rom, a.frames, True, expected_ram=expected_ram)
