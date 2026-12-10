@@ -149,3 +149,12 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
 - IMPLEMENTED: private installer writes the dialogue payload/events/story and the 640-byte font into CHR bank 15; engine code is bounded below `$B000`.
 - VERIFIED (synthetic, no ROM): intro rendering in VRAM and CHR selection, 1-1 entry one-shot, Mepps victory → `zipper_rescue` → `zipper_free`, finale requires `fatcat_defeated` + `zipper_free`, premature finale suppressed, pause/register/bank preservation, state-block bounds. `tools/test_dialogue.py` and `tools/sim_dialogue.py` are in CI.
 - BLOCKED: CHR bank 15 availability, current CHR shadow, vblank synchronization, palette read/restore and NMI interaction must be verified on the exact PAL cartridge. No real Russian scene is claimed.
+
+## Level completion audit and final campaign pass
+
+- IMPLEMENTED: `tools/level_audit.py` checks all 12 blueprints for structure, marker validity, spawn safety, right-edge continuation, paired doors, bonus returns and conservative reachability (3-cell jump height, 4-cell running jump distance, one-way platforms, hazards). It found and fixed a floating bakery exit and a sparse audit threshold; the campaign is 12/12 clean.
+- IMPLEMENTED: `tools/populate_levels.py` performed a deterministic, fairness-constrained population pass (wide ground only, away from spawn/hazards/doors, spacing) adding 109 enemy/box markers; every screen now has combat content and the audit still passes. Boss arenas keep ammunition boxes.
+- IMPLEMENTED: `design/visual_themes.json` and `tools/level_preview.py` provide per-zone palettes/motifs, semantic PNG previews (local, not committed) and composition metrics; all screens pass coverage checks.
+- IMPLEMENTED: stock music binding — `audio/pal_stock_profile.json`, `design/stock_music_bytes.json`, `tools/stock_music.py` map the 12 authored cues to the nine verified PAL area music bytes; config byte 19 is asserted per stage. No new compositions, no driver changes.
+- IMPLEMENTED: exit scenes are now played at level transitions via a pending-target handshake; the Mole boss is on 2-1 (matching the authored catalogue and design), Mepps 3-2, Robo-Cat 5-1, Fat Cat 6-2. `design/LEVEL_READINESS.md` is generated from independent checks.
+- BLOCKED: real PAL graphics, native stream/sprite readers, real boss hits and full playthrough remain pending the exact cartridge; no APK is claimed.

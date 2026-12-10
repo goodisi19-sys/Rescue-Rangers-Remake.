@@ -5,6 +5,7 @@ Covers the 6502 assembler, the campaign packer, engine placement, the guarded
 private installer and the synthetic end-to-end campaign execution.  No
 commercial ROM is used.
 """
+import json
 import unittest
 from pathlib import Path
 
@@ -79,6 +80,16 @@ class SimulationTest(unittest.TestCase):
         cls.image = sim_engine.build_campaign_image(catalog, layouts, bindings, bundles, dialogue=False)
         cls.engine = build_engine.build(
             {"total": cls.image["total"], "stages": cls.image["stages"]}, ROOT)
+
+    def test_stock_music_bytes(self):
+        import stock_music
+        blueprints = [json.loads(path.read_text(encoding="utf-8"))
+                      for path in sorted((ROOT / "design/blueprints").glob("*.json"))]
+        music = stock_music.resolve(blueprints)
+        for stage in self.image["stages"]:
+            first = stage["first"]
+            self.assertEqual(self.image["configs"][first * 32 + 19], music[stage["stage"]],
+                             stage["stage"])
 
     def test_main_route_skips_bonus_rooms(self):
         result = sim_engine.verify(self.image, self.engine, 0)

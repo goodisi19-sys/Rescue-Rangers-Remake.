@@ -23,6 +23,7 @@ from pathlib import Path
 
 import actor_pack
 import dialogue_assets
+import stock_music
 from asm6502 import AssemblyError, assemble
 from bind_level_metatiles import bind_metatiles
 from build_engine import FIXED_BASE, build as build_engine
@@ -61,7 +62,9 @@ def build_campaign_image(catalog, layouts, bindings, bundles, music=None,
                          dialogue=True):
     tables, manifest = load_actors(catalog["order"])
     if music is None:
-        music = {stage: index + 1 for index, stage in enumerate(catalog["order"])}
+        blueprints = [json.loads(Path(path).read_text(encoding="utf-8"))
+                      for path in sorted((ROOT / "design/blueprints").glob("*.json"))]
+        music = stock_music.resolve(blueprints)
     assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
     return engine_pack.build(catalog, layouts, bindings, bundles, bytes(25),
                              music=music, actor_tables=tables,

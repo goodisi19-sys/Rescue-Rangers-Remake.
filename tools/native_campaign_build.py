@@ -32,6 +32,7 @@ from pathlib import Path
 
 import actor_pack
 import dialogue_assets
+import stock_music
 from bind_level_metatiles import bind_metatiles
 import campaign_memory
 from build_engine import FIXED_BASE, FIXED_END, build as build_engine
@@ -121,6 +122,8 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     if actors is not None:
         actor_tables, actor_manifest = actor_pack.build(catalog["order"], actors)
         boss_rows = actor_manifest["rows"]
+    if music is None:
+        music = stock_music.resolve(blueprints)
     assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
     image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music,
                           actor_tables=actor_tables, boss_rows=boss_rows,

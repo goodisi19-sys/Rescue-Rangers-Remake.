@@ -69,6 +69,17 @@ start:
     stub = sim_engine.assemble(f"""
         .org $C000
 stub:
+        lda $0706
+        beq .notrans
+        lda #13
+        jsr $C2C5
+        lda $0709
+        jsr ${engine['manifest']['entryPoints']['ENG_DIALOGUE_TRIGGER']:04X}
+        php
+        pla
+        sta $070A
+        jmp .done
+.notrans:
         lda $0705
         beq .dlg
         lda #0
@@ -100,6 +111,17 @@ stub:
         jmp $C000
 """, 0xC000)
     fixed[0:len(stub.data)] = stub.data
+    complete = sim_engine.assemble("""
+        .org $D5D7
+complete:
+        inc $73
+        inc $0648
+        lda #0
+        sta $0706
+        inc $0700
+        jmp $C000
+""", 0xD5D7)
+    fixed[0x15D7:0x15D7 + len(complete.data)] = complete.data
     for bank in (0, 2):
         tick = sim_engine.assemble(".org $B508\n inc $0647\n rts\n", 0xB508)
         banks[bank][0x3508:0x3508 + len(tick.data)] = tick.data
@@ -138,6 +160,15 @@ class Harness:
             if ram[SERVICE]:
                 return ram[0x0703] & 1
         raise DialogueSimError("dialogue frame did not complete")
+
+    def transition(self, target):
+        ram = self.ram
+        ram[0x0706] = 1
+        ram[0x0709] = target
+        ram[0x070A] = 0
+        self.frame(0)
+        ram[0x0706] = 0
+        return ram[0x070A] & 1
 
     def fx_frame(self):
         ram = self.ram
@@ -288,7 +319,7 @@ def test_finale_gate(harness):
 
 def test_pause_and_bounds(harness):
     ram = harness.ram
-    ram[0x73] = 4
+    ram[0x73] = 42
     ram[ACT_EXIT] = 0
     ram[DLG + 5] = 0
     ram[DLG + 23] = 0                  # boot already consumed
@@ -313,7 +344,9 @@ def test_pause_and_bounds(harness):
 
 def test_fx_tick_pause(harness):
     # Start the 1-2 entry scene (not yet seen) and call fx_tick while it is active.
-    harness.ram[0x73] = 15
+    harness.ram[DLG + 3] = 0
+    harness.ram[DLG + 4] = 0
+    harness.ram[0x73] = 42
     harness.ram[DLG + 23] = 0
     harness.ram[DLG + 24] = 0
     harness.frame(0)
@@ -330,6 +363,26 @@ def test_fx_tick_pause(harness):
     return {"paused": True, "registers": True, "bank": result["bank"]}
 
 
+def test_exit_scene_and_transition(harness):
+    # 1-2 exit scene must play before the step advances to 2-1.
+    ram = harness.ram
+    ram[0x73] = 6
+    ram[DLG + 3] = 0
+    ram[DLG + 4] = 0
+    ram[DLG + 23] = 0
+    ram[DLG + 24] = 1
+    started = harness.transition(7)
+    if not started or not harness.state()["active"]:
+        raise DialogueSimError("exit scene did not start at the level transition")
+    if harness.state()["scene"] != scene_index(harness.assets, "cellar_exit"):
+        raise DialogueSimError(f"wrong exit scene: {harness.state()}")
+    harness.run_to_completion()
+    if ram[0x73] != 7 or ram[0x0648] != 1:
+        raise DialogueSimError(
+            f"pending transition did not complete: step {ram[0x73]} count {ram[0x0648]}")
+    return {"scene": "cellar_exit", "target": ram[0x73]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.parse_args()
@@ -341,6 +394,7 @@ def main():
         "finale": test_finale_gate(harness),
         "pause": test_pause_and_bounds(harness),
         "fx_tick_pause": test_fx_tick_pause(harness),
+        "exit_transition": test_exit_scene_and_transition(harness),
     }
     print(json.dumps(results, ensure_ascii=False, indent=2))
     print("PASS: dialogue render, input, pause, flags, one-shot and memory bounds")

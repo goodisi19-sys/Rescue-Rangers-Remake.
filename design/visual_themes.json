@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "Authoring palette and motif profiles. They drive semantic previews only; original metatiles are bound locally from the PAL ROM and are never committed.",
+  "zones": {
+    "1": {"name": "Night bakery / cellar", "palette": ["#1b1410", "#3a2418", "#7a4a2a", "#e9c27a"],
+          "motif": "brick", "decor": ["shelves", "ovens", "barrels"], "hazard": "steam"},
+    "2": {"name": "Rooftops / sewers", "palette": ["#101826", "#233a55", "#4a6f8f", "#cfe6f2"],
+          "motif": "tiles", "decor": ["chimneys", "pipes", "moon"], "hazard": "water"},
+    "3": {"name": "Metro / express", "palette": ["#14161a", "#2a3038", "#5a6672", "#f0d060"],
+          "motif": "metal", "decor": ["windows", "lamps", "rails"], "hazard": "electric"},
+    "4": {"name": "Scrapyard / assembly", "palette": ["#1a1410", "#3a2a1a", "#7a5a2a", "#d0a050"],
+          "motif": "rust", "decor": ["gears", "cranes", "crates"], "hazard": "press"},
+    "5": {"name": "Test range / clock tower", "palette": ["#101418", "#26303a", "#5a7080", "#ffd24a"],
+          "motif": "panels", "decor": ["coils", "gears", "clock"], "hazard": "electric"},
+    "6": {"name": "Airship", "palette": ["#140f12", "#33202a", "#7a3a2a", "#f0b060"],
+          "motif": "copper", "decor": ["pipes", "gauges", "propellers"], "hazard": "steam"}
+  }
+}

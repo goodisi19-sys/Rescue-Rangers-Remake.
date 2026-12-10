@@ -92,8 +92,7 @@ def self_test():
     assert assets["manifest"]["eventFlags"] == {
         "fatcat_defeated": 1, "mepps_defeated": 2, "zipper_free": 4}
     assert len(assets["boss"]) == 12
-    assert assets["manifest"]["story"]["stageOverrides"]["mole_defeated"] == {
-        "catalog": "2-1", "runtime": "2-2"}
+    assert assets["manifest"]["story"]["stageOverrides"] == {}
     for name, limit in (("payload", 0x600), ("events", 0x100), ("story", 0x100)):
         assert len(assets[name]) <= limit, name
     print("PASS: dialogue payload, events, story, boss flags and font fit the memory map")

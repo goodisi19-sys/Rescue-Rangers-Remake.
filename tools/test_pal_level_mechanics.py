@@ -18,19 +18,29 @@ class RouteMechanicsTest(unittest.TestCase):
 
     def test_separate_layout_and_prize_coordinates(self):
         result = encode_route(self.blueprint, SLOTS, DEFAULTS, {})
-        self.assertEqual(len(result["objects"]), 1)
-        self.assertEqual(result["objects"][0][0] >> 4, 5)
-        self.assertEqual(result["objects"][0][1] >> 4, 2)
-        self.assertEqual([row[0] >> 4 for row in result["prizes"]], [0, 0, 1, 1])
+        screens = {screen["id"]: screen for screen in self.blueprint["screens"]}
+        enemies = sum(row.count("e") for row in screens["S01"]["rows"]) + \
+            sum(row.count("e") for row in screens["S02"]["rows"])
+        prizes = sum(row.count("b") + row.count("*")
+                     for screen in ("S01", "S02") for row in screens[screen]["rows"])
+        self.assertEqual(len(result["objects"]), enemies)
+        for x, y, _ in result["objects"]:
+            self.assertIn((x >> 4, y >> 4), {(4, 2), (5, 2)})
+        self.assertEqual(len(result["prizes"]), prizes)
+        self.assertTrue(all(row[0] >> 4 in (0, 1) for row in result["prizes"]))
 
     def test_named_binding_overrides_marker(self):
         screen = next(screen for screen in self.blueprint["screens"] if screen["id"] == "S02")
-        x, y = next((x, y) for y, row in enumerate(screen["rows"]) for x, tile in enumerate(row) if tile == "e")
+        positions = [(x, y) for y, row in enumerate(screen["rows"])
+                     for x, tile in enumerate(row) if tile == "e"]
+        x, y = positions[0]
         self.blueprint["assignments"]["objects"] = {"S02": [{"x": x, "y": y, "id": "test-enemy"}]}
         with self.assertRaisesRegex(ValueError, "unbound variant"):
             encode_route(self.blueprint, SLOTS, DEFAULTS, {})
         result = encode_route(self.blueprint, SLOTS, DEFAULTS, {"test-enemy": ["objects", 40]})
-        self.assertEqual(result["objects"], [(16 * 5 + x, 16 * 2 + y, 40)])
+        self.assertEqual(len(result["objects"]), len(positions))
+        self.assertIn((16 * 5 + x, 16 * 2 + y, 40), result["objects"])
+        self.assertEqual(sum(1 for row in result["objects"] if row[2] == 40), 1)
 
     def test_repeated_layout_rejected_even_without_objects(self):
         with self.assertRaisesRegex(ValueError, "repeated layout"):

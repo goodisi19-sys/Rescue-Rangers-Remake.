@@ -7,6 +7,7 @@ decides *when* a scene may start:
     kind 0  boot (intro, stage index 255)
     kind 1  stage entry
     kind 2  boss defeated in the current stage
+    kind 3  stage exit (played before the transition to the next stage)
 
 Records keep the catalogue order so the scene index matches the event table.
 The boss flag table maps a stage index to the story flag set on victory (or 255).
@@ -16,8 +17,9 @@ from __future__ import annotations
 import argparse
 import json
 
-KIND_BOOT, KIND_STAGE, KIND_BOSS = 0, 1, 2
-TRIGGERS = {"boot": KIND_BOOT, "stage": KIND_STAGE, "boss": KIND_BOSS}
+KIND_BOOT, KIND_STAGE, KIND_BOSS, KIND_EXIT = 0, 1, 2, 3
+TRIGGERS = {"boot": KIND_BOOT, "stage": KIND_STAGE, "boss": KIND_BOSS,
+            "exit": KIND_EXIT}
 NO_FLAG = 0xFF
 
 
@@ -75,6 +77,8 @@ def build(catalog, story, stage_order, flag_bits):
             mask = flag_bits[flag]
             if kind != KIND_BOSS:
                 raise StoryError(f"{scene['id']}: only boss scenes set flags")
+            if kind == KIND_BOOT:
+                raise StoryError(f"{scene['id']}: boot scenes cannot set flags")
             if boss_flags[stage_index] != NO_FLAG:
                 raise StoryError(f"{scene['id']}: two boss flags for stage {stage_index}")
             boss_flags[stage_index] = mask
@@ -104,6 +108,7 @@ def self_test():
     catalog = {"scenes": [
         {"id": "intro", "stage": None, "lines": [["A", "B"]]},
         {"id": "one", "stage": "1-1", "lines": [["A", "B"]]},
+        {"id": "exit1", "stage": "1-1", "lines": [["A", "B"]]},
         {"id": "mole", "stage": "2-1", "lines": [["A", "B"]]},
         {"id": "rescue", "stage": "3-2", "requires": ["mepps"], "sets": ["zipper_free"]},
         {"id": "finale", "stage": "6-2", "requires": ["fatcat", "zipper_free"]},
@@ -111,13 +116,14 @@ def self_test():
     story = {"schema": 1, "scenes": {
         "intro": {"trigger": "boot"},
         "one": {"trigger": "stage", "stage": "1-1"},
+        "exit1": {"trigger": "exit", "stage": "1-1"},
         "mole": {"trigger": "boss", "stage": "2-2"},
         "rescue": {"trigger": "boss", "stage": "3-2", "flag": "mepps"},
         "finale": {"trigger": "boss", "stage": "6-2", "flag": "fatcat"},
     }}
     bits = {"mepps": 1, "fatcat": 2, "zipper_free": 4}
     table, manifest = build(catalog, story, order, bits)
-    assert table[0] == 5 and len(table) == 1 + 5 * 8 + len(order)
+    assert table[0] == 6 and len(table) == 1 + 6 * 8 + len(order)
     assert manifest["bossFlags"] == {"2": 1, "3": 2}
     for broken in (
         dict(story, scenes={**story["scenes"], "one": {"trigger": "boot"}}),

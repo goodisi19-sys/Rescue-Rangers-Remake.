@@ -28,6 +28,9 @@ class DialogueRuntimeTest(unittest.TestCase):
         self.assertEqual(sim_dialogue.test_intro_and_render(harness)["scene"], "intro")
         self.assertEqual(
             sim_dialogue.test_stage_entry_and_one_shot(harness)["scene"], "bakery_trail")
+        exit_scene = sim_dialogue.test_exit_scene_and_transition(harness)
+        self.assertEqual(exit_scene["scene"], "cellar_exit")
+        self.assertEqual(exit_scene["target"], 7)
         rescue = sim_dialogue.test_mepps_rescue(harness)
         self.assertTrue(rescue["flags"] & 4, "Zipper must be free after the rescue")
         self.assertEqual(sim_dialogue.test_finale_gate(harness)["scene"], "finale")

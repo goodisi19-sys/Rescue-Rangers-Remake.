@@ -1,19 +1,62 @@
 {
   "schema": 1,
   "scenes": {
-    "intro": {"trigger": "boot"},
-    "bakery_trail": {"trigger": "stage", "stage": "1-1"},
-    "cellar_exit": {"trigger": "stage", "stage": "1-2"},
-    "mole_defeated": {"trigger": "boss", "stage": "2-2"},
-    "sewer_exit": {"trigger": "stage", "stage": "2-2"},
-    "station_exit": {"trigger": "stage", "stage": "3-1"},
-    "zipper_rescue": {"trigger": "boss", "stage": "3-2", "flag": "mepps_defeated"},
-    "scrapyard_exit": {"trigger": "stage", "stage": "4-1"},
-    "assembly_exit": {"trigger": "stage", "stage": "4-2"},
-    "robot_defeated": {"trigger": "boss", "stage": "5-1"},
-    "tower_exit": {"trigger": "stage", "stage": "5-2"},
-    "airship_exit": {"trigger": "stage", "stage": "6-1"},
-    "final_boss_intro": {"trigger": "stage", "stage": "6-2"},
-    "finale": {"trigger": "boss", "stage": "6-2", "flag": "fatcat_defeated"}
+    "intro": {
+      "trigger": "boot"
+    },
+    "bakery_trail": {
+      "trigger": "stage",
+      "stage": "1-1"
+    },
+    "cellar_exit": {
+      "trigger": "exit",
+      "stage": "1-2"
+    },
+    "mole_defeated": {
+      "trigger": "boss",
+      "stage": "2-1"
+    },
+    "sewer_exit": {
+      "trigger": "exit",
+      "stage": "2-2"
+    },
+    "station_exit": {
+      "trigger": "exit",
+      "stage": "3-1"
+    },
+    "zipper_rescue": {
+      "trigger": "boss",
+      "stage": "3-2",
+      "flag": "mepps_defeated"
+    },
+    "scrapyard_exit": {
+      "trigger": "exit",
+      "stage": "4-1"
+    },
+    "assembly_exit": {
+      "trigger": "exit",
+      "stage": "4-2"
+    },
+    "robot_defeated": {
+      "trigger": "boss",
+      "stage": "5-1"
+    },
+    "tower_exit": {
+      "trigger": "exit",
+      "stage": "5-2"
+    },
+    "airship_exit": {
+      "trigger": "exit",
+      "stage": "6-1"
+    },
+    "final_boss_intro": {
+      "trigger": "stage",
+      "stage": "6-2"
+    },
+    "finale": {
+      "trigger": "boss",
+      "stage": "6-2",
+      "flag": "fatcat_defeated"
+    }
   }
 }

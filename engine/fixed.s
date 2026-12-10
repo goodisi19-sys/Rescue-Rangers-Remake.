@@ -91,6 +91,19 @@ fx_tick:
         bcs .paused
         jsr ENG_ACTORS_UPDATE
         jsr ENG_TICK
+        bcc .no_trigger
+        pha
+        jsr ENG_DIALOGUE_TRIGGER
+        bcs .paused_trigger
+        pla
+        sec
+        jmp .result
+.paused_trigger:
+        pla
+        jmp .paused
+.no_trigger:
+        clc
+.result:
         pha
         php
         tsx

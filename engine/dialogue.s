@@ -43,6 +43,8 @@ D_SAVE0E   = DLG_STATE + 38
 D_SAVE0F   = DLG_STATE + 39
 D_LINE     = DLG_STATE + 40
 D_END      = DLG_STATE + 41
+D_PEND     = DLG_STATE + 43
+D_TARGET   = DLG_STATE + 44
 
 ; --- init ------------------------------------------------------------------
 dlg_init:
@@ -102,7 +104,17 @@ dlg_update:
         lda D_SAVE0F
         sta ZP_SCREEN_HI
         lda D_ACTIVE
+        bne .active_pause
+        lda D_PEND
         beq .resumed
+        lda #0
+        sta D_PEND
+        lda D_TARGET
+        sec
+        sbc #1
+        sta STEP
+        jmp COMPLETE_STAGE
+.active_pause:
         sec
         rts
 .resumed:
@@ -242,6 +254,38 @@ dlg_seen_bit:
         sec
         rts
 .unseen:
+        clc
+        rts
+
+; ---------------------------------------------------------------------------
+; dlg_before_transition - play a stage-exit scene before the next level.
+; A = target step; C=1 when a scene started and the transition is pending.
+; ---------------------------------------------------------------------------
+dlg_before_transition:
+        cmp #$FF
+        beq .none
+        sta D_TARGET
+        jsr eng_stage_of
+        bcs .none
+        sta D_STAGE
+        clc
+        adc #1
+        asl a
+        asl a
+        asl a
+        tax
+        lda STAGE_TABLE,x
+        cmp D_TARGET
+        bne .none
+        lda #3
+        jsr dlg_try
+        lda D_ACTIVE
+        beq .none
+        lda #1
+        sta D_PEND
+        sec
+        rts
+.none:
         clc
         rts
 

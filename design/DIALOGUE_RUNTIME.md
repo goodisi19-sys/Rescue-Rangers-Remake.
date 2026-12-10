@@ -102,3 +102,15 @@ payload shares bank 13 with the code, so scene reads never switch PRG.
 6. Run the opening intro, the Mepps rescue and the finale on the exact PAL
    cartridge with controller input; negative controls must suppress premature
    or repeated scenes.
+
+## Level-exit scenes and pending transitions
+
+Exit scenes (cellar, sewer, station, scrapyard, assembly, tower, airship) are
+bound to trigger kind 3 and play at the transition out of their stage, not at
+the stage entry.  `fx_tick` passes the native transition target to
+`dlg_before_transition`; if a scene starts, the target is stored as pending and
+gameplay pauses.  When the scene completes, `dlg_update` rewinds `$73` and
+jumps to the native completion routine, so the next level loads exactly once.
+If the scene requirements are not met the transition proceeds unchanged.
+Boss scenes (Mole 2-1, Mepps 3-2, Robo-Cat 5-1, Fat Cat 6-2) remain trigger
+kind 2 fired by the actor exit latch.

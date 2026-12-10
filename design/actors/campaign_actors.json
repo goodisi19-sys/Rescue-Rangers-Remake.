@@ -470,31 +470,6 @@
     ]
   },
   "bosses": {
-    "2-2": {
-      "boss": "mole",
-      "hp": 5,
-      "row": 1,
-      "cell": [
-        8,
-        12
-      ],
-      "phases": [
-        {
-          "attack": "emerge",
-          "duration": 90,
-          "vulnerable": 45,
-          "telegraph": 24,
-          "speed": 1
-        },
-        {
-          "attack": "emerge",
-          "duration": 70,
-          "vulnerable": 36,
-          "telegraph": 16,
-          "speed": 2
-        }
-      ]
-    },
     "3-2": {
       "boss": "mepps",
       "hp": 5,
@@ -567,6 +542,31 @@
           "vulnerable": 32,
           "telegraph": 16,
           "speed": 3
+        }
+      ]
+    },
+    "2-1": {
+      "boss": "mole",
+      "hp": 5,
+      "row": 1,
+      "cell": [
+        8,
+        12
+      ],
+      "phases": [
+        {
+          "attack": "emerge",
+          "duration": 90,
+          "vulnerable": 45,
+          "telegraph": 24,
+          "speed": 1
+        },
+        {
+          "attack": "emerge",
+          "duration": 70,
+          "vulnerable": 36,
+          "telegraph": 16,
+          "speed": 2
         }
       ]
     }

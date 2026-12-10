@@ -95,6 +95,7 @@ def constants(campaign: dict) -> str:
         "DIALOG_BOSS": 0xB800,
         "DLG_CHR_WRITE": 30,
         "DLG_CHR_RESTORE": 0,
+        "COMPLETE_STAGE": 0xD5D7,
     }
     for slot in range(8):
         values[f"SLOT{slot}"] = screen_address(slot)
@@ -130,6 +131,7 @@ def build(campaign: dict, root: Path):
         "ENG_ACTORS_SEGMENT": bank.symbols.get("eng_actors_segment"),
         "ENG_ACTORS_UPDATE": bank.symbols.get("eng_actors_update"),
         "ENG_DIALOGUE_UPDATE": bank.symbols.get("dlg_update"),
+        "ENG_DIALOGUE_TRIGGER": bank.symbols.get("dlg_before_transition"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")
