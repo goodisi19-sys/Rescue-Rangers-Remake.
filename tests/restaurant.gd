@@ -22,7 +22,7 @@ func run() -> void:
 	g.layout_file_override = test_path
 	root.add_child(g)
 	g.set_physics_process(false)
-	check(g.solids.size()==5 and g.crates.size()==4, "restaurant geometry and crates")
+	check(g.solids.size()==7 and g.crates.size()==8, "restaurant geometry and crates")
 	for t in range(10):
 		g._physics_process(1.0/60)
 	check(g.grounded and g.pos.y==432,"restaurant spawn")
@@ -34,7 +34,7 @@ func run() -> void:
 	g._input(e)
 	check(not g.dale,"Chip selection")
 	check(g.HERO.get_size()==Vector2(720,288),"HD atlas contains ten 144px cells")
-	check(g.ROOM.get_size()==Vector2(960,540),"HD room resource")
+	check(g.ROOM.get_size()==Vector2(1062,540),"HD room resource")
 	g.enemies.clear()
 	drive(g,38,true,true)
 	drive(g,12,false,false)
@@ -45,9 +45,12 @@ func run() -> void:
 	drive(g,38,true,true)
 	drive(g,12,false,false)
 	check(g.grounded and g.pos.y == 180,"jump from sandwich to shelf")
-	drive(g,115,true,false)
-	check(g.won,"restaurant trial traversable from spawn to exit")
+	drive(g,145,true,false)
+	check(g.won,"restaurant observed section traversable from spawn to trial exit")
+	check(is_equal_approx(g.cam,g.ROOM_WIDTH-g.W),"camera reaches right edge without revealing void")
+	check(g.pos.x<=g.ROOM_WIDTH-18,"hero remains in observed map bounds")
 	g.reset_level()
+	check(is_zero_approx(g.cam),"camera resets at spawn")
 	g.enemies.clear()
 	g.carrying = true
 	g.aim_up = true
