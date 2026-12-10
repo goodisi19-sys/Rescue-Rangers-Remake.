@@ -20,6 +20,15 @@ jobs:
       - run: python tools/restaurant_screens.py self-test
 
       - run: python tools/restaurant_experiment.py --self-test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Test Android patch parsing and save separation
+        run: |
+          mkdir -p /tmp/rom-java-tests
+          javac -encoding UTF-8 -d /tmp/rom-java-tests android-nes/src/org/rescuerangers/expansion/{RomData,ExperimentalRom}.java android-nes/tests/org/rescuerangers/expansion/ExperimentalRomTest.java
+          java -cp /tmp/rom-java-tests org.rescuerangers.expansion.ExperimentalRomTest
 
   nes-core-smoke:
     runs-on: ubuntu-24.04
