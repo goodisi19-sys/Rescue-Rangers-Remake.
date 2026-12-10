@@ -52,7 +52,10 @@ def fixture():
         rom[HEADER + bank * BANK] = marker
     return bytes(rom), (1, bytes(markers.values()))
 
-def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None):
+def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
+        input_schedule=None, observe_ram=None):
+    if input_schedule is not None and restaurant_probe:
+        raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
     def bind(name,restype,*args):
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
@@ -111,10 +114,19 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None)
             region=bind("retro_get_region",C.c_uint)()
             assert region==1 and 49<av.timing.fps<51, (region,av.timing.fps)
             step=bind("retro_run",None)
+            if observe_ram is not None:
+                memory=bind("retro_get_memory_data",C.c_void_p,C.c_uint)(2)
+                memory_size=bind("retro_get_memory_size",C.c_size_t,C.c_uint)(2)
+                if not memory or memory_size!=2048:
+                    raise RuntimeError("Core did not expose the NES CPU RAM")
             for i in range(frames):
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
+                elif input_schedule is not None:
+                    state["keys"]=set(input_schedule(i))
                 step()
+                if observe_ram is not None:
+                    observe_ram(i,C.string_at(memory,memory_size))
                 if restaurant_probe and i in samples:
                     checkpoints[str(i)]=state["last"]
             state["keys"].clear()

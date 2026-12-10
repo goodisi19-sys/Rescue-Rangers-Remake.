@@ -36,6 +36,8 @@ Occupied PRG banks 8 through 14 are written as separate 16 KiB files filled with
 
 An optional `--bindings` JSON file maps each used terrain character to a `metatile` byte and a `collision` label (`empty`, `solid`, `platform` or `hazard`). This adds an independent 240-byte row-major `<stage>/<screen>` record. The profile must come from local verification of the target metatile set. Keep proprietary data local.
 
+Use `--native-screen-ids path/to/profile.json` to pack the layout and scroll records alongside the authoring data. The local profile maps each compiled stage ID to all its logical screen IDs and their configured native screen bytes (integers from 1 through 255). Each `<stage>/layout/<index>` record contains the 64-byte layout table followed by the 64-byte scroll table. The stage catalog's `nativeLayout.rows` lists each record and its logical screen slots as `[x, y, localPrizeOrdinal]`. Its `nativeLayout.transitions` lists explicit dispatcher edges as `[source, target, action]` for row boundaries, events, bonus doors and returns. The stage's existing `exitTo` field identifies its successor. A runtime adapter must still load the records and execute the transitions.
+
 The 16x15 grid, object and prize position conventions, and stage metadata build on the CadEditor v4.8 format notes and the project's existing PAL diagnostics. GPB1 remains project authoring data. The stage catalog and symbolic objects, scripts, music and links still need runtime engine adapters. The optional bound terrain records can be exercised with the local bank-read diagnostic in PR #8.
 
 [CadEditor format notes](https://github.com/spiiin/CadEditor/blob/v4.8/CadEditor/settings_chip_and_dale_2/cad2_level_format.txt)

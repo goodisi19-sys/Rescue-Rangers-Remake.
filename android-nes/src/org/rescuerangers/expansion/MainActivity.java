@@ -1,6 +1,7 @@
 package org.rescuerangers.expansion;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
@@ -20,12 +21,19 @@ public final class MainActivity extends Activity {
     static { System.loadLibrary("retro"); System.loadLibrary("nesbridge"); }
     private static native boolean loadCore(byte[] rom,String dir);
     private static native int rate();
+    private static native double fps();
     private static native int step(int keys,int[] pixels,short[] sound);
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
     private static native void close();
     private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
-    private static final long FRAME_NS=20_000_000L;
+    private static final String CRT_FILTER_KEY = "display_crt_filter";
+    private static final String TOUCH_OPACITY_KEY = "touch_opacity_percent";
+    private static final int MIN_TOUCH_OPACITY = 20;
+    private static final int MAX_TOUCH_OPACITY = 100;
+    private static final String TOUCH_HEIGHT_KEY = "touch_height_dp";
+    private static final String TOUCH_OFFSET_KEY = "touch_offset_dp";
+    private static final int DEFAULT_TOUCH_HEIGHT = 54;
     private final int[] pixels=new int[256*240];
     private final short[] sound=new short[16384];
     private final PhysicalInput physical=new PhysicalInput();
@@ -39,7 +47,9 @@ public final class MainActivity extends Activity {
     private AudioTrack audio;
     private boolean running=false,loaded=false,resumed=false;
     private long nextFrame=0;
+    private long frameIntervalNs=20_000_000L;
     private Screen screen;
+    private LinearLayout controls;
     private TextView status;
     private String activeHash=RomData.SHA;
     private boolean privateBundle=false;
@@ -51,13 +61,13 @@ public final class MainActivity extends Activity {
     private final Choreographer.FrameCallback tick=new Choreographer.FrameCallback(){
         @Override public void doFrame(long t){
             if(!running)return;
-            if(nextFrame==0||t-nextFrame>4*FRAME_NS)nextFrame=t;
+            if(nextFrame==0||t-nextFrame>4*frameIntervalNs)nextFrame=t;
             int n=0;
             while(t>=nextFrame&&n++<3){
                 int keys=touch|physical.mask();
                 int count=step(keys,pixels,sound);
                 if(audio!=null&&count>0)audio.write(sound,0,count,AudioTrack.WRITE_NON_BLOCKING);
-                nextFrame+=FRAME_NS;
+                nextFrame+=frameIntervalNs;
             }
             if(n>0)screen.update();
             Choreographer.getInstance().postFrameCallback(this);
@@ -82,6 +92,8 @@ public final class MainActivity extends Activity {
         button(bar,"Режим",v->chooseMode());
         button(bar,"Сохранить",v->store());
         button(bar,"Загрузить",v->restore());
+        button(bar,"Кнопки",v->configureTouchControls());
+        button(bar,"Экран",v->configureDisplay());
         button(bar,"Пауза",v->{
             if(running){stop();status.setText("Пауза");}
             else if(loaded&&resumed){start();status.setText(campaignLabel());}
@@ -93,13 +105,14 @@ public final class MainActivity extends Activity {
         bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         screen=new Screen();
         root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout controls=new LinearLayout(this);
+        controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.setMotionEventSplittingEnabled(true);
         root.addView(controls,new LinearLayout.LayoutParams(-1,-2));
         pad(controls,"◀",6);pad(controls,"▶",7);pad(controls,"▲",4);pad(controls,"▼",5);
         pad(controls,"SELECT",2);pad(controls,"START",3);
         pad(controls,"B",0);pad(controls,"A",8);
+        applySavedTouchControls();
         setContentView(root);
         File f=romFile().getBaseFile();
         if(privateBundle||f.isFile()){
@@ -145,6 +158,113 @@ public final class MainActivity extends Activity {
         });
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private void configureDisplay() {
+        CheckBox crtFilter = new CheckBox(this);
+        crtFilter.setText("CRT-фильтр при масштабе от 2×");
+        crtFilter.setChecked(screen.crtFilter);
+        LinearLayout content = new LinearLayout(this);
+        content.setPadding(dp(24), dp(12), dp(24), 0);
+        content.addView(crtFilter);
+        new AlertDialog.Builder(this)
+            .setTitle("Экран")
+            .setView(content)
+            .setPositiveButton("Сохранить", (dialog, which) -> {
+                boolean enabled = crtFilter.isChecked();
+                getPreferences(MODE_PRIVATE).edit().putBoolean(CRT_FILTER_KEY, enabled).apply();
+                screen.crtFilter = enabled;
+                screen.invalidate();
+            })
+            .setNegativeButton("Отмена", null)
+            .show();
+    }
+
+    private int touchPreference(String key, int fallback, int min, int max) {
+        int saved = getPreferences(MODE_PRIVATE).getInt(key, fallback);
+        return Math.max(min, Math.min(max, saved));
+    }
+
+    private void applyTouchControls(int opacity, int height, int offset) {
+        controls.setAlpha(opacity / 100f);
+        for (int i = 0; i < controls.getChildCount(); i++) {
+            View button = controls.getChildAt(i);
+            ViewGroup.LayoutParams params = button.getLayoutParams();
+            params.height = dp(height);
+            button.setLayoutParams(params);
+        }
+        LinearLayout.LayoutParams row = (LinearLayout.LayoutParams) controls.getLayoutParams();
+        row.bottomMargin = dp(offset);
+        controls.setLayoutParams(row);
+    }
+
+    private void applySavedTouchControls() {
+        applyTouchControls(
+            touchPreference(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY, MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY),
+            touchPreference(TOUCH_HEIGHT_KEY, DEFAULT_TOUCH_HEIGHT, 40, 76),
+            touchPreference(TOUCH_OFFSET_KEY, 0, 0, 32)
+        );
+    }
+
+    private SeekBar touchSetting(
+        LinearLayout content, String label, int current, int min, int max, String unit
+    ) {
+        TextView value = new TextView(this);
+        value.setText(label + " · " + current + unit);
+        content.addView(value);
+
+        SeekBar slider = new SeekBar(this);
+        slider.setContentDescription(label);
+        slider.setMax(max - min);
+        slider.setProgress(current - min);
+        slider.setTag(value);
+        content.addView(slider);
+        return slider;
+    }
+
+    private void configureTouchControls() {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(24), dp(12), dp(24), dp(12));
+        scroll.addView(content);
+
+        SeekBar opacity = touchSetting(content, "Непрозрачность",
+            touchPreference(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY, MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY),
+            MIN_TOUCH_OPACITY, MAX_TOUCH_OPACITY, "%");
+        SeekBar height = touchSetting(content, "Высота кнопок",
+            touchPreference(TOUCH_HEIGHT_KEY, DEFAULT_TOUCH_HEIGHT, 40, 76), 40, 76, " dp");
+        SeekBar offset = touchSetting(content, "Отступ снизу",
+            touchPreference(TOUCH_OFFSET_KEY, 0, 0, 32), 0, 32, " dp");
+
+        SeekBar.OnSeekBarChangeListener preview = new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int opacityPercent = MIN_TOUCH_OPACITY + opacity.getProgress();
+                int heightDp = 40 + height.getProgress();
+                int offsetDp = offset.getProgress();
+                ((TextView) opacity.getTag()).setText("Непрозрачность · " + opacityPercent + "%");
+                ((TextView) height.getTag()).setText("Высота кнопок · " + heightDp + " dp");
+                ((TextView) offset.getTag()).setText("Отступ снизу · " + offsetDp + " dp");
+                applyTouchControls(opacityPercent, heightDp, offsetDp);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        };
+        opacity.setOnSeekBarChangeListener(preview);
+        height.setOnSeekBarChangeListener(preview);
+        offset.setOnSeekBarChangeListener(preview);
+
+        new AlertDialog.Builder(this)
+            .setTitle("Сенсорные кнопки")
+            .setView(scroll)
+            .setPositiveButton("Сохранить", (dialog, which) -> getPreferences(MODE_PRIVATE).edit()
+                .putInt(TOUCH_OPACITY_KEY, MIN_TOUCH_OPACITY + opacity.getProgress())
+                .putInt(TOUCH_HEIGHT_KEY, 40 + height.getProgress())
+                .putInt(TOUCH_OFFSET_KEY, offset.getProgress())
+                .apply())
+            .setNegativeButton("Отмена", null)
+            .setOnDismissListener(dialog -> applySavedTouchControls())
+            .show();
+    }
     private byte[] original()throws Exception{
         InputStream input=privateBundle?getAssets().open("private-game/original.nes"):romFile().openRead();
         byte[] data=RomData.read(input,RomData.SIZE);
@@ -195,6 +315,7 @@ public final class MainActivity extends Activity {
     private void openVerified(byte[] data,String nextHash)throws Exception{
         stop();releaseAudio();loaded=false;
         if(!loadCore(data,getFilesDir().getAbsolutePath()))throw new IOException("Ядро не смогло открыть ROM в режиме PAL");
+        frameIntervalNs=Math.round(1_000_000_000d/fps());
         activeHash=nextHash;loaded=true;status.setText(campaignLabel());
         int hz=rate();
         int min=AudioTrack.getMinBufferSize(hz,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);
@@ -278,15 +399,47 @@ public final class MainActivity extends Activity {
         final Bitmap bitmap=Bitmap.createBitmap(256,240,Bitmap.Config.ARGB_8888);
         final Paint paint=new Paint();
         final RectF rect=new RectF();
-        Screen(){super(MainActivity.this);paint.setFilterBitmap(false);}
+        final Paint scanlinePaint = new Paint();
+        private boolean crtFilter = getPreferences(MODE_PRIVATE).getBoolean(CRT_FILTER_KEY, false);
+        private int scanlineScale;
+
+        Screen() {
+            super(MainActivity.this);
+            paint.setFilterBitmap(false);
+            scanlinePaint.setFilterBitmap(false);
+        }
         void update(){bitmap.setPixels(pixels,0,256,0,0,256,240);invalidate();}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);c.drawColor(Color.BLACK);
             float fit=Math.min(getWidth()/256f,getHeight()/240f);
             float s=fit>=1?(float)Math.floor(fit):fit;
             float w=256*s,h=240*s;
-            rect.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
+            float left = (getWidth() - w) / 2;
+            float top = (getHeight() - h) / 2;
+            if (s >= 1) {
+                left = (float) Math.floor(left);
+                top = (float) Math.floor(top);
+            }
+            rect.set(left, top, left + w, top + h);
             c.drawBitmap(bitmap,null,rect,paint);
+            if (crtFilter && s >= 2) {
+                drawScanlines(c, (int) s);
+            }
+        }
+
+        private void drawScanlines(Canvas canvas, int scale) {
+            if (scanlineScale != scale) {
+                Bitmap pattern = Bitmap.createBitmap(1, scale, Bitmap.Config.ARGB_8888);
+                pattern.setPixel(0, scale - 1, 0x40000000);
+                scanlinePaint.setShader(
+                    new BitmapShader(pattern, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+                );
+                scanlineScale = scale;
+            }
+            int saveCount = canvas.save();
+            canvas.translate(rect.left, rect.top);
+            canvas.drawRect(0, 0, rect.width(), rect.height(), scanlinePaint);
+            canvas.restoreToCount(saveCount);
         }
     }
 }
