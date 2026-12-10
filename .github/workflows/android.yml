@@ -32,7 +32,7 @@ jobs:
         run: |
           set -eux
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
             keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -54,11 +54,28 @@ jobs:
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/import.log; then exit 1; fi
           godot --headless --path . --quit-after 120 2>&1 | tee /tmp/smoke.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/smoke.log; then exit 1; fi
+      - name: Gameplay regression tests
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/gameplay.gd 2>&1 | tee /tmp/gameplay.log
+          grep -q 'ALL GAMEPLAY TESTS PASSED' /tmp/gameplay.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/gameplay.log; then exit 1; fi
       - name: Export ARM64 debug APK
         run: |
           mkdir -p build
           godot --headless --path . --export-debug Android build/rescue-prototype.apk
           test -s build/rescue-prototype.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/rescue-prototype.apk
+          unzip -Z1 build/rescue-prototype.apk | grep -q '^lib/arm64-v8a/libgodot_android.so
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescue-android-prototype
+          path: |
+            build/rescue-prototype.apk
+            build/rescue-prototype.sha256
+          if-no-files-found: error
+
+          sha256sum build/rescue-prototype.apk > build/rescue-prototype.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: rescue-android-prototype

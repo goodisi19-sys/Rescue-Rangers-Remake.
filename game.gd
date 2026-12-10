@@ -63,6 +63,8 @@ func reset_level() -> void:
 	grounded = false
 	coyote = 0.0
 	buffer = 0.0
+	prev_jump = false
+	prev_action = false
 	cam = 0.0
 	crates = []
 	enemies = []
@@ -137,6 +139,15 @@ func _input(event: InputEvent) -> void:
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		fingers.clear()
+		dragging.clear()
+		prev_jump = false
+		prev_action = false
+		if is_node_ready():
+			save_layout()
+
 func pressed(i: int) -> bool:
 	for p in fingers.values():
 		if p.distance_to(buttons[i]) <= radius + 9:
@@ -197,7 +208,7 @@ func _physics_process(dt: float) -> void:
 	prev_action = action
 	inv = maxf(0, inv - dt)
 	update_objects(dt)
-	if pos.x > 1280 and grounded and checkpoint.x < 1000:
+	if pos.x > 1310 and grounded and pos.y >= 449 and checkpoint.x < 1000:
 		checkpoint = Vector2(1310,450)
 	if pos.y > 590:
 		hurt(true)
