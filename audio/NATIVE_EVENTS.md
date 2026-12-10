@@ -54,3 +54,33 @@ python tools/music_native_events.py /path/to/nestopia_libretro.so /path/to/local
 Equivalent standalone local probes produced the observations above; the
 committed helper uses the shared replay harness and awaits independent
 reproduction. No change to DeepSeek's working branch or original cartridge.
+
+## Stock room events (local real core, 2026-12-10)
+Exact source and checksum-verified pinned Nestopia. Ten 1200-frame runs,
+including original stage and slot 3 controls. Only first route-table pointer
+substituted in memory to select the original room; START input unchanged.
+Visual inspection of local frames confirms bonus basketball (slot 9),
+choose-a-box (slot 10), and multiple stock boss arenas. No extracted images
+or PCM distributed. This is direct stock room selection, not full traversal.
+
+| Stock route slot | Config cue at frame 686 | Native fight cue at frame 820 |
+|---|---|---|
+| 9, 10 (bonus) | 1C | none observed |
+| 5, 14, 42 (boss) | 0D | 1E |
+| 32, 37 (boss) | 0D | 0E |
+| 50 (boss config) | 0D | 1F |
+
+All ten runs produced 460736 stereo sample frames from frame 720 onwards.
+Both bonus rooms retained 1C through frame 1199. Slot 5 returned to 0D at
+1102 after the fight cue (reason not verified). Commands 0E/1E/1F are native
+fight families observed in these original configs, not independently mapped
+NSF labels or assignments to new bosses. New bosses must trigger the same
+native audio calls on verified state changes; do not force intro at every
+segment or guess the phase. Ending commands still unverified.
+
+Private native builds now resolve bonus cue from the exact stock config
+slots 9 and 10; all 12 new bonus segments receive 1C. Continuation configs
+restore the owning stage cue. This is config wiring, not a verified
+new-campaign door traversal. Reproduce the room trace locally with
+`python tools/music_stock_rooms.py CORE ROM` (shared harness wrapper of the
+standalone local diagnostic). Boss behavior remains DeepSeek's scope.
