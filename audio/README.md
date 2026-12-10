@@ -3,7 +3,7 @@
 This branch is stacked on PR #14 (expansion/codex-native-playthrough). The
 stock profile is the selected stage soundtrack for the twelve authored
 blueprints. User explicitly chose stock-only audio; see design/MUSIC_AND_AUDIO.md. The assignments are project choices based
-on original area IDs, not NSF track ordinals. The profile uses eight distinct
+on original area IDs, not NSF track ordinals. The profile uses nine distinct
 stock area assignments, with nine original commands tested independently. Original ROM remains untouched; no ROM or extracted audio is
 stored in GitHub.
 
