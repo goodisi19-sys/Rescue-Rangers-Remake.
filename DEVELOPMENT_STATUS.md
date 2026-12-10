@@ -1,6 +1,6 @@
 # Active project: Original NES expansion (2026-12-10)
 
-User approved retaining original graphics, music, animation, physics and original campaign, plus a separate new campaign, 12 distinct moderately difficult core levels across six zones, with optional additions only if justified. Android ARM64, offline, embedded licensed NES core, user-provided ROM import, integer-scale pixel graphics, optional CRT, configurable touch/gamepad and saves. No ROM distribution.
+User approved retaining original graphics, music, animation, physics and original campaign, plus a separate new campaign, 12 distinct moderately difficult core levels across six zones, with optional additions only if justified. Android ARM64, offline, embedded licensed NES core, self-contained personal APK assembled locally from the user's exact ROM; optional ROM import only for development, integer-scale pixel graphics, optional CRT, configurable touch/gamepad and saves. No ROM distribution.
 
 Previous HD work preserved on remake/visual-first at ea54dc560caa2ccc14db60cd1b616d35423ee74d; Godot files are historical, not the new game's runtime.
 
@@ -41,6 +41,9 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 
 ## Isolated experimental mode
 - Added strict Java IPS parser: equal-length sorted non-overlapping records, bounded size, immutable original, exact source and known output SHA-256 allowlist. Android mode selector loads verified raised-chair experiment from local IPS; classic mode reloads untouched imported ROM. Save namespace is bound to the exact patched ROM hash and pinned core revision; classic slot preserved. Experimental mode is not the new Golden Passage campaign and is not described as such. New tests cover invalid records, source isolation and save paths. CI at 52f1cfc pending. Actual device testing and level selection still pending.
+
+## Self-contained personal APK requirement (user approved)
+- The final personal Android APK must launch without asking the user to import a NES ROM or IPS patch. Build the bundled cartridge locally from the user's verified Europe ROM and completed localization/expansion, include the required game data as private APK assets and verify first-launch offline behavior. The original ROM and extracted assets must never be committed to GitHub or embedded in public CI artifacts. Generic CI continues to use synthetic cartridges and ROM-free development APKs; local private assembly/signing is a separate release step. If local Android packaging tools are unavailable, explicitly report the blocker rather than claiming the final APK is ready. Ensure classic and Golden Passage campaigns remain separately accessible and save-compatible.
 
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
