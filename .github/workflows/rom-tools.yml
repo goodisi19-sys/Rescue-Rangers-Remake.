@@ -20,6 +20,7 @@ jobs:
       - run: python tools/restaurant_screens.py self-test
 
       - run: python tools/restaurant_experiment.py --self-test
+      - run: python tools/validate_blueprints.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
