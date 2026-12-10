@@ -20,3 +20,18 @@ jobs:
       - run: python tools/restaurant_screens.py self-test
 
       - run: python tools/restaurant_experiment.py --self-test
+
+  nes-core-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install real Nestopia libretro core
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libretro-nestopia
+          dpkg-query -W libretro-nestopia
+      - name: Run original synthetic PAL MMC1 cartridge
+        run: |
+          core="$(dpkg -L libretro-nestopia | grep '/nestopia_libretro\.so$' | head -n1)"
+          test -f "$core"
+          python3 tools/nes_core_smoke.py "$core"
