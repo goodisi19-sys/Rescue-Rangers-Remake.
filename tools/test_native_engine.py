@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Regression tests for the native campaign engine toolchain.
+
+Covers the 6502 assembler, the campaign packer, engine placement, the guarded
+private installer and the synthetic end-to-end campaign execution.  No
+commercial ROM is used.
+"""
+import unittest
+from pathlib import Path
+
+import asm6502
+import build_engine
+import engine_pack
+import native_campaign_build
+import sim_engine
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class AssemblerTest(unittest.TestCase):
+    def test_self_test(self):
+        asm6502.self_test()
+        self.assertTrue(True)
+
+
+class PackerTest(unittest.TestCase):
+    def test_self_test(self):
+        engine_pack.self_test()
+        self.assertTrue(True)
+
+
+class PlacementTest(unittest.TestCase):
+    def test_engine_fits_fixed_and_bank_windows(self):
+        campaign = {"total": 46, "stages": [{"stage": f"1-{i}"} for i in range(12)]}
+        result = build_engine.build(campaign, ROOT)
+        manifest = result["manifest"]
+        self.assertLessEqual(manifest["fixedCode"]["end"], 0xFFFA)
+        self.assertGreaterEqual(manifest["fixedCode"]["end"], manifest["fixedCode"]["origin"])
+        self.assertGreaterEqual(manifest["bankCode"]["origin"], 0xA000)
+        self.assertLess(manifest["bankCode"]["origin"] + manifest["bankCode"]["size"], 0xC000)
+
+
+class SimulationTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        catalog, layouts, bindings, bundles = sim_engine.load_campaign()
+        cls.image = engine_pack.build(catalog, layouts, bindings, bundles, bytes(25))
+        cls.engine = build_engine.build(
+            {"total": cls.image["total"], "stages": cls.image["stages"]}, ROOT)
+
+    def test_main_route_skips_bonus_rooms(self):
+        result = sim_engine.verify(self.image, self.engine, 0)
+        self.assertGreater(result["steps"], 15)
+        self.assertEqual(result["bonus_rooms"], 0)
+
+    def test_door_route_visits_every_bonus_room(self):
+        result = sim_engine.verify(self.image, self.engine, 1)
+        self.assertEqual(result["bonus_rooms"], 12)
+        self.assertEqual(result["steps"], self.image["total"])
+        self.assertGreater(result["steps"], sim_engine.verify(self.image, self.engine, 0)["steps"])
+
+
+class InstallerTest(unittest.TestCase):
+    def test_guarded_install(self):
+        native_campaign_build.self_test()
+        self.assertTrue(True)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
