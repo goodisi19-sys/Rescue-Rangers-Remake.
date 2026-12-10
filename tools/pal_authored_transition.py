@@ -79,7 +79,7 @@ def verify_authored_transition(core, source, bakery, cellar):
     platform = bindings["="]["metatile"]
     empty = bindings["."]["metatile"]
     platform_row = cellar_terrain[platform_start:platform_end]
-    if cellar_terrain[platform_start + cellar_marker[0]] != platform:
+    if len(platform_row) != WIDTH or platform_row[cellar_marker[0]] != platform:
         raise ValueError("Expected a Cellar platform immediately beneath the authored spawn")
     unbound_terrain = (
         cellar_terrain[:platform_start]
