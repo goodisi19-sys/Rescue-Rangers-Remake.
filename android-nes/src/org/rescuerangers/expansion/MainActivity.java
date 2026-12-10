@@ -27,6 +27,7 @@ public final class MainActivity extends Activity {
     private static native boolean restoreCore(byte[] state);
     private static native void close();
     private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
+    private static final String CRT_FILTER_KEY = "display_crt_filter";
     private static final String TOUCH_OPACITY_KEY = "touch_opacity_percent";
     private static final int MIN_TOUCH_OPACITY = 20;
     private static final int MAX_TOUCH_OPACITY = 100;
@@ -92,6 +93,7 @@ public final class MainActivity extends Activity {
         button(bar,"Сохранить",v->store());
         button(bar,"Загрузить",v->restore());
         button(bar,"Кнопки",v->configureTouchControls());
+        button(bar,"Экран",v->configureDisplay());
         button(bar,"Пауза",v->{
             if(running){stop();status.setText("Пауза");}
             else if(loaded&&resumed){start();status.setText(campaignLabel());}
@@ -156,6 +158,26 @@ public final class MainActivity extends Activity {
         });
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private void configureDisplay() {
+        CheckBox crtFilter = new CheckBox(this);
+        crtFilter.setText("CRT-фильтр при масштабе от 2×");
+        crtFilter.setChecked(screen.crtFilter);
+        LinearLayout content = new LinearLayout(this);
+        content.setPadding(dp(24), dp(12), dp(24), 0);
+        content.addView(crtFilter);
+        new AlertDialog.Builder(this)
+            .setTitle("Экран")
+            .setView(content)
+            .setPositiveButton("Сохранить", (dialog, which) -> {
+                boolean enabled = crtFilter.isChecked();
+                getPreferences(MODE_PRIVATE).edit().putBoolean(CRT_FILTER_KEY, enabled).apply();
+                screen.crtFilter = enabled;
+                screen.invalidate();
+            })
+            .setNegativeButton("Отмена", null)
+            .show();
+    }
+
     private int touchPreference(String key, int fallback, int min, int max) {
         int saved = getPreferences(MODE_PRIVATE).getInt(key, fallback);
         return Math.max(min, Math.min(max, saved));
@@ -377,15 +399,47 @@ public final class MainActivity extends Activity {
         final Bitmap bitmap=Bitmap.createBitmap(256,240,Bitmap.Config.ARGB_8888);
         final Paint paint=new Paint();
         final RectF rect=new RectF();
-        Screen(){super(MainActivity.this);paint.setFilterBitmap(false);}
+        final Paint scanlinePaint = new Paint();
+        private boolean crtFilter = getPreferences(MODE_PRIVATE).getBoolean(CRT_FILTER_KEY, false);
+        private int scanlineScale;
+
+        Screen() {
+            super(MainActivity.this);
+            paint.setFilterBitmap(false);
+            scanlinePaint.setFilterBitmap(false);
+        }
         void update(){bitmap.setPixels(pixels,0,256,0,0,256,240);invalidate();}
         @Override protected void onDraw(Canvas c){
             super.onDraw(c);c.drawColor(Color.BLACK);
             float fit=Math.min(getWidth()/256f,getHeight()/240f);
             float s=fit>=1?(float)Math.floor(fit):fit;
             float w=256*s,h=240*s;
-            rect.set((getWidth()-w)/2,(getHeight()-h)/2,(getWidth()+w)/2,(getHeight()+h)/2);
+            float left = (getWidth() - w) / 2;
+            float top = (getHeight() - h) / 2;
+            if (s >= 1) {
+                left = (float) Math.floor(left);
+                top = (float) Math.floor(top);
+            }
+            rect.set(left, top, left + w, top + h);
             c.drawBitmap(bitmap,null,rect,paint);
+            if (crtFilter && s >= 2) {
+                drawScanlines(c, (int) s);
+            }
+        }
+
+        private void drawScanlines(Canvas canvas, int scale) {
+            if (scanlineScale != scale) {
+                Bitmap pattern = Bitmap.createBitmap(1, scale, Bitmap.Config.ARGB_8888);
+                pattern.setPixel(0, scale - 1, 0x40000000);
+                scanlinePaint.setShader(
+                    new BitmapShader(pattern, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+                );
+                scanlineScale = scale;
+            }
+            int saveCount = canvas.save();
+            canvas.translate(rect.left, rect.top);
+            canvas.drawRect(0, 0, rect.width(), rect.height(), scanlinePaint);
+            canvas.restoreToCount(saveCount);
         }
     }
 }
