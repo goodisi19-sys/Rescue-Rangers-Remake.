@@ -127,6 +127,7 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
 ## Native campaign engine (DeepSeek direction)
 
 - IMPLEMENTED: `tools/asm6502.py` (two-pass 6502 assembler + disassembler), `tools/nes_cpu.py` (6502 + MMC1 + minimal NES bus, 26 unit tests), `engine/campaign.s` and `engine/fixed.s` (table-driven dispatcher: config selector, config-bank selector, active-tick trigger router, screen page resolver, stage lookup), `tools/build_engine.py`, `tools/engine_pack.py`, `tools/native_campaign_build.py`.
+- IMPLEMENTED: door cells and checkpoints come from the authored `D`/`C` blueprint markers (entry, bonus exit, return spawn, checkpoint segment); default cells are only a fallback.
 - IMPLEMENTED: campaign linearisation to 46 segments across 12 stages with optional bonus rooms, continuation segments, stage/trigger/screen tables, 32-byte native config records and 128-bank screen pages. Data-driven: no per-level 6502 code.
 - VERIFIED (synthetic, no ROM): the whole campaign executes on a mapper-1 cartridge through the engine — main route 22 segments/0 bonus rooms, full route 46 segments/12 bonus rooms, with config flags, screen counts and per-segment screen-data checksums compared. Guarded installer verified on a synthetic 128 KiB image, including rejection of a modified hook site.
 - IMPLEMENTED, UNVERIFIED ON GAME: guarded hooks at `$D8BD`, `$D907`, `$D9AD`, `$D9CF`, `$D17A`; configs in banks 14/12; engine bank 13; data banks 8-10. Source SHA-256 check and exact original-byte checks are enforced before any write.

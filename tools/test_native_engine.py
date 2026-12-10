@@ -64,6 +64,8 @@ class SegmentRouteTest(unittest.TestCase):
         self.assertEqual(door_edges, 24)
         bonus = [s for s in image["segments"] if s["kind"] == "bonus"]
         self.assertEqual(len(bonus), 12)
+        self.assertEqual([stage["checkpoint"] for stage in image["stages"]],
+                         [stage["first"] for stage in image["stages"]])
 
 
 class SimulationTest(unittest.TestCase):

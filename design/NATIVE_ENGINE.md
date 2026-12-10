@@ -88,11 +88,14 @@ row0 -> [bonus room -> continuation of row0] -> row1 -> ... -> rowN
 * the last segment of the campaign ends with a finish trigger that restarts the
   console (the ending scene is separate work).
 
-The default door cell is `(13,12)` and the boundary threshold is player X>=248,
-so door and boundary can never fire together.  A blueprint may declare
-`"doors": [{"screen": "S03", "cell": [5, 11]}]` to place the door off the
-mandatory ground path; level design must supply such cells for a genuinely
-optional secret room.
+Door cells come from the authored `D` markers: the `D` on a non-bonus screen is
+the entry cell, the `D` on the bonus screen is the exit cell (and the return
+spawn).  Checkpoint cells use the authored `C` markers; the stage table records
+the segment that owns the first `C` marker as its checkpoint.  If a screen has
+no marker, the cells fall back to `(13,12)` and the right-boundary threshold
+`player X >= 248`, so door and boundary can never fire together.  A blueprint
+may also declare `"doors": [{"screen": "S03", "cell": [5, 11]}]` to override the
+marker.
 
 ### Data formats
 

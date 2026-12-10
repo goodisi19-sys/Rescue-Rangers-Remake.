@@ -94,18 +94,23 @@ def _layout_rows(manifest):
     return main, rows, bonus_rows
 
 
-def _door_cells(blueprint, source_screen, manifest):
-    doors = blueprint.get("doors") if isinstance(blueprint, dict) else None
-    if doors:
-        for door in doors:
-            if not isinstance(door, dict) or set(door) != {"screen", "cell"}:
-                raise CampaignError("Blueprint doors need screen and cell")
-            if door["screen"] == source_screen:
-                return _check_cell(door["cell"], "door")
-    # Default engine door position: ground level near the right edge, kept
-    # clear of the right-boundary threshold (player X >= 248) so the door and
-    # the boundary can never fire together.  Blueprints may override it with
-    # an explicit ``doors`` entry.  Documented in design/NATIVE_ENGINE.md.
+def _door_cells(bundle, screen_id):
+    """Return the door cell for a screen from its authored ``D`` marker."""
+    if isinstance(bundle, dict):
+        explicit = bundle.get("doors")
+        if explicit:
+            for door in explicit:
+                if not isinstance(door, dict) or set(door) != {"screen", "cell"}:
+                    raise CampaignError("Blueprint doors need screen and cell")
+                if door["screen"] == screen_id:
+                    return _check_cell(door["cell"], "door")
+        for screen in bundle.get("screens", ()):
+            if screen.get("id") != screen_id:
+                continue
+            for marker in screen.get("markers", ()):
+                if marker.get("kind") == "D":
+                    return _check_cell((marker["x"], marker["y"]), "door marker")
+    # Fallback keeps the door clear of the right-boundary threshold.
     return (13, 12)
 
 
@@ -176,26 +181,38 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                 raise CampaignError(f"{stage}: more than one bonus door per row")
             for source, target in doors.get(row_index, []):
                 bonus_row = next(index for index, item in enumerate(rows) if target in item["slots"])
+                door_cell = _door_cells(stage_blueprint, source)
+                exit_cell = _door_cells(stage_blueprint, target)
                 segments.append({
                     "stage": stage, "stage_index": stage_index, "row": bonus_row,
                     "kind": "bonus", "screens": [target],
-                    "spawn_cell": (0, 12), "pixel_spawn": (24, 192),
+                    "spawn_cell": (0, 12),
+                    "pixel_spawn": (exit_cell[0] * 16 + 8, (exit_cell[1] + 1) * 16),
                     "flags": FLAG_BONUS, "music": music.get(stage, 0),
-                    "layout_row": bonus_row,
+                    "layout_row": bonus_row, "exit_cell": exit_cell,
                 })
                 segments.append({
                     "stage": stage, "stage_index": stage_index, "row": row_index,
                     "kind": "main", "screens": screens,
                     "spawn_cell": (row["slots"][source][0], row["slots"][source][1]),
-                    "pixel_spawn": (24, 192), "flags": 0, "music": music.get(stage, 0),
+                    "pixel_spawn": (door_cell[0] * 16 + 8, (door_cell[1] + 1) * 16),
+                    "flags": 0, "music": music.get(stage, 0),
                     "layout_row": row_index, "continuation": True,
-                    "door_cell": _door_cells(stage_blueprint, source, manifest),
+                    "door_cell": door_cell,
                     "door_camera": row["slots"][source][2],
                 })
+        checkpoint = first_step
+        for screen in blueprints[stage].get("screens", ()):
+            if any(marker.get("kind") == "C" for marker in screen.get("markers", ())):
+                for index in range(first_step, len(segments)):
+                    if screen["id"] in segments[index]["screens"]:
+                        checkpoint = index
+                        break
+                break
         stage_records.append({
             "stage": stage, "index": stage_index, "first": first_step,
             "count": len(segments) - first_step, "music": music.get(stage, 0),
-            "boss": len(segments) - 1,
+            "boss": len(segments) - 1, "checkpoint": checkpoint,
         })
     total = len(segments)
     for step, segment in enumerate(segments):
@@ -210,8 +227,8 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
             segment["triggers"] = [_trigger(KIND_FINISH, 0, 0, 0, 0)]
             continue
         if segment["kind"] == "bonus":
-            target = following
-            segment["triggers"] = [_trigger(KIND_CELL, 14, 12, target)]
+            cell = segment["exit_cell"]
+            segment["triggers"] = [_trigger(KIND_CELL, cell[0], cell[1], following, 0)]
             continue
         if not segment.get("continuation") and following < total and segments[following]["kind"] == "bonus":
             target = following + 2
@@ -221,7 +238,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
         segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, 248, target, camera)]
         if segment.get("doors"):
             source, _target = segment["doors"][0]
-            cell = _door_cells(blueprints[segment["stage"]], source, layouts[segment["stage"]])
+            cell = _door_cells(blueprints[segment["stage"]], source)
             source = segment["doors"][0][0]
             door_camera = layouts[segment["stage"]]["rows"][segment["row"]]["slots"][source][2]
             segment["triggers"].append(
@@ -310,9 +327,8 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
     stage_table = bytearray()
     for record in stage_records:
         stage_table.extend((
-            record["first"], record["count"], record["first"],
-            record["first"] + record["count"] - 1, record["boss"],
-            record["music"], 0, 0,
+            record["first"], record["count"], record["checkpoint"],
+            record["boss"], 0, record["music"], 0, 0,
         ))
     if len(stage_table) > TABLE_BASE["trigger"] - TABLE_BASE["stage"]:
         raise CampaignError("Stage table overlaps the trigger table")
@@ -428,7 +444,7 @@ def self_test():
     assert [seg["kind"] for seg in segments] == ["entry", "bonus", "main", "main", "entry"], segments
     assert segments[0]["triggers"][0][:5] == (KIND_BOUNDARY, 0, 248, 3, 1)
     assert segments[0]["triggers"][1][:5] == (KIND_CELL, 13, 12, 1, 1)
-    assert segments[1]["triggers"][0][:4] == (KIND_CELL, 14, 12, 2)
+    assert segments[1]["triggers"][0][:4] == (KIND_CELL, 13, 12, 2)
     assert image["total"] == 5
     assert len(image["configs"]) == 5 * CONFIG_STRIDE
     assert len(image["stage_table"]) == 2 * STAGE_RECORD
