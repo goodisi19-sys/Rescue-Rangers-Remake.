@@ -124,9 +124,10 @@ eng_tick:
 
 ; ---------------------------------------------------------------------------
 ; eng_screen_page - map an engine screen slot to its physical 256-byte page.
-; Input:  A = slot 0..7, STEP = current step
-; Output: A = page 0..127 with C=0; C=1 when the slot is not used.
-; The index is built on the CPU stack so no scratch RAM is required.
+; Input:  A = slot 0..7, STEP = current step (0..255)
+; Output: A = page 0..191 with C=0; C=1 when the slot is not used.
+; The page table spans eight 256-byte pages because the route cursor is eight
+; bits wide: index = (step & 31) * 8 + slot, table page = step >> 5.
 ; ---------------------------------------------------------------------------
 eng_screen_page:
         cmp #8
@@ -135,31 +136,70 @@ eng_screen_page:
         lda STEP
         cmp #CONFIG_TOTAL
         bcs .bad_stack
-        cmp #32
-        bcs .high
+        lda STEP
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        pha                     ; table page 0..7
+        lda STEP
+        and #31
         asl a
         asl a
         asl a
         tsx
         clc
-        adc $0101,x             ; + slot
-        tax
+        adc $0102,x             ; + slot
+        tay                     ; index inside the table page
+        tsx
+        lda $0101,x
+        tax                     ; table page
         pla
-        lda SCREEN_PAGE_LOW,x
+        pla
+        cpx #1
+        bcs .pg1
+        lda $8B00,y
         clc
         rts
-.high:
-        sec
-        sbc #32
-        asl a
-        asl a
-        asl a
-        tsx
+.pg1:
+        cpx #2
+        bcs .pg2
+        lda $8C00,y
         clc
-        adc $0101,x
-        tax
-        pla
-        lda SCREEN_PAGE_HIGH,x
+        rts
+.pg2:
+        cpx #3
+        bcs .pg3
+        lda $8D00,y
+        clc
+        rts
+.pg3:
+        cpx #4
+        bcs .pg4
+        lda $8E00,y
+        clc
+        rts
+.pg4:
+        cpx #5
+        bcs .pg5
+        lda $8F00,y
+        clc
+        rts
+.pg5:
+        cpx #6
+        bcs .pg6
+        lda $9000,y
+        clc
+        rts
+.pg6:
+        cpx #7
+        bcs .pg7
+        lda $9100,y
+        clc
+        rts
+.pg7:
+        lda $9200,y
         clc
         rts
 .bad_stack:

@@ -78,6 +78,7 @@ def assemble_driver(engine_manifest):
         "TRIGGER1_TARGET": 0x8900, "TRIGGER1_CAMERA": 0x8A00,
         **{f"SLOT{slot}": screen_address(slot) for slot in range(8)},
         "FX_SCREEN": engine_manifest["fixedStubs"]["fx_screen"],
+        "FX_TICK": engine_manifest["fixedStubs"]["fx_tick"],
     }
     prefix = "".join(f"{name} = ${value:04X}\n" for name, value in values.items())
     source = prefix + (ROOT / "engine/sim_driver.s").read_text(encoding="utf-8")
@@ -99,6 +100,8 @@ def build_rom(image, engine, driver):
     banks[14] = bytearray(b"\xff" * 0x4000)
     banks[14][0x3000:0x3000 + len(configs)] = configs
     banks[2][0x1000:0x1010] = bytes(range(0x40, 0x50))
+    stub = assemble(".org $B508\n inc $0640\n rts\n", 0xB508)
+    banks[2][0x3508:0x3508 + len(stub.data)] = stub.data
     banks[15] = bytearray(0x4000)
     banks[15][:len(driver.data)] = driver.data
     fixed = engine["fixed"].data
@@ -117,7 +120,7 @@ def expected_route(image, scenario):
         trigger = triggers[0]
         if scenario and len(triggers) > 1 and triggers[1][0] == KIND_CELL:
             trigger = triggers[1]
-        if trigger[0] == KIND_FINISH:
+        if trigger[0] == KIND_FINISH or trigger[3] == 255:
             return steps
         step = trigger[3]
         seen += 1
@@ -162,6 +165,17 @@ def verify(image, engine, scenario, *, verbose=False):
         raise SimulationError(
             f"scenario {scenario}: screen hook fallback "
             f"{ram[0x0632]:#04x}/{ram[0x0633]:#04x} Y={ram[0x0635]}")
+    # No-trigger tick path: bank 2 restored, registers and step preserved, and
+    # the original tick actually ran in bank 2.
+    if ram[0x0640] != 1:
+        raise SimulationError(f"scenario {scenario}: original tick ran {ram[0x0640]} times")
+    if (ram[0x0641], ram[0x0642], ram[0x0643]) != (0x11, 0x22, 0x33):
+        raise SimulationError(
+            f"scenario {scenario}: tick clobbered A/X/Y "
+            f"{(ram[0x0641], ram[0x0642], ram[0x0643])}")
+    if ram[0x0645] != 2 or ram[0x0646] != 0:
+        raise SimulationError(
+            f"scenario {scenario}: tick left bank {ram[0x0645]} step {ram[0x0646]}")
     visited = [value for value in ram[LOG["step"]:LOG["step"] + len(route) + 4] if value]
     # The log is dense; compare the first len(route) entries exactly.
     for index, step in enumerate(route):

@@ -33,7 +33,11 @@ CONFIG_BASE = 0xB000
 CONFIG_STRIDE = 32
 CONFIG_BANKS = (14, 12)
 CONFIG_PER_BANK = 0x1000 // CONFIG_STRIDE
-SEGMENT_MAX = CONFIG_PER_BANK * len(CONFIG_BANKS)
+# The native step cursor is one byte, so 255 is the hard route limit.  Two
+# config banks hold 256 records; the cursor is the tighter bound.
+SEGMENT_MAX = 255
+CONFIG_CAPACITY = CONFIG_PER_BANK * len(CONFIG_BANKS)
+FINISH_STEP = 255
 SCREEN_BANKS = (8, 9, 10)
 SCREENS_PER_BANK = 64
 SCREEN_SIZE = 240
@@ -49,7 +53,6 @@ TRIGGERS_PER_SEGMENT = 2
 TRIGGER_PAGE = 0x100
 SCREEN_PAGE_TABLE = 0x8900
 SLOT_BASE = 33
-MAX_SEGMENT_STEPS = 255
 KIND_NONE, KIND_BOUNDARY, KIND_CELL, KIND_FINISH = 0, 1, 2, 3
 FLAG_ENTRY, FLAG_BONUS, FLAG_BOSS, FLAG_FINAL = 1, 2, 4, 8
 
@@ -217,14 +220,17 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
     total = len(segments)
     for step, segment in enumerate(segments):
         segment["step"] = step
-    if total > MAX_SEGMENT_STEPS:
+    if total > SEGMENT_MAX:
         raise CampaignError(f"{total} segments exceed the 8-bit step cursor")
+    if total > CONFIG_CAPACITY:
+        raise CampaignError(f"{total} segments exceed the config bank capacity")
 
     # Triggers: every segment has a boundary exit; optional bonus entry.
     for index, segment in enumerate(segments):
         following = index + 1
         if index == total - 1:
-            segment["triggers"] = [_trigger(KIND_FINISH, 0, 0, 0, 0)]
+            camera = max(0, len(segment["screens"]) - 1)
+            segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, 248, FINISH_STEP, camera)]
             continue
         if segment["kind"] == "bonus":
             cell = segment["exit_cell"]
@@ -252,7 +258,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                 raise CampaignError("Invalid trigger kind")
             if kind == KIND_FINISH:
                 continue
-            if not 0 <= target < total:
+            if target != FINISH_STEP and not 0 <= target < total:
                 raise CampaignError("Trigger target outside the campaign")
             if not 0 <= camera < 8:
                 raise CampaignError("Trigger camera outside the native row")
@@ -309,7 +315,6 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
     configs = bytearray()
     for step, segment in enumerate(segments):
         config = bytearray(template)
-        config[0:2] = bytes((0, 0))
         config[2:4] = bytes(segment["spawn_cell"])
         config[4:6] = bytes(segment["pixel_spawn"])
         config[19] = segment["music"]
@@ -356,8 +361,8 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
             if not 0 <= page < len(SCREEN_BANKS) * SCREENS_PER_BANK:
                 raise CampaignError("Screen page out of range")
             screen_pages.append(page)
-    if len(screen_pages) > 0x200:
-        raise CampaignError("Screen page table exceeds two pages")
+    if TABLE_BASE["screen"] + len(screen_pages) > CODE_BASE:
+        raise CampaignError("Screen page table exceeds the engine bank")
     if len(stage_table) > TABLE_BASE["trigger"] - TABLE_BASE["stage"]:
         raise CampaignError("Stage table overlaps the trigger table")
     if TABLE_BASE["screen"] + len(screen_pages) > CODE_BASE:

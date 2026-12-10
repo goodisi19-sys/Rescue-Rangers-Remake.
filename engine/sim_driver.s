@@ -92,6 +92,32 @@ reset:
         bne .slotcheck
         lda #0
         jsr $C2C5
+        ; no-trigger tick: bank 2 must be restored, registers and step preserved
+        lda #2
+        jsr $C2C5
+        lda #4
+        sta GAME_STATE
+        lda #0
+        sta AREA
+        sta STEP
+        sta CAMERA_X
+        sta PLAYER_X
+        lda #$11
+        ldx #$22
+        ldy #$33
+        jsr FX_TICK
+        sta $0641
+        stx $0642
+        sty $0643
+        php
+        pla
+        sta $0644
+        lda BANK_SHADOW
+        sta $0645
+        lda STEP
+        sta $0646
+        lda #0
+        jsr $C2C5
         ; screen hook: packed slot 3, cell 5 (page 3 of the first segment)
         lda #SLOT3 & $FF
         sta ZP_SCREEN_LO_D
@@ -278,15 +304,15 @@ mmc1_control:
         .org $C2C5
 bank_select_native:
         sta BANK_SHADOW
-        ldy #5
-.loop:
-        pha
-        and #1
         sta $E000
-        pla
         lsr a
-        dey
-        bne .loop
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
         rts
 
 ; --- native completion contract ------------------------------------------

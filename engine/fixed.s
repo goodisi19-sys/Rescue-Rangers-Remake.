@@ -21,6 +21,7 @@ fx_selector:
         cmp #CONFIG_TOTAL
         bcs .original
         lda STEP
+        and #127
         lsr a
         lsr a
         lsr a
@@ -72,6 +73,10 @@ fx_config_bank:
 fx_tick:
         php
         pha
+        txa
+        pha
+        tya
+        pha
         lda GAME_STATE
         cmp #4
         bne .original
@@ -82,15 +87,19 @@ fx_tick:
         lda #ENGINE_BANK
         jsr BANK_SELECT
         jsr ENG_TICK
-        php
         pha
+        php
         tya
         jsr BANK_SELECT
-        pla
         plp
+        pla
         dec MAPPER_LOCK
         bcs .exit
 .original:
+        pla
+        tay
+        pla
+        tax
         pla
         plp
         jmp ORIGINAL_TICK

@@ -138,6 +138,20 @@ def plan(image, engine):
     }
 
 
+def write_configs(cartridge, configs):
+    """Place config records in banks 14 (steps 0-127) and 12 (128-255)."""
+    if len(configs) > 2 * 0x1000:
+        raise InstallError("Campaign configs exceed the two config banks")
+    for page, bank in enumerate((14, 12)):
+        chunk = configs[page * 0x1000:(page + 1) * 0x1000]
+        if not chunk:
+            continue
+        offset = _bank_offset(bank) + (CONFIG_ADDRESS - 0x8000)
+        if cartridge[offset:offset + len(chunk)] != b"\xff" * len(chunk):
+            raise InstallError(f"config bank {bank} is not empty padding")
+        cartridge[offset:offset + len(chunk)] = chunk
+
+
 def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
@@ -146,16 +160,13 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
         if len(source) != HEADER + 8 * BANK + 16 * 0x2000:
             raise InstallError("Unexpected source geometry")
     cartridge = bytearray(expand(source))
-    if len(image["configs"]) > 0x1000:
-        raise InstallError("Campaign configs exceed one 16 KiB bank")
+
     # Campaign data banks.
     for bank, data in image["banks"].items():
         if not 8 <= bank <= 14 or len(data) != BANK:
             raise InstallError(f"Unexpected campaign bank {bank}")
         cartridge[_bank_offset(bank):_bank_offset(bank) + BANK] = data
-    # Configs occupy the verified $B000 page of bank 14.
-    cartridge[_bank_offset(CONFIG_BANK) + (CONFIG_ADDRESS - 0x8000):
-              _bank_offset(CONFIG_BANK) + (CONFIG_ADDRESS - 0x8000) + len(image["configs"])] = image["configs"]
+    write_configs(cartridge, image["configs"])
     # Engine code overlays the packed tables in bank 13.
     code = engine["bank"].data
     start = _bank_offset(13) + CODE_BASE - 0x8000
@@ -242,6 +253,14 @@ def self_test():
         pass
     else:
         raise AssertionError("Screen hook installed without the verified digest")
+    # Config split: 5000 bytes must land in banks 14 and 12.
+    split = bytearray(b"\xff" * (HEADER + 16 * BANK))
+    payload = bytearray(b"\x00" * 5000)
+    payload[0], payload[4096], payload[4999] = 0x11, 0x22, 0x33
+    write_configs(split, bytes(payload))
+    assert split[_bank_offset(14) + 0x3000] == 0x11
+    assert split[_bank_offset(12) + 0x3000] == 0x22
+    assert split[_bank_offset(12) + 0x3000 + 903] == 0x33
     # A modified source must fail the tick guard.
     broken = bytearray(source)
     broken[_bank_offset(7) + TICK_SITE - 0xC000] ^= 1
