@@ -39,6 +39,7 @@ from expand_prg import BANK, HEADER, expand
 from pal_campaign_layout import bind_campaign_layout
 from inspect_pal_music import CONFIG_SIZE
 from pal_campaign_data import build_stage_music
+from music_stock_rooms import resolve_room_cues
 from restaurant_layout import FIRST_CONFIG, read_range
 from rom_patch import digest, validate_rom
 
@@ -109,6 +110,7 @@ def config_template(source):
 def build_campaign(blueprints, bindings_profile, native_ids, template, music=None, *, source_rom=None):
     """Compile the campaign; private builds resolve music from exact PAL stock cues."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
+    bonus_music = None
     if source_rom is not None:
         if music is not None:
             raise InstallError("Private builds use the approved stock soundtrack, not numeric overrides")
@@ -117,12 +119,13 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
         if len(commands) != len(catalog["order"]):
             raise InstallError("Incomplete stock soundtrack")
         music = dict(zip(catalog["order"], commands))
+        bonus_music = resolve_room_cues(source_rom)["bonus"]
     _, layouts = bind_campaign_layout(catalog, native_ids)
     bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
     profile = {symbol: {"metatile": tile, "collision": kind}
                for symbol, (tile, kind) in bindings_profile.items()}
     bindings = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
-    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music)
+    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music, bonus_music=bonus_music)
     engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
     return image, engine, catalog
 
