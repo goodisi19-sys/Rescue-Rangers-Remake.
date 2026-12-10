@@ -33,6 +33,16 @@ MMC1 trace:
 - the only free fixed window is `$FEDF-$FFDF` (257 bytes); `$FFE0-$FFF9` is
   occupied and the current 274-byte stub set must be trimmed.
 
+## Latest real-ROM result
+
+The PR #20 placement work is merged: fixed stubs at `$FEDF` fit 257 bytes and
+all synthetic suites pass.  The real cartridge still resets because the native
+loader consumes a **25-byte native config** while our compiler writes a custom
+32-byte record; bytes 7-8 are read as a bank-3 layout pointer, so the loader
+copies garbage and selects bogus banks.  This is documented in
+`design/REAL_ROM_TRACE.md` (update section).  The next step is a RAM-resident
+config/layout/screen runtime, not just bank dispatchers.
+
 ## Remaining blockers in order
 
 1. **Expansion screen/layout resolution.** Add the `$CA31` start hook and the

@@ -21,8 +21,8 @@ from pathlib import Path
 from asm6502 import AssemblyError, assemble
 from engine_pack import CODE_BASE, screen_address
 
-FIXED_BASE = 0xFEC0
-FIXED_END = 0xFFFA  # reset/NMI/IRQ vectors
+FIXED_BASE = 0xFEDF
+FIXED_END = 0xFFE0  # reset/NMI/IRQ vectors
 ENGINE_BANK = 13
 SLOT_BASE = 33
 

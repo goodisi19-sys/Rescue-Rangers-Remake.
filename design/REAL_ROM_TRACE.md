@@ -75,3 +75,31 @@ bypassed or hooked too.
    visually and with RAM checks before extending to 12 levels.
 
 No playable expansion, boss fight or Android build is claimed from this trace.
+
+## Update: fixed-bank fit and the config-format wall
+
+The PR #20 placement optimizations were merged: the fixed stubs now start at
+`$FEDF`, fit the 257-byte window (248 bytes with the dialogue pause preserve),
+and the synthetic campaign/dialogue/actor suites pass. The private cartridge
+installs the stubs in bank 15 and patches `$D8BD/$D907/$D9AD/$D9CF/$D17A`
+there.
+
+The first real run still resets at the same place, and the trace explains why:
+the native loader at `$D9AD` consumes a **native 25-byte config**.  Our
+compiler writes a custom 32-byte config; bytes 7-8 are not a layout pointer, so
+`$D9C3` copies 16 garbage bytes, `$D9D4`/`$DA0B` then select bogus banks
+(31, 1, 23) and the game resets.  Installing bank dispatchers alone cannot fix
+this: the **config record itself must be native**, including:
+
+- bytes 7-8 layout pointer in bank 3, 9-10 scroll pointer, 11-12 block table,
+  13-14 prize records, 15-16 object records, 19 music, 22 palette;
+- a native 64-byte layout in bank 3, native block/prize/object tables;
+- screen IDs resolvable through the native bank-0 tables.
+
+Bank 3 has only 178 free bytes and banks 0-3 have no free 240-byte pages, so
+the 12 stages cannot all be stored in native form without replacing classic
+content.  The viable architecture is now a **RAM-resident loader/screen
+runtime** (page 3 has a 69-byte free run, page 6 a 156-byte run but it overlaps
+our actor state) installed at boot, with the fixed bank holding only small
+trampolines.  That is the next implementation step; the current cartridge is
+not playable.

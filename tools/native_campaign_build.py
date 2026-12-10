@@ -114,8 +114,13 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
     _, layouts = bind_campaign_layout(catalog, native_ids)
     bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
-    profile = {symbol: {"metatile": tile, "collision": kind}
-               for symbol, (tile, kind) in bindings_profile.items()}
+    profile = {}
+    for symbol, entry in bindings_profile.items():
+        if isinstance(entry, dict):
+            tile, kind = entry["metatile"], entry["collision"]
+        else:
+            tile, kind = entry
+        profile[symbol] = {"metatile": tile, "collision": kind}
     bindings = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
     actor_tables = None
     boss_rows = None
@@ -320,6 +325,7 @@ def main():
     build.add_argument("--out", type=Path, required=True)
     private = sub.add_parser("install", help="Local private cartridge")
     private.add_argument("rom", type=Path)
+    private.add_argument("--blueprints", type=Path, default=ROOT / "design/blueprints")
     private.add_argument("--bindings", type=Path, required=True)
     private.add_argument("--native-ids", type=Path, required=True)
     private.add_argument("--music", type=Path)
