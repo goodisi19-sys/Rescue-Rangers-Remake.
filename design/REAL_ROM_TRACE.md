@@ -148,3 +148,24 @@ rejected: it leaves the game in state 2, not gameplay.  The next step is to
 instrument the native screen/column readers (`$CA31/$CB91`) and compare the
 metatile addresses and camera variables frame by frame against the working
 restaurant, then make `native_repack.py` emit exactly that addressing.
+
+## Screen-reader trace at the boundary
+
+Instrumented `$CA31/$CA3D/$CA81/$CA84/$CB91` for the original and the repacked
+bakery at the same player position (`$C0=0x7E`, `$314=0x80`, layout `$9E6A`,
+page `$86B0`).  Both resolve the same screen/page; the bakery page returns
+`0x93` (empty) for the rendered cells, while the original returns `0x2B/0x27`
+(solid).  The camera only nudges to 1-2 pixels and then stops.
+
+Conclusion: the player is at the **right boundary of a native room**.  In this
+engine the first area is a room-sized screen; walking right ends at the wall.
+Progression is through native doors/exits/vertical routes, not by continuous
+right-scrolling.  The packer therefore has to emit the native **door/exit
+records** (and room links) from the authored `D`/`C` markers; screen pages and
+layout alone are not enough.  This also explains why the earlier "X=126 clamp"
+looked like a scroll bug: it is the room edge.
+
+Next: find the native door/exit check (the cell-trigger code that reads the
+metatile at the player's feet), trace it on the restaurant, and encode the
+authored door cells into the native object/event stream.  Only then can 1-1
+progress to 1-2.
