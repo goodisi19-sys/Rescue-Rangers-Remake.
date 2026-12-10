@@ -111,3 +111,11 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
+
+## Codex continuation
+
+- VERIFIED for Git ancestry: PR #14 has a clean merge into #12's head `183e976`. All four jobs of the inherited commit `76760e5` passed in run 48567230356. The stack is #10 → #11 → #12 → #14, with #8 and #9 already in the ancestry of #10. The independent localization PR #13 supplies a dialogue catalog.
+- VERIFIED for build-time data: the campaign compiler optionally accepts explicit per-stage native screen IDs and emits 34 native layout/scroll records for all twelve authored maps. Synthetic IDs exercise packing and bank readback. The catalog describes segment boundaries without executing them in the game.
+- IMPLEMENTED: private APK packaging checks the expected cartridge entries and their bytes. The local private build uses a dedicated persistent signing key. Synthetic ZIP checks cover both build modes. An ARM64 ROM-free job checks the normal preview path. The preview and personal APK use the same package name and separate signatures. Expansion state access remains tied to the cartridge hash.
+- IMPLEMENTED: Android touch settings persist row opacity, button height and vertical offset. Full Java compilation against Android API 35 and JVM patch/input checks passed. Device behavior remains unverified.
+- VERIFIED: the user supplied the expected Europe PAL cartridge and its SHA-256 matches. It stays in the private workspace. Full campaign playthrough and final Android release remain BLOCKED on native integration and validation.
