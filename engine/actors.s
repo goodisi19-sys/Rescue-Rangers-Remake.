@@ -62,6 +62,10 @@ S_ROW         = ACT_STATE + 58
 BOSS_ACTIVE   = $01
 BOSS_VULN     = $02
 BOSS_CLEARED  = $04
+BOSS_MUSIC_STARTED = $08
+STOCK_SOUND_COMMAND = $CE20
+; Indexed by actor_pack.BOSSES (0=none, 1=mole, 2=mepps, 3=robo_cat, 4=fat_cat).
+BOSS_FIGHT_CUES: .byte 0, $1E, $1E, $0E, $1F
 
 RECT_SOLID    = 1
 RECT_PLATFORM = 2
@@ -164,6 +168,9 @@ eng_actors_segment:
         lda #45
         sta S_BOSS_TIMER
         jsr eng_boss_find
+        ; Exactly once at boss segment activation; native dispatcher owns APU.
+        lda #$0D
+        jsr STOCK_SOUND_COMMAND
 .done:
         rts
 
@@ -852,7 +859,22 @@ eng_boss_update:
         beq .to_vuln
         cmp #STATE_VULN
         beq .to_intro
-        ; intro -> attack
+        ; The first attack starts the fight theme. Later attack cycles and
+        ; phase changes retain it; no repeated music calls or private APU writes.
+        lda S_BOSS_FLAGS
+        and #BOSS_MUSIC_STARTED
+        bne .fight_music_ready
+        lda S_BOSS_FLAGS
+        ora #BOSS_MUSIC_STARTED
+        sta S_BOSS_FLAGS
+        ldx S_BOSS_ID
+        cpx #1
+        bcc .fight_music_ready
+        cpx #5
+        bcs .fight_music_ready
+        lda BOSS_FIGHT_CUES,x
+        jsr STOCK_SOUND_COMMAND
+.fight_music_ready:
         lda #STATE_ATTACK
         sta S_BOSS_STATE
         lda #0

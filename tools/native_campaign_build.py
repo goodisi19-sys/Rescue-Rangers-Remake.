@@ -56,6 +56,8 @@ SCREEN_SITE = 0xCA81
 SCREEN_LENGTH = 3
 # sha256 of the original three bytes, recorded by tools/probe_runtime_screen.py
 SCREEN_DIGEST = "a092d24785a474165d918233aef5943e78b3eb4c7b3ce0616ead8c478529000f"
+SOUND_COMMAND = 0xCE20
+SOUND_DIGEST = "cde77aad76009ab8ccffff1207b89a716cddcce966c4a872e17b645d706616ea"
 CONFIG_BANK = 14
 CONFIG_ADDRESS = 0xB000
 
@@ -178,6 +180,9 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
         validate_rom(source)
+        sound_offset = _bank_offset(7) + SOUND_COMMAND - 0xC000
+        if digest(source[sound_offset:sound_offset + 17]) != SOUND_DIGEST:
+            raise InstallError("Unexpected stock sound-command routine")
     else:
         if len(source) != HEADER + 8 * BANK + 16 * 0x2000:
             raise InstallError("Unexpected source geometry")

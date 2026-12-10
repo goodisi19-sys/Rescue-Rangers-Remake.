@@ -105,6 +105,8 @@ def build_rom(actor_config):
         rts
     """, 0xC2C5)
     fixed[0x2C5:0x2C5 + len(mapper.data)] = mapper.data
+    sound = assemble(".org $CE20\n inc $0750\n sta $0751\n rts\n", 0xCE20)
+    fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
     stub = assemble(f"""
         .org $C000
 stub:
@@ -311,8 +313,16 @@ def run_boss_tests(boss_id, name, hp):
     phase2 = False
     ammo_start = None
     last_hp = hp
+    sound_events = []
+    previous_calls = 0
     for frame in range(4000):
         state = sim.frame(player_x=8 * 16 + 8, player_y=12 * 16, hit=1)
+        ram = sim.machine.bus.ram
+        if ram[0x0750] != previous_calls:
+            if ram[0x0750] != previous_calls + 1:
+                raise ActorSimError(f"{name}: more than one sound call in a frame")
+            previous_calls = ram[0x0750]
+            sound_events.append((frame, ram[0x0751]))
         if state["boss_state"] == 2:
             attack += 1
         if state["boss_flags"] & 2:
@@ -334,7 +344,14 @@ def run_boss_tests(boss_id, name, hp):
         raise ActorSimError(f"{name}: only {hits} accepted hits for hp {hp}")
     if hp >= 5 and not phase2:
         raise ActorSimError(f"{name}: second phase was not reached")
-    return {"boss": name, "hp": hp, "attack_frames": attack,
+    expected = {"mole":0x1e, "mepps":0x1e, "robo_cat":0x0e, "fat_cat":0x1f}[boss_id]
+    if sound_events != [(0, 0x0d), (45, expected)]:
+        raise ActorSimError(f"{name}: wrong sound event sequence {sound_events}")
+    for _ in range(10):
+        sim.frame(hit=1)
+    if sim.machine.bus.ram[0x0750] != 2:
+        raise ActorSimError(f"{name}: cue repeated after victory")
+    return {"sound_events": sound_events, "boss": name, "hp": hp, "attack_frames": attack,
             "vulnerable_frames": vulnerable, "hits": hits,
             "phase2": phase2, "exit_open": True, "ammo_end": state["ammo"]}
 
