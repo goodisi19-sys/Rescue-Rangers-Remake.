@@ -1,41 +1,67 @@
-# Music and audio direction — Operation Golden Passage
+# Music and audio — Operation Golden Passage (stock-only, user approved)
 
-Design only; no new soundtrack has been composed or integrated yet. Preserve the complete original campaign's music, timing, instruments and sound effects unchanged. Use the original NES APU and sound driver where feasible; avoid MP3 overlays, orchestral remixes or modern percussion. PAL timing must match the exact Europe ROM.
+User rejected the experimental original compositions on 2026-12-10. Use ONLY
+the original Rescue Rangers 2 NES soundtrack and sound effects, unchanged
+in arrangement, pitch, tempo, instruments and driver. No new songs, remixes,
+MP3 overlays or replacement APU sequencer. Previous audition code is archived
+research only; do not include it in game builds or active audio tests.
+This document supersedes all earlier music suggestions in level design,
+status and work-item descriptions. The classic campaign remains untouched.
 
-## Level cues (proposed)
-Track names are references, not verified ROM command IDs. Original soundtrack catalogue: https://www.zophar.net/music/nintendo-nes-nsf/chip-n-dale-rescue-rangers-2 . Verify each cue's actual sound command and banks in local ROM before patching.
+## Stage soundtrack (approved direction; thematic assignments)
+The source areas are the original nine main PAL area identities used by
+inspect_pal_music.py, not soundtrack-list ordinals or arbitrary command IDs.
+The track names and original stage identities are cross-checked with
+https://www.zophar.net/music/nintendo-nes-nsf/chip-n-dale-rescue-rangers-2
+and https://ru.wikipedia.org/wiki/Chip_%E2%80%99n_Dale_Rescue_Rangers_2 .
+The selection is a design decision; final listening in actual authored
+levels is still required.
 
-| Stage | Musical direction | Type |
+| New stage | Original track | Original area | Cue |
+|---|---|---|---|
+| 1-1 Night bakery | Restaurant | 1-1 | bakery |
+| 1-2 Cellar | Warehouse | 5-1 | cellar |
+| 2-1 Rooftops | Western World | 7-1 | rooftop_chase |
+| 2-2 Collectors | Sewer | 2-1 | sewer |
+| 3-1 Metro | Freezer | 4-1 | metro_station |
+| 3-2 Express | Harbor | 3-1 | underground_express |
+| 4-1 Scrapyard | Warehouse | 5-1 | warehouse |
+| 4-2 Assembly line | Clock Tower | 6-1 | assembly_line |
+| 5-1 Test range | Future World | 8-1 | future_world |
+| 5-2 Clock tower | Clock Tower | 6-1 | clock_tower |
+| 6-1 Airship exterior | Harbor | 3-1 | airship_exterior |
+| 6-2 Reactor | The Secret Passage | 9-1 | airship_reactor |
+
+Use audio/pal_stock_profile.json (PR #16) as the authoritative machine-readable
+mapping. It resolves config byte 19 from the exact locally supplied Europe
+ROM and changes only the new campaign stage configs. No adjacent stages use
+the same assigned area. Additional levels, if approved, must receive distinct
+context-appropriate stock cues and pass the expanded route capacity checks.
+
+## Bosses and story (stock cues only)
+| Event | Original track | Trigger |
 |---|---|---|
-| 1-1 Night bakery | Warm, playful kitchen theme; use original Restaurant as temporary cue | New original melody, same NES palette |
-| 1-2 Cellar | Quieter exploratory theme, staccato bass and alternating pulse voices | New |
-| 2-1 Rooftops | Agile night chase, bouncing syncopated rhythm | New |
-| 2-2 Flooded collectors | Original Sewer | Existing |
-| 3-1 Metro station | Mysterious, spare pulse melody and low triangle bass | New |
-| 3-2 Underground express | Rhythmic rail pulse, increasing momentum; distinct Mepps boss cue | New |
-| 4-1 Scrapyard | Original Warehouse as initial cue, test suitability | Existing |
-| 4-2 Assembly line | Mechanical noise percussion and bright pulse stabs | New |
-| 5-1 Test range | Original Future World as initial cue; Robo-Cat battle has own cue | Existing |
-| 5-2 Clock tower | Original Clock Tower | Existing |
-| 6-1 Airship exterior | Airy heroic ascent, recurring original Golden Passage motif | New |
-| 6-2 Bridge/reactor | Tense engine-room cue before final confrontation | New |
+| Mole (2-1) | Boss Confrontation / Boss Intro / Boss | Dialogue, arena entry, active fight |
+| Mepps (3-2) | Boss Intro / Boss | Arena entry, active fight |
+| Robo-Cat (5-1) | Stages 5 & 6 Boss | Active fight; reserve Fatcat Robot for finale |
+| Fat Cat (6-2) | Boss Confrontation / Boss Intro / Stage 7 Boss (Fatcat Robot) | Dialogue, arena entry, entire fight; no arbitrary restart on phase change |
+| Opening museum theft | Opening ~ News Story | Opening scene |
+| Investigation and clues | Stage 5 Intro ~ The Haunted Warehouse | Selected suspenseful scene; avoid restarting on each text page |
+| Capture or threat | Stage 3 Ending ~ Trapped by Fatcat! | Major threat scene |
+| Zipper freed | Stage 1 Ending part 2 ~ Whew! | Once on verified rescue event |
+| Airship launch | Stage 7 Ending ~ Pursuing Fatcat | Launch cutscene |
+| Stage completion | Stage Clear / Stage Clear: Extra Life | Original result flow |
+| Bonus room | Bonus Stage | Entry; restore stage cue on return through verified native flow |
+| Final escape | Ending ~ Escape | Post-boss scene |
+| Museum return and credits | The End | Ending/credits |
+| Game over | Game Over | Native game-over flow |
 
-## Bosses and story
-- Mole: original Boss Intro and Boss theme as first choice; begin when arena locks.
-- Mepps: new nimble boss loop, briefly stop it when Zipper is rescued.
-- Robo-Cat: original Fatcat Robot theme as initial cue; verify fight duration/loop.
-- Fat Cat steam mech: new two-section final boss theme, with short recognizable original Golden Passage motif; transition only at actual phase boundary. If the driver cannot support phase transitions safely, use a single loop.
-- Opening theft/museum scene: original Opening ~ News Story as initial cue; transition into a new compact campaign motif.
-- Clues/brief dialogue: low-intensity cue; no repeated abrupt restarts when text advances.
-- Zipper rescue: short new hopeful motif; after fanfare continue scene/next level.
-- Stage complete: original Stage Clear and Extra Life cues where applicable.
-- Final chronometer return: new warm resolution theme; original credits music remains in classic campaign.
-- Pause/resume, death, retry, game over: preserve original semantics; test sound channel ownership and restoration.
-
-## Technical gate
-1. Map music byte in verified stage configs (byte index 19) and locate sound command dispatch, music/SFX priority, driver sequence format, instrument tables, bank switching, loop commands and PAL tick rate. NSF catalogue ordinals are NOT ROM music IDs.
-2. First implement cue routing using verified existing in-ROM tracks. Keep classic stage config and story cues unchanged; avoid any global modification shared with classic.
-3. Compose new short original NES-compatible loops (rough target 30–60 seconds at game tempo), with unique melodies and a common original campaign motif. Use two pulse channels, triangle bass, noise percussion, and DPCM only if verified supported/needed. Ensure effects can interrupt the appropriate channel without losing music state. No external soundtrack files in APK; no copyrighted extracts in repository.
-4. Encode new music into driver-compatible data or verified minimal extension, allocate banks with proof of safe capacity; test original playback before/after. Do not promise new cues until actual driver support is verified.
-5. For each of 12 stages, four bosses and story transitions capture local emulator audio and state traces; verify cue starts once, loops without gaps, no stuck notes, correct stop/fanfare, SFX priority, PAL pitch/tempo, pause/resume/save restoration, and Android audio underruns. Never infer audio correctness from video frames alone.
-6. Final acceptance: all classic soundtrack unchanged, new cues contextually appropriate and distinct, coherent scene transitions, no requirement to download music.
+Names are catalogue labels only. Boss/scene command bytes and event hooks are
+NOT yet verified; never use NSF list numbers as ROM commands. Keep native
+fanfares and SFX priority, avoid abrupt restarts, preserve pause/death/retry
+and save/restore. Verify actual cues through local PAL PCM comparisons,
+including transition, loop boundaries, and sound effects, and on Android.
+Stage config audio selection and two-room switching were already verified
+in local experiments; playback across all authored stages is not yet proven.
+Do not publish ROM or extracted audio. Final private APK needs no extra audio
+files or imports. 
