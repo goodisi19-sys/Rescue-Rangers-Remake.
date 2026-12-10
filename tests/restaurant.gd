@@ -68,6 +68,36 @@ func run() -> void:
 	touch.pressed = false
 	g._input(touch)
 	check(not g.directional(0),"up touch released")
+	g.reset_controls()
+	g.editing = true
+	var edit = InputEventScreenTouch.new()
+	edit.index = 11
+	edit.pressed = true
+	edit.position = g.up_control
+	g._input(edit)
+	check(g.selected_control == 4,"select UP control in editor")
+	var drag = InputEventScreenDrag.new()
+	drag.index = 11
+	drag.position = Vector2(640,380)
+	g._input(drag)
+	edit.pressed = false
+	g._input(edit)
+	check(g.up_control == Vector2(640,380),"move UP control independently")
+	edit.index = 12
+	edit.pressed = true
+	edit.position = Vector2(380,95)
+	g._input(edit)
+	check(g.sizes[4] == 31.0 and g.sizes[0] == 37.0,"independent button size")
+	edit.position = Vector2(460,95)
+	g._input(edit)
+	check(g.alphas[4] > 0.58 and is_equal_approx(g.alphas[0],0.65),"independent button opacity")
+	g.save_layout()
+	g.up_control = Vector2.ZERO
+	g.sizes[4] = 22
+	g.load_layout()
+	check(g.up_control == Vector2(640,380) and g.sizes[4] == 31.0,"restore directional layout from disk")
+	g.reset_controls()
+	check(g.up_control == g.DEFAULT_CENTERS[4] and g.sizes[4] == 27.0,"restore default controls")
 	g.free()
 	if failures==0:
 		print("RESTAURANT TESTS PASSED")
