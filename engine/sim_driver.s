@@ -234,12 +234,16 @@ play:
         lda TRIGGER0_KIND,x
         cmp #4
         bne .notboss0
+        lda STEP
+        sta $068F
         lda #1
         sta $068D
 .notboss0:
         lda TRIGGER1_KIND,x
         cmp #4
         bne .notboss1
+        lda STEP
+        sta $068F
         lda #1
         sta $068D
 .notboss1:

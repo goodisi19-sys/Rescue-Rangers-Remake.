@@ -56,10 +56,13 @@ def load_actors(order):
     return actor_pack.build(order, config)
 
 
-def build_campaign_image(catalog, layouts, bindings, bundles):
+def build_campaign_image(catalog, layouts, bindings, bundles, music=None):
     tables, manifest = load_actors(catalog["order"])
+    if music is None:
+        music = {stage: index + 1 for index, stage in enumerate(catalog["order"])}
     return engine_pack.build(catalog, layouts, bindings, bundles, bytes(25),
-                             actor_tables=tables, boss_rows=manifest["rows"])
+                             music=music, actor_tables=tables,
+                             boss_rows=manifest["rows"])
 
 
 def load_campaign():
@@ -115,6 +118,8 @@ def build_rom(image, engine, driver):
     banks[2][0x1000:0x1010] = bytes(range(0x40, 0x50))
     stub = assemble(".org $B508\n inc $0640\n rts\n", 0xB508)
     banks[2][0x3508:0x3508 + len(stub.data)] = stub.data
+    fallback = assemble(".org $B508\n inc $0647\n rts\n", 0xB508)
+    banks[0][0x3508:0x3508 + len(fallback.data)] = fallback.data
     banks[15] = bytearray(0x4000)
     banks[15][:len(driver.data)] = driver.data
     fixed = engine["fixed"].data
@@ -221,8 +226,7 @@ def main():
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     catalog, layouts, bindings, bundles = load_campaign()
-    image = build_image(catalog, layouts, bindings, bundles, bytes(25),
-                        music={stage: index + 1 for index, stage in enumerate(catalog["order"])})
+    image = build_campaign_image(catalog, layouts, bindings, bundles)
     engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
     results = [verify(image, engine, scenario) for scenario in (0, 1)]
     for result in results:
