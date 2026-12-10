@@ -38,10 +38,12 @@ from engine_pack import CODE_BASE, build as pack_campaign
 from expand_prg import BANK, HEADER, expand
 from pal_campaign_layout import bind_campaign_layout
 from inspect_pal_music import CONFIG_SIZE
+from pal_campaign_data import build_stage_music
 from restaurant_layout import FIRST_CONFIG, read_range
 from rom_patch import digest, validate_rom
 
 ROOT = Path(__file__).resolve().parents[1]
+STOCK_PROFILE = ROOT / "audio" / "pal_stock_profile.json"
 SELECTOR_SITE = 0xD8BD
 SELECTOR_LENGTH = 6
 CONFIG_BANK_SITES = ((0xD907, 5), (0xD9AD, 5), (0xD9CF, 5))
@@ -104,9 +106,17 @@ def config_template(source):
     return bytes(config)
 
 
-def build_campaign(blueprints, bindings_profile, native_ids, template, music=None):
-    """Compile, pack and assemble the whole campaign without a ROM."""
+def build_campaign(blueprints, bindings_profile, native_ids, template, music=None, *, source_rom=None):
+    """Compile the campaign; private builds resolve music from exact PAL stock cues."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
+    if source_rom is not None:
+        if music is not None:
+            raise InstallError("Private builds use the approved stock soundtrack, not numeric overrides")
+        stock_profile = json.loads(STOCK_PROFILE.read_text(encoding="utf-8"))
+        commands = build_stage_music(catalog, stock_profile, source_rom)
+        if len(commands) != len(catalog["order"]):
+            raise InstallError("Incomplete stock soundtrack")
+        music = dict(zip(catalog["order"], commands))
     _, layouts = bind_campaign_layout(catalog, native_ids)
     bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
     profile = {symbol: {"metatile": tile, "collision": kind}
@@ -269,7 +279,6 @@ def main():
     private.add_argument("rom", type=Path)
     private.add_argument("--bindings", type=Path, required=True)
     private.add_argument("--native-ids", type=Path, required=True)
-    private.add_argument("--music", type=Path)
     private.add_argument("--out", type=Path, required=True)
     private.add_argument("--enable-screen-hook", action="store_true",
                          help="Install the verified $CA81 screen hook (needs a traced layout reader)")
@@ -281,7 +290,8 @@ def main():
                   for path in sorted(glob.glob(str(args.blueprints / "*.json")))]
     ids = json.loads(args.native_ids.read_text(encoding="utf-8"))
     profile = json.loads(args.bindings.read_text(encoding="utf-8"))
-    music = json.loads(args.music.read_text(encoding="utf-8")) if args.music else None
+    music_path = getattr(args, "music", None)
+    music = json.loads(music_path.read_text(encoding="utf-8")) if music_path else None
     if args.command == "build":
         image, engine, catalog = build_campaign(blueprints, profile, ids, bytes(25), music)
         if args.out.exists():
@@ -296,8 +306,9 @@ def main():
               f"engine {len(engine['bank'].data)} bytes")
         return
     source = args.rom.read_bytes()
+    validate_rom(source)
     template = config_template(source)
-    image, engine, _ = build_campaign(blueprints, profile, ids, template, music)
+    image, engine, _ = build_campaign(blueprints, profile, ids, template, source_rom=source)
     output, manifest = install(source, image, engine,
                                enable_screen_hook=args.enable_screen_hook)
     if args.out.suffix.lower() != ".nes" or args.out.exists():
