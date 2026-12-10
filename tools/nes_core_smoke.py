@@ -54,7 +54,7 @@ def run(core, rom, frames, synthetic):
                     var.value=b"pal"
                     return True
                 return False
-            if cmd in (17,51):
+            if cmd==17:
                 if p: C.cast(p,C.POINTER(C.c_bool))[0]=False
                 return True
             return cmd in (8,11,16,18,35,36,37)
