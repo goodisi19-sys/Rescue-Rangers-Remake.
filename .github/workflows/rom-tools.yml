@@ -63,6 +63,7 @@ jobs:
       - run: python tools/validate_blueprints.py
       - run: python tools/compile_level_blueprint.py design/blueprints/1-1-bakery.json
       - run: python tools/expand_prg.py self-test
+      - run: python tools/test_pal_memory_safety.py
       - run: python tools/pack_authoring_bank.py design/blueprints/1-1-bakery.json
       - run: python tools/campaign_prg.py self-test
       - run: python tools/install_campaign_banks.py self-test
