@@ -32,6 +32,7 @@ jobs:
       - run: python tools/sim_engine.py
 
       - run: python tools/test_native_engine.py
+      - run: python tools/test_native_stock_music.py
 
       - run: python tools/native_campaign_build.py self-test
       - run: python tools/validate_blueprints.py
