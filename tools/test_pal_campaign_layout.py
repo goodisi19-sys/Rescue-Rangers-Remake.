@@ -12,10 +12,8 @@ class NativeLayoutTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         directory = Path(__file__).resolve().parents[1] / "design" / "blueprints"
-        _, cls.catalog = build(
-            [json.loads(path.read_text(encoding="utf-8")) for path in directory.glob("*.json")],
-            "1-1",
-        )
+        cls.blueprints = [json.loads(path.read_text(encoding="utf-8")) for path in directory.glob("*.json")]
+        _, cls.catalog = build(cls.blueprints, "1-1")
         cls.bindings = {
             stage: {screen: index + 1 for index, screen in enumerate(record["screens"])}
             for stage, record in cls.catalog["stages"].items()
@@ -37,6 +35,19 @@ class NativeLayoutTest(unittest.TestCase):
         bindings.pop(self.catalog["entry"])
         with self.assertRaises(ValueError):
             bind_campaign_layout(self.catalog, bindings)
+
+    def test_campaign_build_packs_layouts_with_authoring_records(self):
+        banks, catalog = build(self.blueprints, "1-1", native_screen_ids=self.bindings)
+        records, layouts = bind_campaign_layout(self.catalog, self.bindings)
+        self.assertEqual(set(catalog["records"]), self.catalog["records"].keys() | records.keys())
+        self.assertEqual(
+            {stage: data["nativeLayout"] for stage, data in catalog["stages"].items()},
+            layouts,
+        )
+        for record_id, data in records.items():
+            slot = catalog["records"][record_id]
+            start = slot["offset"]
+            self.assertEqual(banks[slot["bank"]][start:start + slot["size"]], data)
 
 
 if __name__ == "__main__":

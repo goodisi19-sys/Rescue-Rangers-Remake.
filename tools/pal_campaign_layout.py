@@ -5,6 +5,7 @@ The original scroll table is verified only for forward horizontal
 scrolling here. Doors, boss events and boundaries between native rows need
 an external sublevel dispatcher. Each such edge is returned explicitly.
 """
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 ROW_WIDTH = 8
@@ -57,7 +58,8 @@ def bind_stage_layout(stage, screen_ids, origin=(0, 2)):
     records is the responsibility of the runtime screen reader.
     """
     screens = stage["screens"]
-    if not screens or len(set(screens)) != len(screens) or set(screen_ids) != set(screens):
+    if (not isinstance(screen_ids, Mapping) or not screens
+            or len(set(screens)) != len(screens) or set(screen_ids) != set(screens)):
         raise ValueError("Native screen mapping must cover every unique stage screen")
     edges = stage["links"]
     main = {}
@@ -119,12 +121,15 @@ def bind_stage_layout(stage, screen_ids, origin=(0, 2)):
 
 def bind_campaign_layout(catalog, screen_ids_by_stage):
     """Build 128-byte paired native records suited to campaign_prg.pack_records."""
-    if set(catalog["order"]) != set(screen_ids_by_stage):
+    if not isinstance(screen_ids_by_stage, Mapping) or set(catalog["order"]) != set(screen_ids_by_stage):
         raise ValueError("Native screen mapping must cover all compiled stages")
     records = {}
     stages = {}
     for stage in catalog["order"]:
-        rows, transitions = bind_stage_layout(catalog["stages"][stage], screen_ids_by_stage[stage])
+        try:
+            rows, transitions = bind_stage_layout(catalog["stages"][stage], screen_ids_by_stage[stage])
+        except ValueError as error:
+            raise ValueError(f"{stage}: {error}") from error
         row_manifest = []
         for index, row in enumerate(rows):
             record_id = f"{stage}/layout/{index}"

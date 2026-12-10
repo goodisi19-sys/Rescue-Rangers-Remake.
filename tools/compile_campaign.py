@@ -11,6 +11,7 @@ from bind_level_metatiles import bind_metatiles
 from campaign_prg import pack_records
 from compile_level_blueprint import compile_blueprint, verify_roundtrip
 from pack_authoring_bank import decode, encode
+from pal_campaign_layout import bind_campaign_layout
 
 STAGE_ID = re.compile(r"[1-9][0-9]*-[1-9][0-9]*", re.ASCII)
 
@@ -75,7 +76,7 @@ def cue_id(cue):
     return isinstance(cue, str) and bool(cue.strip())
 
 
-def build(blueprints, entry, allow_incomplete=False, bindings=None):
+def build(blueprints, entry, allow_incomplete=False, bindings=None, *, native_screen_ids=None):
     levels = {}
     for src in blueprints:
         key = src["stage"]
@@ -109,16 +110,21 @@ def build(blueprints, entry, allow_incomplete=False, bindings=None):
             "assignments": assignments,
             "screens": list(screens),
         }
-    banks, placements = pack_records(records)
-    return banks, {
+    catalog = {
         "schema": 1,
         "entry": entry,
         "order": order,
         "unresolvedNext": next_stage,
         "stages": stages,
-        "records": placements,
-        "sha256": {str(bank): hashlib.sha256(data).hexdigest() for bank, data in banks.items()},
     }
+    if native_screen_ids is not None:
+        layout_records, layouts = bind_campaign_layout(catalog, native_screen_ids)
+        records.update(layout_records)
+        for stage, layout in layouts.items():
+            stages[stage]["nativeLayout"] = layout
+    banks, catalog["records"] = pack_records(records)
+    catalog["sha256"] = {str(bank): hashlib.sha256(data).hexdigest() for bank, data in banks.items()}
+    return banks, catalog
 
 
 def main():
@@ -127,12 +133,20 @@ def main():
     parser.add_argument("--entry", default="1-1")
     parser.add_argument("--allow-incomplete", action="store_true")
     parser.add_argument("--bindings", type=Path, help="Local metatile bindings JSON")
+    parser.add_argument("--native-screen-ids", type=Path, help="Local JSON mapping stage and screen IDs to native screen bytes")
     parser.add_argument("--out", type=Path, help="New directory for output banks and catalog")
     args = parser.parse_args()
     try:
         sources = [json.loads(path.read_text(encoding="utf-8")) for path in args.blueprints]
         bindings = json.loads(args.bindings.read_text(encoding="utf-8")) if args.bindings else None
-        banks, catalog = build(sources, args.entry, args.allow_incomplete, bindings)
+        native_screen_ids = None
+        if args.native_screen_ids:
+            native_screen_ids = json.loads(args.native_screen_ids.read_text(encoding="utf-8"))
+            if not isinstance(native_screen_ids, dict):
+                raise ValueError("Expected a JSON object of native screen IDs by stage")
+        banks, catalog = build(
+            sources, args.entry, args.allow_incomplete, bindings, native_screen_ids=native_screen_ids,
+        )
         if args.out:
             if args.out.exists():
                 raise ValueError("Choose a new output directory")
