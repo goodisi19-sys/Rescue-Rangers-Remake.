@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/goodisi19-sys/Rescue-Rangers-Remake.` (the trailing dot is part of the name)
 Working branch: `expansion/deepseek-native-engine`
-Last code commit at handoff: `dba9ae9` (this document is committed on top of it; use `git log -1` on the branch for the current head)
+Last code commit at handoff: `374d7ed` (this document is committed on top of it; use `git log -1` on the branch for the current head)
 Pull request: https://github.com/goodisi19-sys/Rescue-Rangers-Remake./pull/15
 Stacked on: PR #14 (`expansion/codex-native-playthrough`), which is stacked on #12/#11/#10. Base of this PR: `expansion/original-nes`.
 
