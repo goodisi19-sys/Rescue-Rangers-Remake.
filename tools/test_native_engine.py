@@ -40,6 +40,32 @@ class PlacementTest(unittest.TestCase):
         self.assertLess(manifest["bankCode"]["origin"] + manifest["bankCode"]["size"], 0xC000)
 
 
+class SegmentRouteTest(unittest.TestCase):
+    def test_shared_route_table_matches_packed_segments(self):
+        from pal_segment_routes import resolve_segments
+        from pal_segment_table import decode_routes, encode_routes
+        catalog, layouts, bindings, bundles = sim_engine.load_campaign()
+        image = engine_pack.build(catalog, layouts, bindings, bundles, bytes(25))
+        routes = resolve_segments(catalog["order"], layouts)
+        decoded = decode_routes(encode_routes(routes))
+        self.assertEqual(len(decoded), 34)
+        by_stage = {}
+        for segment in image["segments"]:
+            by_stage.setdefault(segment["stage"], []).append(segment)
+        door_edges = 0
+        for route in routes:
+            segments = by_stage[route["stage"]]
+            for edge in route["edges"]:
+                if edge["kind"] not in {"door", "return"}:
+                    continue
+                door_edges += 1
+                targets = [s for s in segments if edge["target"] in s["screens"]]
+                self.assertTrue(targets, edge)
+        self.assertEqual(door_edges, 24)
+        bonus = [s for s in image["segments"] if s["kind"] == "bonus"]
+        self.assertEqual(len(bonus), 12)
+
+
 class SimulationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
