@@ -42,6 +42,24 @@ func _physics_process(dt: float) -> void:
 	if pos.x > 900 and absf(pos.y-180)<8.0 and grounded:
 		won = true
 
+# One-way raised platforms: the player can jump through the shelf from below.
+# Descending crossing is swept, avoiding side blocking and tunneling.
+func move_player(dt: float) -> void:
+	pos.x = clampf(pos.x + vel.x * dt,18,942)
+	var previous_y = pos.y
+	var next_y = previous_y + vel.y * dt
+	grounded = false
+	if vel.y >= 0:
+		var landing = INF
+		for s in solids:
+			if pos.x + SIZE.x/2 > s.position.x and pos.x - SIZE.x/2 < s.end.x and previous_y <= s.position.y + 0.001 and next_y >= s.position.y:
+				landing = minf(landing,s.position.y)
+		if landing < INF:
+			next_y = landing
+			vel.y = 0
+			grounded = true
+	pos.y = next_y
+
 func draw_hero() -> void:
 	var f = 0
 	if carrying:
