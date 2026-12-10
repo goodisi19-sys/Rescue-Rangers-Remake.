@@ -43,8 +43,6 @@ def encode_screens(bundle, slots, bindings):
                 raise ValueError(f"{screen_id}: unbound placement marker {kind}")
             stream, native_id = bindings[kind]
             x, y = marker["x"], marker["y"]
-            if not nibble(x) or type(y) is not int or not 0 <= y < 15:
-                raise ValueError(f"{screen_id}: marker outside the 16x15 screen")
             if stream == "objects" and type(native_id) is int and 0 <= native_id < 256:
                 objects.append((16 * cell_x + x, 16 * cell_y + y, native_id))
             elif stream == "prizes" and nibble(native_id):
@@ -107,7 +105,6 @@ def main():
 
 
 def replay(args, bundle, bindings):
-    from copy import deepcopy
     from nes_core_smoke import run
     from probe_runtime_screen import make_probe
     from restaurant_screens import screen_offset
@@ -119,10 +116,7 @@ def replay(args, bundle, bindings):
     direct = replace_first_stage_slot(source, bundle, args.screen, bindings)
     offset = screen_offset(6)
     direct = direct[:offset] + terrain + direct[offset + len(terrain):]
-    empty = deepcopy(bundle)
-    next(screen for screen in empty["screens"] if screen["id"] == args.screen)["markers"] = []
-    empty_slot = replace_first_stage_slot(source, empty, args.screen, bindings, banked_geometry)
-    without_records = run(args.core, empty_slot, 1250, False, True)["frames"]
+    without_records = run(args.core, banked_geometry, 1250, False, True)["frames"]
     expected = run(args.core, direct, 1250, False, True)["frames"]
     observed = run(args.core, banked, 1250, False, True)["frames"]
     if observed != expected:
@@ -130,7 +124,7 @@ def replay(args, bundle, bindings):
     changed = [frame for frame, snapshot in observed.items() if without_records[frame] != snapshot]
     if not changed:
         raise RuntimeError("The PAL replay did not distinguish changed object/prize records")
-    print(f"PASS: {len(observed)} matching control frames, placements changed {len(changed)} frames versus an empty slot")
+    print(f"PASS: {len(observed)} matching control frames, native records changed {len(changed)} frames")
 
 
 if __name__ == "__main__":

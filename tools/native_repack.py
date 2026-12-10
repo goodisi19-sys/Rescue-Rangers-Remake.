@@ -18,6 +18,8 @@ import json
 from pathlib import Path
 
 from compile_level_blueprint import compile_blueprint
+from native_stage_records import encode_screens
+from restaurant_layout import first_stage, records
 
 TABLE = 0x1DA56
 BIAS = 0x4010
@@ -38,7 +40,25 @@ def page_for(data, screen_id):
     return bank, address
 
 
-def pack(rom, blueprint):
+def replace_streams(data, blueprint, slots, bindings):
+    """Rewrite the area-0 object/prize streams for the packed layout cells."""
+    if not bindings:
+        return
+    stage = first_stage(bytes(data))
+    encoded = encode_screens(compile_blueprint(blueprint), slots, bindings)
+    for stream, stride, key in (("objects", 3, "objects"), ("prizes", 2, "prizes")):
+        offset = stage["pointers"][stream]
+        original = records(bytes(data), offset, stride)
+        kept = list(original)
+        updated = sorted(kept + encoded[key], key=lambda row: row[0])
+        if len(updated) > len(original):
+            raise ValueError(f"{stream}: replacement exceeds the verified span")
+        encoded_bytes = b"".join(bytes(row) for row in updated) + b"\xff"
+        span = len(original) * stride + 1
+        data[offset:offset + span] = encoded_bytes.ljust(span, b"\xff")
+
+
+def pack(rom, blueprint, bindings=None):
     data = bytearray(rom)
     bundle = compile_blueprint(blueprint)
     if bundle["stage"] != "1-1":
@@ -55,6 +75,8 @@ def pack(rom, blueprint):
         bank, address = page_for(data, screen_id)
         offset = 0x10 + bank * 0x4000 + (address - 0x8000)
         data[offset:offset + 240] = page
+    slots = {screen_id: (index, LAYOUT_ROW, index) for index, screen_id in enumerate(ids)}
+    replace_streams(data, blueprint, slots, bindings)
     marker = next(m for s in blueprint["screens"] for m in s.get("markers", ())
                   if m["kind"] == "P")
     data[config + 2] = 0
@@ -70,11 +92,14 @@ def main():
     parser.add_argument("rom", type=Path)
     parser.add_argument("blueprint", type=Path)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--bindings", type=Path,
+                        help='JSON {"b": ["objects", id], "e": ..., "*": ...}')
     args = parser.parse_args()
     if args.out.exists():
         raise SystemExit("Choose a new output path")
     blueprint = json.loads(args.blueprint.read_text(encoding="utf-8"))
-    output, plan = pack(args.rom.read_bytes(), blueprint)
+    bindings = json.loads(args.bindings.read_text(encoding="utf-8")) if args.bindings else None
+    output, plan = pack(args.rom.read_bytes(), blueprint, bindings)
     args.out.write_bytes(output)
     print(f"written {args.out} ({len(output)} bytes), plan {plan}")
 
