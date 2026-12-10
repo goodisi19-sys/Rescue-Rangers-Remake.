@@ -41,19 +41,22 @@ def build_ips(source, manifest):
     return b"PATCH"+b"".join(edits)+b"EOF"
 
 def apply_ips(source, patch):
+    """Apply sorted, non-overlapping literal records outside the NES header."""
     if not patch.startswith(b"PATCH"):
         raise ValueError("Invalid IPS signature")
     out = bytearray(source)
     i = 5
+    end = 16
     while patch[i:i+3] != b"EOF":
         if i+5>len(patch):
             raise ValueError("Truncated IPS")
         off = int.from_bytes(patch[i:i+3],"big")
         n = int.from_bytes(patch[i+3:i+5],"big")
         i += 5
-        if not n or off < 16 or i+n>len(patch) or off+n>len(out):
+        if not n or off < end or i+n>len(patch) or off+n>len(out):
             raise ValueError("Unsupported IPS record")
         out[off:off+n] = patch[i:i+n]
+        end = off+n
         i += n
     if i+3 != len(patch):
         raise ValueError("Trailing IPS data")
@@ -65,6 +68,25 @@ def self_test():
     patch = build_ips(src, manifest)
     assert apply_ips(src,patch) == src[:20]+b"\xab\xcd\xef"+src[23:]
     assert apply_ips(src,build_ips(src,{"source_sha256":digest(src),"edits":[]})) == src
+    record = bytes.fromhex("0000140002 aabb")
+    adjacent = bytes.fromhex("0000160001 cc")
+    assert apply_ips(src, b"PATCH"+record+adjacent+b"EOF") == src[:20]+b"\xaa\xbb\xcc"+src[23:]
+    for bad in (
+        record+record+b"EOF",
+        record+bytes.fromhex("0000150001 cc")+b"EOF",
+        adjacent+record+b"EOF",
+        record[:-1],
+        record+b"EOF\x00",
+        bytes.fromhex("00000f0001 ff")+b"EOF",
+        bytes.fromhex("00003f0002 aabb")+b"EOF",
+        bytes.fromhex("0000140000 0001 aa")+b"EOF",
+    ):
+        try:
+            apply_ips(src, b"PATCH"+bad)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Invalid IPS accepted")
     for bad in [dict(manifest,source_sha256="wrong"),dict(manifest,edits=manifest["edits"]*2),dict(manifest,edits=[dict(manifest["edits"][0],before_sha256="wrong")]),dict(manifest,edits=[dict(manifest["edits"][0],offset=0)])]:
         try:
             build_ips(src,bad)
@@ -72,7 +94,7 @@ def self_test():
             pass
         else:
             raise AssertionError("Unsafe edit accepted")
-    print("PASS: round trip, no-op, revision, overlap, expected bytes, header guard")
+    print("PASS: guarded IPS builder and strict literal record parsing")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
