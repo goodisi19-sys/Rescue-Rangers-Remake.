@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/goodisi19-sys/Rescue-Rangers-Remake.` (the trailing dot is part of the name)
 Working branch: `expansion/deepseek-native-engine`
-Last code commit at handoff: `661e1d9` (this document is committed on top of it; use `git log -1` on the branch for the current head)
+Last code commit at handoff: `65035ca` (this document is committed on top of it; use `git log -1` on the branch for the current head)
 Pull request: https://github.com/goodisi19-sys/Rescue-Rangers-Remake./pull/15
 Stacked on: PR #14 (`expansion/codex-native-playthrough`), which is stacked on #12/#11/#10. Base of this PR: `expansion/original-nes`.
 
@@ -105,6 +105,16 @@ python3 native_campaign_build.py install /path/to/local.nes \
 
 The installer refuses to write unless the source SHA-256, every hook's original
 bytes and the fixed-bank padding all match.
+
+## Final campaign pass
+
+The twelve levels are audited (`tools/level_audit.py`, 12/12 clean), populated
+with fair enemy/box placements, visually themed (`design/visual_themes.json`,
+`tools/level_preview.py`), bound to verified stock music bytes
+(`tools/stock_music.py`) and covered by the generated readiness matrix
+(`design/LEVEL_READINESS.md`).  Exit scenes now play at level transitions.
+The remaining work is the real PAL integration, playthroughs and APK; the final
+prompt is `design/CODEX_HANDOFF_PROMPT.md`.
 
 ## Dialogue integration
 
