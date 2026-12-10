@@ -1,0 +1,7 @@
+.godot/
+*.nes
+*.apk
+*.aab
+*.keystore
+*.jks
+build/
