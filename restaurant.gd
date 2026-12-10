@@ -12,6 +12,96 @@ var up_control = Vector2(740,420)
 var down_control = Vector2(740,500)
 var cover = false
 var aim_up = false
+const CONTROL_FILE = "user://restaurant_controls.cfg"
+const DEFAULT_CENTERS = [Vector2(70,465),Vector2(160,465),Vector2(815,465),Vector2(905,410),Vector2(740,420),Vector2(740,500)]
+var sizes: Array[float] = [37.0,37.0,37.0,37.0,27.0,27.0]
+var alphas: Array[float] = [0.65,0.65,0.65,0.65,0.58,0.58]
+var selected_control = 0
+
+func center_of(i: int) -> Vector2:
+	if i < 4:
+		return buttons[i]
+	return up_control if i == 4 else down_control
+
+func set_center(i: int, p: Vector2) -> void:
+	var r = sizes[i]
+	var safe = p.clamp(Vector2(r+4,165+r),Vector2(W-r-4,H-r-4))
+	if i < 4:
+		buttons[i] = safe
+	elif i == 4:
+		up_control = safe
+	else:
+		down_control = safe
+
+func save_layout() -> void:
+	super.save_layout()
+	var cfg = ConfigFile.new()
+	for i in range(6):
+		cfg.set_value("controls",str(i),[center_of(i),sizes[i],alphas[i]])
+	cfg.save(CONTROL_FILE)
+
+func load_layout() -> void:
+	super.load_layout()
+	var cfg = ConfigFile.new()
+	if cfg.load(CONTROL_FILE) != OK:
+		return
+	for i in range(6):
+		var data = cfg.get_value("controls",str(i),[])
+		if data is Array and data.size() == 3 and data[0] is Vector2 and (data[1] is float or data[1] is int) and (data[2] is float or data[2] is int):
+			sizes[i] = clampf(float(data[1]),22,60)
+			alphas[i] = clampf(float(data[2]),0.25,1.0)
+			set_center(i,data[0])
+
+func reset_controls() -> void:
+	for i in range(6):
+		sizes[i] = 37.0 if i < 4 else 27.0
+		alphas[i] = 0.65 if i < 4 else 0.58
+		set_center(i,DEFAULT_CENTERS[i])
+	selected_control = 0
+	save_layout()
+
+func pressed(i: int) -> bool:
+	for p in fingers.values():
+		if p.distance_to(center_of(i)) <= sizes[i]+6:
+			return true
+	return false
+
+func edit_touch(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var p = event.position
+		if not event.pressed:
+			dragging.erase(event.index)
+			save_layout()
+			return
+		if Rect2(880,12,72,54).has_point(p):
+			editing = false
+			dragging.clear()
+			fingers.clear()
+			direction_fingers.clear()
+			save_layout()
+			return
+		if Rect2(280,70,65,50).has_point(p):
+			sizes[selected_control] = maxf(22,sizes[selected_control]-4)
+		elif Rect2(350,70,65,50).has_point(p):
+			sizes[selected_control] = minf(60,sizes[selected_control]+4)
+		elif Rect2(420,70,125,50).has_point(p):
+			alphas[selected_control] = 0.25 if alphas[selected_control]>=0.99 else minf(1,alphas[selected_control]+0.15)
+		elif Rect2(550,70,120,50).has_point(p):
+			reset_controls()
+		else:
+			var best = INF
+			for i in range(6):
+				var dist = p.distance_to(center_of(i))
+				if dist <= sizes[i]+12 and dist < best:
+					best = dist
+					selected_control = i
+			if best < INF:
+				dragging[event.index] = selected_control
+		set_center(selected_control,center_of(selected_control))
+		save_layout()
+	elif event is InputEventScreenDrag and dragging.has(event.index):
+		set_center(int(dragging[event.index]),event.position)
+
 var audio_player: AudioStreamPlayer
 var music_dialog: FileDialog
 const AUDIO_FILE = "user://restaurant_music.ogg"
@@ -78,7 +168,11 @@ func _notification(what: int) -> void:
 		direction_fingers.clear()
 		cover = false
 		aim_up = false
-
+		if is_instance_valid(audio_player):
+			audio_player.stream_paused = true
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if is_instance_valid(audio_player):
+			audio_player.stream_paused = false
 
 func reset_level() -> void:
 	super.reset_level()
@@ -98,6 +192,17 @@ func reset_level() -> void:
 		coins.append(p)
 
 func _input(event: InputEvent) -> void:
+	if is_instance_valid(music_dialog) and music_dialog.visible:
+		return
+	if editing:
+		edit_touch(event)
+		return
+	if event is InputEventScreenTouch and event.pressed and Rect2(880,12,72,54).has_point(event.position):
+		editing = true
+		fingers.clear()
+		dragging.clear()
+		direction_fingers.clear()
+		return
 	if event is InputEventScreenTouch:
 		if not event.pressed and direction_fingers.has(event.index):
 			direction_fingers.erase(event.index)
@@ -107,16 +212,16 @@ func _input(event: InputEvent) -> void:
 				if is_instance_valid(music_dialog):
 					music_dialog.popup_centered_ratio(0.8)
 				return
-			if event.position.distance_to(up_control) < 30:
+			if event.position.distance_to(up_control) <= sizes[4]+3:
 				direction_fingers[event.index] = 0
 				return
-			if event.position.distance_to(down_control) < 30:
+			if event.position.distance_to(down_control) <= sizes[5]+3:
 				direction_fingers[event.index] = 1
 				return
 	elif event is InputEventScreenDrag and direction_fingers.has(event.index):
-		if event.position.distance_to(up_control)<30:
+		if event.position.distance_to(up_control)<=sizes[4]+3:
 			direction_fingers[event.index] = 0
-		elif event.position.distance_to(down_control)<30:
+		elif event.position.distance_to(down_control)<=sizes[5]+3:
 			direction_fingers[event.index] = 1
 		else:
 			direction_fingers[event.index] = -1
@@ -128,6 +233,11 @@ func _input(event: InputEvent) -> void:
 	super._input(event)
 
 func _physics_process(dt: float) -> void:
+	if is_instance_valid(music_dialog) and music_dialog.visible:
+		fingers.clear()
+		direction_fingers.clear()
+		queue_redraw()
+		return
 	var swap = Input.is_physical_key_pressed(KEY_C)
 	for pad in Input.get_connected_joypads():
 		swap = swap or Input.is_joy_button_pressed(pad,JOY_BUTTON_BACK)
@@ -212,25 +322,26 @@ func _draw() -> void:
 	draw_rect(Rect2(880,12,72,42),Color("#34616a"))
 	txt(Vector2(890,39),"EDIT",20)
 	if not pad_active or editing:
-		for i in range(4):
-			var p = buttons[i]
-			draw_circle(p,radius,Color(0.08,0.18,0.23,opacity))
-			draw_arc(p,radius,0,TAU,40,Color(1,1,1,opacity),2,true)
-			var names = ["<",">","JUMP","THROW"]
-			txt(p+Vector2(-13 if i<2 else -28,7),names[i],20 if i<2 else 16)
-	if not pad_active and not editing:
-		for i in range(2):
-			var center = up_control if i==0 else down_control
-			draw_circle(center,27,Color(0.08,0.18,0.23,0.85 if directional(i) else 0.58))
-			draw_arc(center,27,0,TAU,32,Color(1,1,1,0.7),2,true)
-			txt(center+Vector2(-16,6),"UP" if i==0 else "DN",16)
+		for i in range(6):
+			var p = center_of(i)
+			var r = sizes[i]
+			var alpha = alphas[i]
+			draw_circle(p,r,Color(0.08,0.18,0.23,alpha))
+			draw_arc(p,r,0,TAU,40,Color(1,1,1,alpha),2,true)
+			if editing and selected_control == i:
+				draw_arc(p,r+3,0,TAU,40,Color("#ffd37c"),3,true)
+			var names = ["<",">","JUMP","THROW","UP","DN"]
+			var name_text: String = names[i]
+			var n = int(clampf(r*0.43,11,20))
+			var width = font.get_string_size(name_text,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
+			txt(p+Vector2(-width/2, n*0.3),name_text,n)
 	if editing:
 		draw_rect(Rect2(270,63,420,65),Color("#284c55"))
 		txt(Vector2(303,105),"-",28)
 		txt(Vector2(373,105),"+",28)
-		txt(Vector2(448,103),"OP "+str(int(opacity*100)),18)
+		txt(Vector2(448,103),"OP "+str(int(alphas[selected_control]*100)),18)
 		txt(Vector2(570,103),"RESET",20)
-		txt(Vector2(250,158),"Drag controls. Tap EDIT to play.",22,Color("#183f44"))
+		txt(Vector2(220,158),"Select or drag any button. EDIT to play.",22,Color("#183f44"))
 	if won:
 		draw_rect(Rect2(0,0,W,H),Color(0.07,0.13,0.18,0.85))
 		txt(Vector2(270,235),"RESTAURANT TRIAL CLEAR",32)
