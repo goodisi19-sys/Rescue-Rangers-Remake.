@@ -84,6 +84,13 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - IMPLEMENTED: Android physical input is tracked per device. The JVM test covers disconnect and overlapping buttons. Device testing remains open.
 - NEXT: prove a terrain collision profile, then connect a separate expansion entrance and a bounded multi-screen route with an exit. Existing expansion levels remain project data until those tests pass.
 
+## Local cartridge and PAL dispatch checkpoint
+
+- IMPLEMENTED and verified locally: `tools/install_campaign_banks.py` validates the catalog, bank digests, placements and padding, then installs all 12 compiled authoring levels into reserved PRG banks on a private copy. All 17 checkpoints of the original-route PAL replay matched the unmodified ROM. This tests preservation on the covered route, without a complete original playthrough.
+- VERIFIED for the S02 diagnostic: `tools/verify_native_stage_replay.py` compares each native object stream with an empty slot and with direct substitution. Each stream matched all 17 parity checkpoints and independently changed rendered frames. Invalid coordinates are rejected before packing. This does not test collection, hitboxes or completion.
+- VERIFIED for the first original area only: `tools/trace_pal_dispatch.py` observes the fixed-bank selector using area and step from $72 and $73. The trace saw three reads of the first config pointer pair at CPU $DA46/$DA47, from PCs $D8BE/$D8C1. Instrumented and baseline replays matched.
+- NEXT: implement an expansion-only config selection path using the observed selector, then verify collision and a real transition. Keep the original cartridge selection separate. No expansion stage has passed a full playthrough yet.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
