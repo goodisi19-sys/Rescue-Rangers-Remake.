@@ -45,8 +45,17 @@ jobs:
           ref: 42058b8d0dd3f1cad84dce3ada9cc42724b57e69
           path: .core-src
           persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Install pinned Android NDK
-        run: sdkmanager "ndk;27.2.12479018"
+        run: |
+          set -eux
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          test -x "$SDK/cmdline-tools/latest/bin/sdkmanager"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
       - name: Compile ARM64 core
         run: |
           ndk="$ANDROID_HOME/ndk/27.2.12479018"
