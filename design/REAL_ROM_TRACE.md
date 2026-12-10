@@ -127,3 +127,24 @@ area 0, bank 5.  Candidate bytes to compare against a working restaurant run
 are config `$74` flags, `$02FC/$02FD`, the 64-byte scroll table at `$7D`, and
 the camera variables `$13/$14`.  This is the next concrete task before area 1
 (1-2) can be packed.
+
+## X=126 root-cause trace (continued)
+
+Frame captures were added to the local harness (32-bit XRGB8888).  The original
+cartridge renders the restaurant correctly; the repacked bakery renders the
+authored terrain with original tiles, crates and enemies, so the native
+pipeline is live.
+
+The player's screen X is copied every frame from `$0314` at `$A8DC`
+(`lda $0314,x; sta $C0,x`).  The world position is `$0320:$0314`; the scroll
+correction at `$EFAC` subtracts the 16-bit delta `$9F/$A0` from it, which is
+why `$C0` stays at 126 while the level scrolls.  This is **not** a forced RAM
+clamp.  With a flat authored floor the camera still stops at 0/2 and the
+player then falls at the 128-pixel boundary (`gs` 7 -> 8), so the native
+screen/scroll metadata still disagrees with the authored page layout.
+
+A first hypothesis — a 240-byte page holding two 8x15 halves — was tested and
+rejected: it leaves the game in state 2, not gameplay.  The next step is to
+instrument the native screen/column readers (`$CA31/$CB91`) and compare the
+metatile addresses and camera variables frame by frame against the working
+restaurant, then make `native_repack.py` emit exactly that addressing.

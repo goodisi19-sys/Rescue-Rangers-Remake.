@@ -29,10 +29,14 @@ cartridge under the same input stops at X=58 on its own wall, so the replay is
 valid.
 
 Remaining blocker at this point: the authored run stalls at **X=126** even when
-one screen is repeated eight times, so it is not the next screen page. `$40`
-stays 4, area 0, bank 5. Investigate the native level-width/camera condition
-(config `$74`, `$02FC/$02FD`, the `$7D` scroll table, `$13/$14` camera) against
-a working restaurant run before packing 1-2.
+one screen is repeated eight times.  New trace: `$A8DC` copies `$0314` to the
+player's screen X every frame; the world position is `$0320:$0314`, and
+`$EFAC` subtracts the scroll delta `$9F/$A0`, so X=126 is a screen position,
+not a RAM clamp.  The camera still stops at 0/2 and the player falls at the
+128-pixel boundary, so the native screen/scroll metadata disagrees with the
+authored page.  A 240-byte page as two 8x15 halves was tested and rejected
+(game stays in state 2).  Next: instrument `$CA31/$CB91` and compare metatile
+addresses/camera against the restaurant, then emit exactly that addressing.
 
 ## What is already implemented
 
