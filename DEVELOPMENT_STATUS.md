@@ -15,6 +15,12 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - Independently compared decoded screen 5 to existing diagnostic capture: 98.4847% RGB pixels match; screen 6 compared against first 216 visible pixels of stitched diagnostic background: 95.2739% match. Remaining differences not exhaustively identified. Screen 7 is inferred from contiguous layout, not independently compared. These are diagnostic results, not full emulator validation.
 - Added tools/restaurant_screens.py with local PPM preview and guarded IPS cell editing; synthetic tests exercise pixels and byte isolation. Original assets remain local. Editing shared screen IDs can alter multiple occurrences, so this is not yet a standalone expansion level.
 
+## First experimental geometry design
+- Added tools/restaurant_experiment.py: moves and raises a chair in screen 6 by one metatile each axis, keeping upper shelf, neighbouring table, code, CHR and original ROM untouched. Validates source and vacant wallpaper destination.
+- Local check on exact Europe ROM: 18 altered cells, 116-byte IPS, patched SHA256 66882e2a466ba9025e44fa1a7210d380150c37aca05f79f188cd9407a0e6cb4b. Preview generated locally from original CHR. Shared screen means all its occurrences are modified. Object/prize alignment and physical playability still unverified; this is a prototype screen, not an independent level.
+- CI includes synthetic geometry, isolation and occupied-destination guards.
+- Candidate core: libretro Nestopia (GPL-2.0-or-later core, LGPL-2.1-or-later nes_ntsc; PAL support documented). Candidate upstream revision 42058b8d0dd3f1cad84dce3ada9cc42724b57e69. Local download blocked by DNS; no actual emulation validation yet. Verify build and meet applicable source/license obligations before distribution. Reference: https://docs.libretro.com/library/nestopia/.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
