@@ -29,6 +29,10 @@ jobs:
       - run: python tools/test_pal_level_mechanics.py
       - run: python tools/test_pal_campaign_data.py
       - run: python tools/test_pal_campaign_layout.py
+      - run: python tools/test_build_campaign_dialogue.py
+      - run: python tools/test_dialogue_events.py
+      - run: python tools/test_full_dialogue.py
+      - run: python tools/dialogue_placement.py
       - run: python tools/bind_level_metatiles.py --self-test
       - run: python tools/test_compile_campaign.py
       - run: python android-nes/test_verify_apk.py
