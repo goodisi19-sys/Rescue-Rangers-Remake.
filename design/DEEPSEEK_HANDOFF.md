@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/goodisi19-sys/Rescue-Rangers-Remake.` (the trailing dot is part of the name)
 Working branch: `expansion/deepseek-native-engine`
-Last code commit at handoff: `24bce52` (this document is committed on top of it; use `git log -1` on the branch for the current head)
+Last code commit at handoff: `ca02c07` (this document is committed on top of it; use `git log -1` on the branch for the current head)
 Pull request: https://github.com/goodisi19-sys/Rescue-Rangers-Remake./pull/15
 Stacked on: PR #14 (`expansion/codex-native-playthrough`), which is stacked on #12/#11/#10. Base of this PR: `expansion/original-nes`.
 
@@ -46,7 +46,11 @@ boss segments and the campaign finish.
    for fixed stubs), private output never committed.
 7. **Docs** — `design/NATIVE_ENGINE.md` documents the ABI, bank map, data
    formats, hook sites, verification status and the remaining ROM-level steps.
-8. **Shared route modules** — `tools/pal_segment_routes.py` and
+8. **Authored markers and safe streams** — bonus doors come from `D` markers
+   (entry, bonus exit, return spawn), checkpoints from `C` markers, and every
+   config points object/prize streams at a single `0xFF` terminator so an
+   expansion segment never inherits stage-1 enemies.
+9. **Shared route modules** — `tools/pal_segment_routes.py` and
    `tools/pal_segment_table.py` were cherry-picked from
    `expansion/chatgpt-development` (authorship preserved). A regression test
    checks the packed segments against their encoded edge table (34 edges, 24
