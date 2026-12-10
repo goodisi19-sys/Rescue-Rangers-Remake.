@@ -1,7 +1,9 @@
 extends "res://game.gd"
 
-# A hand-authored visual adaptation of the observed entry screen. NOT a full ROM map.
+# Partial restaurant reconstruction: 59 observed NES tile columns, adapted for native gameplay.
+# This is not the original complete level or measured original physics.
 const ROOM = preload("res://art/restaurant.svg")
+const ROOM_WIDTH = 1062.0
 const HERO = preload("res://art/hero_atlas.svg")
 const CRATE = preload("res://art/crate.svg")
 const ROBOT = preload("res://art/robot.svg")
@@ -186,11 +188,11 @@ func reset_level() -> void:
 	cover = false
 	aim_up = false
 	direction_fingers.clear()
-	solids = [Rect2(0,432,180,26), Rect2(144,360,396,26), Rect2(288,180,672,26), Rect2(288,253,108,107), Rect2(600,432,360,26)]
+	solids = [Rect2(0,432,180,26), Rect2(144,360,396,26), Rect2(288,180,774,26), Rect2(288,253,108,107), Rect2(540,432,180,26), Rect2(792,432,180,26), Rect2(1008,360,54,26)]
 	pos = Vector2(56,432)
 	checkpoint = pos
 	crates.clear()
-	for p in [Vector2(376,161),Vector2(414,161),Vector2(490,343),Vector2(665,415)]:
+	for p in [Vector2(378,162),Vector2(414,162),Vector2(594,126),Vector2(594,162),Vector2(954,162),Vector2(990,162),Vector2(954,378),Vector2(954,414)]:
 		crates.append({"p":p,"v":Vector2.ZERO,"thrown":false})
 	enemies.clear()
 	enemies.append({"p":Vector2(785,161),"home":785.0,"dir":-1})
@@ -260,9 +262,9 @@ func _physics_process(dt: float) -> void:
 	super._physics_process(dt)
 	if cover and (not carrying or not grounded):
 		cover = false
-	cam = 0.0
-	pos.x = clampf(pos.x,18,942)
-	if pos.x > 900 and absf(pos.y-180)<8.0 and grounded:
+	cam = clampf(pos.x-W*0.5,0.0,ROOM_WIDTH-W)
+	pos.x = clampf(pos.x,18,ROOM_WIDTH-18)
+	if pos.x > 1020 and absf(pos.y-180)<8.0 and grounded:
 		won = true
 
 # One-way raised platforms: the player can jump through the shelf from below.
@@ -270,7 +272,7 @@ func _physics_process(dt: float) -> void:
 func move_player(dt: float) -> void:
 	if cover:
 		vel.x = 0
-	pos.x = clampf(pos.x + vel.x * dt,18,942)
+	pos.x = clampf(pos.x + vel.x * dt,18,ROOM_WIDTH-18)
 	var previous_y = pos.y
 	var next_y = previous_y + vel.y * dt
 	grounded = false
@@ -294,15 +296,16 @@ func draw_hero() -> void:
 	elif absf(vel.x) > 20:
 		f = [1,3,1,0][int(time*12)%4]
 	var src = Rect2(f*144,144 if dale else 0,144,144)
-	draw_set_transform(pos,0.0,Vector2(facing,1))
+	draw_set_transform(pos-Vector2(cam,0),0.0,Vector2(facing,1))
 	draw_texture_rect_region(HERO,Rect2(-37,-79,74,79),src)
-	draw_set_transform(Vector2.ZERO)
+	draw_set_transform(Vector2(-cam,0))
 
 func draw_crate(p: Vector2) -> void:
 	draw_texture_rect(CRATE,Rect2(p-Vector2(18,18),Vector2(36,36)),false)
 
 func _draw() -> void:
-	draw_texture_rect(ROOM,Rect2(0,0,W,H),false)
+	draw_set_transform(Vector2(-cam,0))
+	draw_texture_rect(ROOM,Rect2(0,0,ROOM_WIDTH,H),false)
 	for c in crates:
 		draw_crate(c["p"])
 	for e in enemies:
@@ -319,6 +322,7 @@ func _draw() -> void:
 			draw_hero()
 		if carrying:
 			draw_crate(pos+Vector2(0,-88))
+	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(0,0,W,58),Color(0.13,0.22,0.23,0.87))
 	txt(Vector2(18,36),"HP "+str(hp)+"    "+str(score),24)
 	txt(Vector2(304,35),"RESTAURANT",23)
