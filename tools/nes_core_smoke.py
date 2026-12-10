@@ -3,6 +3,7 @@
 import argparse
 import ctypes as C
 import hashlib
+import json
 from pathlib import Path
 import tempfile
 
@@ -33,11 +34,13 @@ def fixture():
     prg[-6:]=bytes.fromhex("00 c0 00 c0 00 c0")
     return header+prg+bytes(8192)
 
-def run(core, rom, frames, synthetic):
+def run(core, rom, frames, synthetic, restaurant_probe=False):
     lib=C.CDLL(str(core.resolve()))
     def bind(name,restype,*args):
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
-    state={"video":0,"audio":0,"last":None,"pressed":False,"format":0}
+    state={"video":0,"audio":0,"last":None,"pressed":False,"format":0,"keys":set()}
+    checkpoints={}
+    samples={100,200,300,400,500,600,700,719,750,800,850,900,950,1000,1100,1200,1249}
     with tempfile.TemporaryDirectory() as tmp:
         folder=tmp.encode()
         @ENV
@@ -73,7 +76,7 @@ def run(core, rom, frames, synthetic):
         def poll(): pass
         @INPUT
         def inp(port,device,index,button):
-            return int(port==0 and button==8 and state["pressed"])
+            return int(port==0 and device==1 and index==0 and (button in state["keys"] or (button==8 and state["pressed"])))
         for name,callback,typ in (("environment",env,ENV),("video_refresh",video,VIDEO),("audio_sample",audio,AUDIO),("audio_sample_batch",batch,BATCH),("input_poll",poll,POLL),("input_state",inp,INPUT)):
             bind("retro_set_"+name,None,typ)(callback)
         assert bind("retro_api_version",C.c_uint)()==1
@@ -90,7 +93,13 @@ def run(core, rom, frames, synthetic):
             region=bind("retro_get_region",C.c_uint)()
             assert region==1 and 49<av.timing.fps<51, (region,av.timing.fps)
             step=bind("retro_run",None)
-            for _ in range(frames): step()
+            for i in range(frames):
+                if restaurant_probe:
+                    state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
+                step()
+                if restaurant_probe and i in samples:
+                    checkpoints[str(i)]=state["last"]
+            state["keys"].clear()
             assert state["video"]>0 and state["audio"]>0 and state["last"], state
             if synthetic:
                 ptr=bind("retro_get_memory_data",C.c_void_p,C.c_uint)(2)
@@ -109,6 +118,8 @@ def run(core, rom, frames, synthetic):
             assert bind("retro_unserialize",C.c_bool,C.c_void_p,C.c_size_t)(saved,n)
             if synthetic: assert C.string_at(ptr,1)==b"\x01","save state did not restore CPU RAM"
             print("PASS: real PAL/MMC1 core, video",state["video"],"audio samples",state["audio"],"fps",av.timing.fps,"state bytes",n,"last frame",state["last"])
+            if restaurant_probe:
+                return {"fps":av.timing.fps,"rom_sha256":hashlib.sha256(rom).hexdigest(),"frames":checkpoints}
         finally:
             if loaded: bind("retro_unload_game",None)()
             bind("retro_deinit",None)()
@@ -118,6 +129,23 @@ if __name__=="__main__":
     p.add_argument("core",type=Path)
     p.add_argument("--rom",type=Path,help="Optional local user ROM; never upload")
     p.add_argument("--frames",type=int,default=120)
+    p.add_argument("--restaurant-probe",action="store_true",help="Local deterministic title-to-restaurant input replay, 1250 frames")
+    p.add_argument("--patch",type=Path,help="Local IPS to compare against the original ROM")
     a=p.parse_args()
     if not 1<=a.frames<=100000: p.error("Invalid frame count")
-    run(a.core,a.rom.read_bytes() if a.rom else fixture(),a.frames,a.rom is None)
+    if a.restaurant_probe:
+        from rom_patch import validate_rom, apply_ips
+        if not a.rom or not a.patch: p.error("Probe needs exact local original --rom and --patch")
+        src=a.rom.read_bytes()
+        validate_rom(src)
+        changed=apply_ips(src,a.patch.read_bytes())
+        original=run(a.core,src,1250,False,True)
+        patched=run(a.core,changed,1250,False,True)
+        before=[str(i) for i in (100,200,300,400,500,600,700,719,750,800)]
+        assert all(original["frames"][i]==patched["frames"][i] for i in before),"Unexpected early visual change"
+        later=[i for i in ("850","900","950","1200") if original["frames"][i]!=patched["frames"][i]]
+        assert later,"No visual evidence of modified restaurant screen"
+        print(json.dumps({"original":original,"patched":patched,"changed_later_frames":later,"scope":"boot and partial traversal only"},indent=2))
+    else:
+        if a.patch: p.error("--patch requires --restaurant-probe")
+        run(a.core,a.rom.read_bytes() if a.rom else fixture(),a.frames,a.rom is None)
