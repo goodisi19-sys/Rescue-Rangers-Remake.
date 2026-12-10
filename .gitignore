@@ -5,3 +5,8 @@
 *.keystore
 *.jks
 build/
+
+# User-local original ROM assets, not versioned
+local_original_art/
+*.nsf
+__pycache__/
