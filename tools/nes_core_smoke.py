@@ -53,7 +53,7 @@ def fixture():
     return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
-        input_schedule=None, observe_ram=None):
+        input_schedule=None, observe_ram=None, observe_state=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
@@ -119,6 +119,12 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 memory_size=bind("retro_get_memory_size",C.c_size_t,C.c_uint)(2)
                 if not memory or memory_size!=2048:
                     raise RuntimeError("Core did not expose the NES CPU RAM")
+            if observe_state is not None:
+                state_size = bind("retro_serialize_size", C.c_size_t)()
+                if not state_size:
+                    raise RuntimeError("Core did not expose a save state")
+                state_buffer = C.create_string_buffer(state_size)
+                serialize = bind("retro_serialize", C.c_bool, C.c_void_p, C.c_size_t)
             for i in range(frames):
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
@@ -127,6 +133,10 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 step()
                 if observe_ram is not None:
                     observe_ram(i,C.string_at(memory,memory_size))
+                if observe_state is not None and i % 10 == 0:
+                    if not serialize(state_buffer, state_size):
+                        raise RuntimeError("Could not observe core save state")
+                    observe_state(i, state_buffer.raw)
                 if restaurant_probe and i in samples:
                     checkpoints[str(i)]=state["last"]
             state["keys"].clear()
