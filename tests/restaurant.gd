@@ -18,6 +18,8 @@ func drive(g, ticks: int, right: bool, jump: bool) -> void:
 		g._physics_process(1.0/60)
 func run() -> void:
 	var g = load("res://restaurant.tscn").instantiate()
+	var test_path = "user://test_restaurant_%s_%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	g.layout_file_override = test_path
 	root.add_child(g)
 	g.set_physics_process(false)
 	check(g.solids.size()==5 and g.crates.size()==4, "restaurant geometry and crates")
@@ -92,13 +94,17 @@ func run() -> void:
 	g._input(edit)
 	check(g.alphas[4] > 0.58 and is_equal_approx(g.alphas[0],0.65),"independent button opacity")
 	g.save_layout()
+	var saved_alpha = g.alphas[4]
 	g.up_control = Vector2.ZERO
 	g.sizes[4] = 22
+	g.alphas[4] = 0.25
 	g.load_layout()
-	check(g.up_control == Vector2(640,380) and g.sizes[4] == 31.0,"restore directional layout from disk")
+	check(g.up_control == Vector2(640,380) and g.sizes[4] == 31.0 and is_equal_approx(g.alphas[4],saved_alpha),"restore directional layout and opacity from disk")
 	g.reset_controls()
 	check(g.up_control == g.DEFAULT_CENTERS[4] and g.sizes[4] == 27.0,"restore default controls")
 	g.free()
+	if FileAccess.file_exists(test_path):
+		check(DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path)) == OK,"remove isolated test settings")
 	if failures==0:
 		print("RESTAURANT TESTS PASSED")
 		quit(0)
