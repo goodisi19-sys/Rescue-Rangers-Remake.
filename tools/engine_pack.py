@@ -137,6 +137,9 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
         raise CampaignError("Invalid campaign order")
     if len(template) != 25:
         raise CampaignError("Native config template must be 25 bytes")
+    if music is not None and (not isinstance(music, dict) or set(music) != set(order)
+            or any(type(v) is not int or not 0 <= v <= 255 for v in music.values())):
+        raise CampaignError("Music table must assign a byte to every campaign stage")
     music = music or {}
     page_of = {}
     segments = []
@@ -414,7 +417,7 @@ def manifest(image):
         "stages": image["stages"],
         "segments": [
             {"step": step, "stage": segment["stage"], "stageIndex": segment["stage_index"],
-             "kind": segment["kind"], "screens": segment["screens"],
+             "kind": segment["kind"], "screens": segment["screens"], "music": segment["music"],
              "spawnCell": list(segment["spawn_cell"]), "flags": segment["flags"],
              "triggers": [{"kind": t[0], "cellX": t[1], "cellY": t[2],
                            "target": t[3], "camera": t[4]} for t in segment["triggers"]]}
