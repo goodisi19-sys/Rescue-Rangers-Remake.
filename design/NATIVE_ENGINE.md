@@ -150,6 +150,17 @@ adapter contract.
   calls; a synthetic bank-2 probe asserts it;
 * configs keep the verified template CHR banks instead of zeroing them.
 
+## Dialogue integration
+
+`engine/dialogue.s` runs from `fx_tick` before the actors and pauses gameplay
+while a Russian scene is displayed.  Dialogue payload, event/story tables and
+boss flags live in bank 13 (`$B000-$B80F`), the font in CHR bank 15, state in
+`$06C0-$06FF`.  `tools/campaign_memory.py` is the shared allocator that rejects
+overlaps.  See `design/DIALOGUE_RUNTIME.md` and `design/CODEX_HANDOFF_PROMPT.md`.
+
+The fixed-bank stubs now start at `$FEC0` (the installer verifies every byte is
+`0xFF` before writing); `$FEF0-$FFF9` was the previously proven window.
+
 ## Toolchain
 
 | Tool | Purpose |

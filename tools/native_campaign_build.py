@@ -31,7 +31,9 @@ import json
 from pathlib import Path
 
 import actor_pack
+import dialogue_assets
 from bind_level_metatiles import bind_metatiles
+import campaign_memory
 from build_engine import FIXED_BASE, FIXED_END, build as build_engine
 from compile_campaign import build as compile_catalog
 from compile_level_blueprint import compile_blueprint
@@ -106,7 +108,7 @@ def config_template(source):
 
 
 def build_campaign(blueprints, bindings_profile, native_ids, template, music=None,
-                   actors=None):
+                   actors=None, dialogue=True):
     """Compile, pack and assemble the whole campaign without a ROM."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
     _, layouts = bind_campaign_layout(catalog, native_ids)
@@ -119,8 +121,12 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     if actors is not None:
         actor_tables, actor_manifest = actor_pack.build(catalog["order"], actors)
         boss_rows = actor_manifest["rows"]
+    assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
     image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music,
-                          actor_tables=actor_tables, boss_rows=boss_rows)
+                          actor_tables=actor_tables, boss_rows=boss_rows,
+                          dialogue=assets)
+    if assets is not None:
+        image["dialogue"] = assets
     engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
     return image, engine, catalog
 
@@ -144,6 +150,10 @@ def plan(image, engine):
         ],
         "status": STATUS,
         "actors": {"table": 0x9300, "pool": 0x9340, "rows": 0x9A00, "boss": 0x9B00},
+        "dialogue": {"payload": 0xB000, "events": 0xB600, "story": 0xB700,
+                     "boss": 0xB800, "fontChrBank": campaign_memory.FONT_CHR_BANK,
+                     "sizes": {key: len(value) for key, value in image.get("dialogue", {}).items()
+                               if key in ("chr", "payload", "events", "story", "boss")}},
     }
 
 
@@ -211,6 +221,13 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
             raise InstallError("tick: unexpected original active tick call")
         payload = call + b"\xea" * (length - len(call))
         _write(cartridge, offset, payload, label)
+    if image.get("dialogue"):
+        font = image["dialogue"]["chr"]
+        bank = campaign_memory.FONT_CHR_BANK
+        offset = HEADER + 16 * BANK + bank * 0x2000
+        if offset + len(font) > len(cartridge):
+            raise InstallError("Font CHR bank is outside the cartridge")
+        cartridge[offset:offset + len(font)] = font
     output = bytes(cartridge)
     manifest = plan(image, engine)
     manifest.update({
@@ -255,7 +272,11 @@ def self_test():
     assert output[_cpu_offset(TICK_SITE):_cpu_offset(TICK_SITE) + 3] == _call(
         engine["manifest"]["fixedStubs"]["fx_tick"])
     assert output[_bank_offset(8):_bank_offset(8) + 0x4000] == image["banks"][8]
-    assert output[_bank_offset(15) + 0x3EF0:][:len(engine["fixed"].data)] == engine["fixed"].data
+    fixed_offset = FIXED_BASE - 0xC000
+    assert output[_bank_offset(15) + fixed_offset:][:len(engine["fixed"].data)] == engine["fixed"].data
+    font = image["dialogue"]["chr"]
+    chr_offset = HEADER + 16 * BANK + campaign_memory.FONT_CHR_BANK * 0x2000
+    assert output[chr_offset:chr_offset + len(font)] == font
     # The guarded screen hook must fail closed on an unexpected image.
     try:
         install(source, image, engine, check_rom=False, enable_screen_hook=True)

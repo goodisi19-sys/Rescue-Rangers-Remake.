@@ -87,6 +87,8 @@ fx_tick:
         inc MAPPER_LOCK
         lda #ENGINE_BANK
         jsr BANK_SELECT
+        jsr ENG_DIALOGUE_UPDATE
+        bcs .paused
         jsr ENG_ACTORS_UPDATE
         jsr ENG_TICK
         pha
@@ -107,6 +109,19 @@ fx_tick:
         pla
         plp
         jmp ORIGINAL_TICK
+.paused:
+        tsx
+        lda $0101,x
+        jsr BANK_SELECT
+        dec MAPPER_LOCK
+        pla
+        pla
+        tay
+        pla
+        tax
+        pla
+        plp
+        rts
 .exit:
         cmp #$FF
         beq .finish

@@ -22,9 +22,10 @@ import json
 from pathlib import Path
 
 import actor_pack
+import dialogue_assets
 from asm6502 import AssemblyError, assemble
 from bind_level_metatiles import bind_metatiles
-from build_engine import build as build_engine
+from build_engine import FIXED_BASE, build as build_engine
 from compile_campaign import build as build_catalog
 from compile_level_blueprint import compile_blueprint
 import engine_pack
@@ -56,13 +57,15 @@ def load_actors(order):
     return actor_pack.build(order, config)
 
 
-def build_campaign_image(catalog, layouts, bindings, bundles, music=None):
+def build_campaign_image(catalog, layouts, bindings, bundles, music=None,
+                         dialogue=True):
     tables, manifest = load_actors(catalog["order"])
     if music is None:
         music = {stage: index + 1 for index, stage in enumerate(catalog["order"])}
+    assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
     return engine_pack.build(catalog, layouts, bindings, bundles, bytes(25),
                              music=music, actor_tables=tables,
-                             boss_rows=manifest["rows"])
+                             boss_rows=manifest["rows"], dialogue=assets)
 
 
 def load_campaign():
@@ -123,7 +126,7 @@ def build_rom(image, engine, driver):
     banks[15] = bytearray(0x4000)
     banks[15][:len(driver.data)] = driver.data
     fixed = engine["fixed"].data
-    banks[15][0x3EF0:0x3EF0 + len(fixed)] = fixed
+    banks[15][FIXED_BASE - 0xC000:FIXED_BASE - 0xC000 + len(fixed)] = fixed
     return HEADER + b"".join(bytes(bank) for bank in banks)
 
 
@@ -226,7 +229,7 @@ def main():
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     catalog, layouts, bindings, bundles = load_campaign()
-    image = build_campaign_image(catalog, layouts, bindings, bundles)
+    image = build_campaign_image(catalog, layouts, bindings, bundles, dialogue=False)
     engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
     results = [verify(image, engine, scenario) for scenario in (0, 1)]
     for result in results:

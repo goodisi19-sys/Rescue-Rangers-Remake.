@@ -19,7 +19,7 @@ from pathlib import Path
 from actor_pack import (ACT_BOSS, ACT_POOL, ACT_ROWS, ACT_TABLE, ACTOR_RECORD,
                         build as build_actors)
 from asm6502 import assemble
-from build_engine import constants
+from build_engine import FIXED_BASE, constants
 from engine_pack import CODE_BASE, ENGINE_BANK, TABLE_BASE
 from nes_cpu import Machine
 

@@ -4,7 +4,8 @@
 Two images are produced from ``engine/campaign.s`` and ``engine/fixed.s``:
 
 * bank 13 code at $A000-$BFFF (8 KiB available, tables live below $A000);
-* fixed-bank stubs at $FEF0-$FFF9 (266 bytes of verified 0xFF padding).
+* fixed-bank stubs at $FEC0-$FFF9 (314 bytes of 0xFF padding; the installer
+  verifies every byte before writing).
 
 The assembler is the project-local ``tools/asm6502.py``; no external toolchain
 is required.  The build fails closed if the code does not fit, if a generated
@@ -20,7 +21,7 @@ from pathlib import Path
 from asm6502 import AssemblyError, assemble
 from engine_pack import CODE_BASE, screen_address
 
-FIXED_BASE = 0xFEF0
+FIXED_BASE = 0xFEC0
 FIXED_END = 0xFFFA  # reset/NMI/IRQ vectors
 ENGINE_BANK = 13
 SLOT_BASE = 33
@@ -87,6 +88,13 @@ def constants(campaign: dict) -> str:
         "PLAYER_X": 0x00C0,
         "PLAYER_FOOT_Y": 0x00C2,
         "KIND_BOSS_EXIT": 4,
+        "DLG_STATE": 0x06C0,
+        "DIALOG_PAYLOAD": 0xB000,
+        "DIALOG_EVENTS": 0xB600,
+        "DIALOG_STORY": 0xB700,
+        "DIALOG_BOSS": 0xB800,
+        "DLG_CHR_WRITE": 30,
+        "DLG_CHR_RESTORE": 0,
     }
     for slot in range(8):
         values[f"SLOT{slot}"] = screen_address(slot)
@@ -101,7 +109,8 @@ def build(campaign: dict, root: Path):
         raise BuildError("The 8-bit step cursor cannot address this campaign")
     prefix = constants(campaign)
     bank_source = ((root / "engine/campaign.s").read_text(encoding="utf-8")
-                   + "\n" + (root / "engine/actors.s").read_text(encoding="utf-8"))
+                   + "\n" + (root / "engine/actors.s").read_text(encoding="utf-8")
+                   + "\n" + (root / "engine/dialogue.s").read_text(encoding="utf-8"))
     fixed_source = (root / "engine/fixed.s").read_text(encoding="utf-8")
     try:
         bank = assemble(prefix + bank_source, CODE_BASE)
@@ -109,8 +118,8 @@ def build(campaign: dict, root: Path):
         raise BuildError(f"bank engine: {error}") from error
     if CODE_BASE + len(bank.data) > 0xC000:
         raise BuildError("Engine bank code overlaps the fixed window")
-    if CODE_BASE + len(bank.data) > 0xA000 + 0x2000:
-        raise BuildError("Engine bank code exceeds its 8 KiB span")
+    if CODE_BASE + len(bank.data) > 0xB000:
+        raise BuildError("Engine code overlaps the dialogue payload at $B000")
     needed = {
         "ENG_TICK": bank.symbols.get("eng_tick"),
         "ENG_SCREEN_PAGE": bank.symbols.get("eng_screen_page"),
@@ -120,6 +129,7 @@ def build(campaign: dict, root: Path):
         "ENG_ACTORS_INIT": bank.symbols.get("eng_actors_init"),
         "ENG_ACTORS_SEGMENT": bank.symbols.get("eng_actors_segment"),
         "ENG_ACTORS_UPDATE": bank.symbols.get("eng_actors_update"),
+        "ENG_DIALOGUE_UPDATE": bank.symbols.get("dlg_update"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")

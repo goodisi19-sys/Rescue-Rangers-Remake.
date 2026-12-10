@@ -141,3 +141,11 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
 - VERIFIED (synthetic): all nine mechanisms, all four boss fights to zero HP (phase two, ammo, exit), the closed/open boss-exit gate, player damage, invulnerability and death; the full 46-segment campaign also runs with actor tables and boss exits installed. `tools/test_actors.py` and `tools/sim_actors.py` are in CI.
 - REVIEW FIXES: route limit unified at 255 steps (eight-page screen table, config split at 128 records), last segment now exits through its authored boundary with the `$FF` finish sentinel, `fx_tick` preserves A/X/Y/P and the PRG bank (synthetic bank-2 probe), and configs keep the verified template CHR banks.
 - BLOCKED: native sprite/object allocation, thrown-object hits and real collision are still untraced on the PAL ROM; the adapter contract is documented in `design/ACTORS_AND_BOSSES.md`. No real boss fight or mechanism is claimed.
+
+## Russian dialogue runtime
+
+- IMPLEMENTED: `tools/campaign_memory.py` is the shared PRG/RAM/CHR allocator with overlap and bank-bound guards; campaign, actors, dialogue and font all validate against it.
+- IMPLEMENTED: `engine/dialogue.s` (6502) dispatches boot/stage/boss scenes from `design/dialogue_story.json`, renders Cyrillic tiles through the PPU from the compiled payload, pages long scenes, reads A/START from the controller, pauses gameplay through `fx_tick` with A/X/Y/P and PRG-bank restoration, commits story flags and seen bits only on completion, and restores palette/CHR/PPU state.
+- IMPLEMENTED: private installer writes the dialogue payload/events/story and the 640-byte font into CHR bank 15; engine code is bounded below `$B000`.
+- VERIFIED (synthetic, no ROM): intro rendering in VRAM and CHR selection, 1-1 entry one-shot, Mepps victory → `zipper_rescue` → `zipper_free`, finale requires `fatcat_defeated` + `zipper_free`, premature finale suppressed, pause/register/bank preservation, state-block bounds. `tools/test_dialogue.py` and `tools/sim_dialogue.py` are in CI.
+- BLOCKED: CHR bank 15 availability, current CHR shadow, vblank synchronization, palette read/restore and NMI interaction must be verified on the exact PAL cartridge. No real Russian scene is claimed.

@@ -53,6 +53,10 @@ TRIGGERS_PER_SEGMENT = 2
 TRIGGER_PAGE = 0x100
 SCREEN_PAGE_TABLE = 0x8900
 SLOT_BASE = 33
+DIALOG_PAYLOAD = 0xB000
+DIALOG_EVENTS = 0xB600
+DIALOG_STORY = 0xB700
+DIALOG_BOSS = 0xB800
 ACT_TABLE = 0x9300
 ACT_ROWS = 0x9A00
 ACT_BOSS = 0x9B00
@@ -131,7 +135,7 @@ def _entry_spawn(bundle, screen_id):
 
 
 def build(catalog, layouts, bindings, blueprints, template, *, music=None,
-          actor_tables=None, boss_rows=None):
+          actor_tables=None, boss_rows=None, dialogue=None):
     """Return an engine image for the whole campaign.
 
     ``layouts`` is ``bind_campaign_layout``'s per-stage manifest,
@@ -417,6 +421,15 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None,
             raise CampaignError("Actor tables have an unexpected size")
         engine_bank[ACT_TABLE - 0x8000:ACT_ROWS - 0x8000] = pool
         engine_bank[ACT_BOSS - 0x8000:0xA000 - 0x8000] = boss
+    if dialogue is not None:
+        for base, key, limit in ((DIALOG_PAYLOAD, "payload", 0x600),
+                                 (DIALOG_EVENTS, "events", 0x100),
+                                 (DIALOG_STORY, "story", 0x100),
+                                 (DIALOG_BOSS, "boss", 0x10)):
+            data = dialogue[key]
+            if len(data) > limit:
+                raise CampaignError(f"Dialogue {key} exceeds its reserved region")
+            engine_bank[base - 0x8000:base - 0x8000 + len(data)] = data
     banks = dict(screen_banks)
     banks[LAYOUT_BANK] = bytes(layout_images).ljust(0x4000, b"\xff")
     banks[ENGINE_BANK] = bytes(engine_bank)

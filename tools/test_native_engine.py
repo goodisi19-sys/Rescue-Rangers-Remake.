@@ -45,7 +45,7 @@ class SegmentRouteTest(unittest.TestCase):
         from pal_segment_routes import resolve_segments
         from pal_segment_table import decode_routes, encode_routes
         catalog, layouts, bindings, bundles = sim_engine.load_campaign()
-        image = sim_engine.build_campaign_image(catalog, layouts, bindings, bundles)
+        image = sim_engine.build_campaign_image(catalog, layouts, bindings, bundles, dialogue=False)
         routes = resolve_segments(catalog["order"], layouts)
         decoded = decode_routes(encode_routes(routes))
         self.assertEqual(len(decoded), 34)
@@ -76,7 +76,7 @@ class SimulationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         catalog, layouts, bindings, bundles = sim_engine.load_campaign()
-        cls.image = sim_engine.build_campaign_image(catalog, layouts, bindings, bundles)
+        cls.image = sim_engine.build_campaign_image(catalog, layouts, bindings, bundles, dialogue=False)
         cls.engine = build_engine.build(
             {"total": cls.image["total"], "stages": cls.image["stages"]}, ROOT)
 
