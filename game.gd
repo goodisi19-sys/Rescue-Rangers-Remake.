@@ -137,9 +137,6 @@ func _input(event: InputEvent) -> void:
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
 
-func void_noop() -> void:
-	pass
-
 func pressed(i: int) -> bool:
 	for p in fingers.values():
 		if p.distance_to(buttons[i]) <= radius + 9:
@@ -229,13 +226,13 @@ func move_player(dt: float) -> void:
 				pos.y = s.end.y + SIZE.y
 			vel.y = 0
 
-func hurt(fall: bool) -> void:
+func hurt(fall: bool) -> bool:
 	if inv > 0 and not fall:
-		return
+		return false
 	hp -= 1
 	if hp <= 0:
 		reset_level()
-		return
+		return true
 	inv = 1.2
 	if fall:
 		pos = checkpoint
@@ -243,6 +240,7 @@ func hurt(fall: bool) -> void:
 		carrying = false
 	else:
 		vel = Vector2(-facing * 180,-330)
+	return false
 
 func use_crate() -> void:
 	if carrying:
@@ -264,7 +262,8 @@ func update_objects(dt: float) -> void:
 			e["dir"] = -int(e["dir"])
 		e["p"] = p
 		if body_rect(pos).intersects(Rect2(p-Vector2(19,15),Vector2(38,34))):
-			hurt(false)
+			if hurt(false):
+				return
 	for i in range(crates.size()-1,-1,-1):
 		var c = crates[i]
 		var p: Vector2 = c["p"]
