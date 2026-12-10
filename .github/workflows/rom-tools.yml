@@ -14,3 +14,5 @@ jobs:
         with:
           python-version: "3.12"
       - run: python tools/rom_patch.py self-test
+
+      - run: python tools/restaurant_layout.py self-test
