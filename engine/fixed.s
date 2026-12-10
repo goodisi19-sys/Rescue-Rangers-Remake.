@@ -25,8 +25,7 @@ fx_selector:
         lsr a
         lsr a
         lsr a
-        clc
-        adc #CONFIG_HI_BASE
+        ora #CONFIG_HI_BASE
         tay
         lda STEP
         and #$07
@@ -52,8 +51,7 @@ fx_config_bank:
         lda AREA
         bne .original
         lda STEP
-        cmp #128
-        bcc .first
+        bpl .first
         lda #12
         bne .select
 .first:
@@ -171,10 +169,6 @@ fx_screen:
         jsr fx_write_bank
         jsr ENG_SCREEN_LOOKUP
         bcs .fallback
-        pha                     ; page
-        lda #0
-        jsr fx_write_bank
-        pla                     ; page
         pha
         lsr a
         lsr a
@@ -192,6 +186,7 @@ fx_screen:
         sta ZP_SCREEN_HI
         lda #0
         sta ZP_SCREEN_LO
+.read:
         pla                     ; cell index
         tay
         lda (ZP_SCREEN_LO),y
@@ -207,16 +202,9 @@ fx_screen:
         txa
         rts
 .fallback:
-        pla
-        tay                     ; cell index
-        pla                     ; caller bank
+        ; Read from caller's bank, using saved bank underneath saved Y.
+        ; Pointer is still unchanged. The shared epilogue restores all state.
+        tsx
+        lda $0102,x
         jsr fx_write_bank
-        dec MAPPER_LOCK
-        pla
-        sta ZP_SCREEN_HI
-        pla
-        sta ZP_SCREEN_LO
-        plp
-        lda (ZP_SCREEN_LO),y
-        tax
-        rts
+        jmp .read
