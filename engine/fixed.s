@@ -103,3 +103,92 @@ fx_tick:
         jmp COMPLETE_STAGE
 .finish:
         jmp (RESET_VECTOR)
+
+; ---------------------------------------------------------------------------
+; fx_write_bank - five serial MMC1 PRG-bank writes that preserve X and Y.
+; The original mapper routine uses Y as a loop counter; the screen hook cannot
+; afford that because it carries the cell index in Y and the tile in X.
+; ---------------------------------------------------------------------------
+fx_write_bank:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+
+; ---------------------------------------------------------------------------
+; fx_screen - replacement for the verified 3-byte screen read site ($CA81).
+; Contract of the original site: LDA ($0E),Y ; TAX - returns A=tile, X=tile,
+; leaves Y and the caller's PRG bank intact, N/Z from the tile.
+; Expansion slots are read from the packed 256-byte pages in banks 8-10; any
+; other address keeps the original read through the caller's current bank.
+; ---------------------------------------------------------------------------
+fx_screen:
+        php
+        lda ZP_SCREEN_LO
+        pha
+        lda ZP_SCREEN_HI
+        pha
+        lda BANK_SHADOW
+        pha
+        tya
+        pha
+        inc MAPPER_LOCK
+        lda #ENGINE_BANK
+        jsr fx_write_bank
+        jsr ENG_SCREEN_LOOKUP
+        bcs .fallback
+        pha                     ; page
+        lda #0
+        jsr fx_write_bank
+        pla                     ; page
+        pha
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #8
+        jsr fx_write_bank       ; screen data bank 8..10
+        pla                     ; page
+        and #$3F
+        clc
+        adc #$80
+        sta ZP_SCREEN_HI
+        lda #0
+        sta ZP_SCREEN_LO
+        pla                     ; cell index
+        tay
+        lda (ZP_SCREEN_LO),y
+        tax                     ; X = tile
+        pla                     ; caller bank
+        jsr fx_write_bank
+        dec MAPPER_LOCK
+        pla
+        sta ZP_SCREEN_HI
+        pla
+        sta ZP_SCREEN_LO
+        plp
+        txa
+        rts
+.fallback:
+        pla
+        tay                     ; cell index
+        pla                     ; caller bank
+        jsr fx_write_bank
+        dec MAPPER_LOCK
+        pla
+        sta ZP_SCREEN_HI
+        pla
+        sta ZP_SCREEN_LO
+        plp
+        lda (ZP_SCREEN_LO),y
+        tax
+        rts

@@ -48,6 +48,10 @@ CONFIG_BANK_SITES = ((0xD907, 5), (0xD9AD, 5), (0xD9CF, 5))
 TICK_SITE = 0xD17A
 TICK_LENGTH = 3
 TICK_ORIGINAL = bytes.fromhex("2008b5")  # jsr $B508, verified by pal_route_transition
+SCREEN_SITE = 0xCA81
+SCREEN_LENGTH = 3
+# sha256 of the original three bytes, recorded by tools/probe_runtime_screen.py
+SCREEN_DIGEST = "a092d24785a474165d918233aef5943e78b3eb4c7b3ce0616ead8c478529000f"
 CONFIG_BANK = 14
 CONFIG_ADDRESS = 0xB000
 
@@ -59,7 +63,7 @@ STATUS = {
     "checkpoints": "IMPLEMENTED (segment granularity, native respawn)",
     "stage_advance": "IMPLEMENTED (native completion routine)",
     "finish_path": "IMPLEMENTED (restart vector)",
-    "screen_pages": "PACKED; native reader hook not wired",
+    "screen_pages": "PACKED; fx_screen implemented and synthetically verified; install with --enable-screen-hook once the layout reader is traced",
     "layouts": "PACKED; native reader bank selection not verified",
     "objects_prizes": "PACKED; native stream reader bank selection not verified",
 }
@@ -134,7 +138,7 @@ def plan(image, engine):
     }
 
 
-def install(source, image, engine, *, check_rom=True):
+def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
         validate_rom(source)
@@ -169,6 +173,13 @@ def install(source, image, engine, *, check_rom=True):
           for index, (address, length) in enumerate(CONFIG_BANK_SITES)),
         (TICK_SITE, TICK_LENGTH, _call(stubs["fx_tick"]), "tick"),
     ]
+    if enable_screen_hook:
+        offset = _cpu_offset(SCREEN_SITE)
+        original = source[_bank_offset(7) + SCREEN_SITE - 0xC000:
+                          _bank_offset(7) + SCREEN_SITE - 0xC000 + SCREEN_LENGTH]
+        if hashlib.sha256(original).hexdigest() != SCREEN_DIGEST:
+            raise InstallError("screen site: unexpected original screen read bytes")
+        _write(cartridge, offset, _call(stubs["fx_screen"]), "screen")
     for address, length, call, label in replacements:
         offset = _cpu_offset(address)
         original = source[_bank_offset(7) + address - 0xC000:
@@ -183,6 +194,7 @@ def install(source, image, engine, *, check_rom=True):
     output = bytes(cartridge)
     manifest = plan(image, engine)
     manifest.update({
+        "screenHook": enable_screen_hook,
         "outputSize": len(output),
         "outputSha256": digest(output),
         "sourceSha256": digest(source),
@@ -223,6 +235,13 @@ def self_test():
         engine["manifest"]["fixedStubs"]["fx_tick"])
     assert output[_bank_offset(8):_bank_offset(8) + 0x4000] == image["banks"][8]
     assert output[_bank_offset(15) + 0x3EF0:][:len(engine["fixed"].data)] == engine["fixed"].data
+    # The guarded screen hook must fail closed on an unexpected image.
+    try:
+        install(source, image, engine, check_rom=False, enable_screen_hook=True)
+    except InstallError:
+        pass
+    else:
+        raise AssertionError("Screen hook installed without the verified digest")
     # A modified source must fail the tick guard.
     broken = bytearray(source)
     broken[_bank_offset(7) + TICK_SITE - 0xC000] ^= 1
@@ -252,6 +271,8 @@ def main():
     private.add_argument("--native-ids", type=Path, required=True)
     private.add_argument("--music", type=Path)
     private.add_argument("--out", type=Path, required=True)
+    private.add_argument("--enable-screen-hook", action="store_true",
+                         help="Install the verified $CA81 screen hook (needs a traced layout reader)")
     args = parser.parse_args()
     if args.command == "self-test":
         self_test()
@@ -277,7 +298,8 @@ def main():
     source = args.rom.read_bytes()
     template = config_template(source)
     image, engine, _ = build_campaign(blueprints, profile, ids, template, music)
-    output, manifest = install(source, image, engine)
+    output, manifest = install(source, image, engine,
+                               enable_screen_hook=args.enable_screen_hook)
     if args.out.suffix.lower() != ".nes" or args.out.exists():
         raise SystemExit("Choose a new .nes output")
     args.out.write_bytes(output)

@@ -105,6 +105,7 @@ def build(campaign: dict, root: Path):
         "ENG_SCREEN_PAGE": bank.symbols.get("eng_screen_page"),
         "ENG_SCREEN_SLOT": bank.symbols.get("eng_screen_slot"),
         "ENG_STAGE_OF": bank.symbols.get("eng_stage_of"),
+        "ENG_SCREEN_LOOKUP": bank.symbols.get("eng_screen_lookup"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")
@@ -115,7 +116,7 @@ def build(campaign: dict, root: Path):
         raise BuildError(f"fixed bank: {error}") from error
     if FIXED_BASE + len(fixed.data) > FIXED_END:
         raise BuildError(f"Fixed stubs need {len(fixed.data)} bytes, only {FIXED_END - FIXED_BASE} fit")
-    for name in ("fx_selector", "fx_config_bank", "fx_tick"):
+    for name in ("fx_selector", "fx_config_bank", "fx_tick", "fx_screen"):
         if name not in fixed.symbols:
             raise BuildError(f"Missing fixed stub {name}")
     return {
@@ -131,7 +132,7 @@ def build(campaign: dict, root: Path):
                           "sha256": hashlib.sha256(fixed.data).hexdigest()},
             "entryPoints": needed,
             "fixedStubs": {name: fixed.symbols[name]
-                           for name in ("fx_selector", "fx_config_bank", "fx_tick")},
+                           for name in ("fx_selector", "fx_config_bank", "fx_tick", "fx_screen")},
             "symbols": bank.symbols,
         },
     }

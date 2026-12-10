@@ -65,6 +65,7 @@ from generated tables, so no unverified RAM claim is introduced.
 | `$D9AD` | 5 | same | IMPLEMENTED |
 | `$D9CF` | 5 | same | IMPLEMENTED |
 | `$D17A` | 3 | `jsr fx_tick` | IMPLEMENTED, original bytes `20 08 B5` |
+| `$CA81` | 3 | `jsr fx_screen` | IMPLEMENTED + synthetic test; opt-in (`--enable-screen-hook`), digest-guarded |
 
 `fx_selector` computes `$B000 + 32*step` for area 0 and falls back to the
 original `$DA46/$DA47` table for every other area, so the classic campaign path
@@ -113,6 +114,12 @@ Tables in bank 13:
 | trigger 0 | `$8100` | five 256-byte pages: kind, cellX, cellY, target, camera |
 | trigger 1 | `$8600` | same |
 | screen pages | `$8B00` | 8 page bytes per step (0..127) |
+
+`fx_screen` preserves the original site contract (`LDA ($0E),Y ; TAX`: returns
+A=tile, X=tile, keeps Y and the caller's PRG bank) and reads the packed page
+from banks 8-10 for the eight engine slot addresses; every other address falls
+through to the original read.  `fx_write_bank` performs the five MMC1 writes
+without clobbering X/Y.  The column reader at `$CB91` is not wired yet.
 
 Layout rows address engine screen slots `33..40` (virtual addresses
 `$A010 + 240*slot`); the engine maps a slot to a physical page.  The native
@@ -167,7 +174,10 @@ VERIFIED locally without a ROM:
   config flags, screen counts and screen-data checksums compared at every
   segment;
 * guarded installer on a synthetic 128 KiB image: expansion, bank placement,
-  hook replacement and rejection of a modified hook site.
+  hook replacement, rejection of a modified hook site and fail-closed screen
+  hook without the verified digest;
+* screen hook: packed page read for slot 3/cell 5, original-bank fallback at
+  `$9000` and Y preservation, asserted in both campaign scenarios.
 
 NOT VERIFIED (needs the exact PAL ROM and pinned Nestopia):
 

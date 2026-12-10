@@ -230,3 +230,18 @@ eng_stage_of:
         lda #$FF
         sec
         rts
+
+; ---------------------------------------------------------------------------
+; eng_screen_lookup - resolve $0E/$0F to a packed screen page.
+; Output: A = page 0..191 with C=0; C=1 when the address is not an engine slot.
+; ---------------------------------------------------------------------------
+eng_screen_lookup:
+        jsr eng_screen_slot
+        bcs .none
+        jsr eng_screen_page
+        bcs .none
+        clc
+        rts
+.none:
+        sec
+        rts

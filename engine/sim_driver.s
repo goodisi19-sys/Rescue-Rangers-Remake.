@@ -92,6 +92,30 @@ reset:
         bne .slotcheck
         lda #0
         jsr $C2C5
+        ; screen hook: packed slot 3, cell 5 (page 3 of the first segment)
+        lda #SLOT3 & $FF
+        sta ZP_SCREEN_LO_D
+        lda #SLOT3 >> 8
+        sta ZP_SCREEN_HI_D
+        ldy #5
+        jsr FX_SCREEN
+        sta $0630
+        stx $0631
+        sty $0634
+        ; screen hook fallback: original address with bank 2 selected
+        lda #2
+        jsr $C2C5
+        lda #$00
+        sta ZP_SCREEN_LO_D
+        lda #$90
+        sta ZP_SCREEN_HI_D
+        ldy #3
+        jsr FX_SCREEN
+        sta $0632
+        stx $0633
+        sty $0635
+        lda #0
+        jsr $C2C5
         jmp loader
 
 SLOT_TABLE_LO:

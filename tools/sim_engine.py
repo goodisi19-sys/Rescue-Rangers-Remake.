@@ -77,6 +77,7 @@ def assemble_driver(engine_manifest):
         "TRIGGER1_KIND": 0x8600, "TRIGGER1_X": 0x8700, "TRIGGER1_Y": 0x8800,
         "TRIGGER1_TARGET": 0x8900, "TRIGGER1_CAMERA": 0x8A00,
         **{f"SLOT{slot}": screen_address(slot) for slot in range(8)},
+        "FX_SCREEN": engine_manifest["fixedStubs"]["fx_screen"],
     }
     prefix = "".join(f"{name} = ${value:04X}\n" for name, value in values.items())
     source = prefix + (ROOT / "engine/sim_driver.s").read_text(encoding="utf-8")
@@ -97,6 +98,7 @@ def build_rom(image, engine, driver):
         raise SimulationError("Config page exceeds one bank")
     banks[14] = bytearray(b"\xff" * 0x4000)
     banks[14][0x3000:0x3000 + len(configs)] = configs
+    banks[2][0x1000:0x1010] = bytes(range(0x40, 0x50))
     banks[15] = bytearray(0x4000)
     banks[15][:len(driver.data)] = driver.data
     fixed = engine["fixed"].data
@@ -149,6 +151,17 @@ def verify(image, engine, scenario, *, verbose=False):
     slots = [ram[0x0620 + index] for index in range(8)]
     if slots != list(range(8)):
         raise SimulationError(f"scenario {scenario}: screen slot decode {slots}")
+    page = image["segments"][0]["pages"][3][0]
+    bank = 8 + (page >> 6)
+    expected = image["banks"][bank][(page & 0x3F) * 256 + 5]
+    if ram[0x0630] != expected or ram[0x0631] != expected or ram[0x0634] != 5:
+        raise SimulationError(
+            f"scenario {scenario}: screen hook returned "
+            f"{ram[0x0630]:#04x}/{ram[0x0631]:#04x} Y={ram[0x0634]}, expected {expected:#04x}/Y=5")
+    if ram[0x0632] != 0x43 or ram[0x0633] != 0x43 or ram[0x0635] != 3:
+        raise SimulationError(
+            f"scenario {scenario}: screen hook fallback "
+            f"{ram[0x0632]:#04x}/{ram[0x0633]:#04x} Y={ram[0x0635]}")
     visited = [value for value in ram[LOG["step"]:LOG["step"] + len(route) + 4] if value]
     # The log is dense; compare the first len(route) entries exactly.
     for index, step in enumerate(route):

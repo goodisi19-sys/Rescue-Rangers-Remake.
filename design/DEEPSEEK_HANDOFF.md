@@ -26,22 +26,27 @@ boss segments and the campaign finish.
    `engine/fixed.s` (fixed-bank stubs `fx_selector`, `fx_config_bank`,
    `fx_tick`). Built by `tools/build_engine.py` into bank 13 ($A000+) and
    fixed-bank padding `$FEF0-$FFF9`.
-3. **Campaign packer** — `tools/engine_pack.py` linearises the campaign into 46
+3. **Screen hook** — `fx_screen` in `engine/fixed.s` (with
+   `fx_write_bank`) reproduces the verified `$CA81` contract: packed page read
+   for engine slots, original read fallback for every other address, A/X=tile
+   and Y/bank preserved.  Synthetic test covers both paths.  Installation is
+   opt-in (`--enable-screen-hook`) and digest-guarded.
+4. **Campaign packer** — `tools/engine_pack.py` linearises the campaign into 46
    segments (22 main-route visits plus 12 bonus rooms and their continuation
    segments), packs 32-byte native configs, native 8x8 layout rows, 240-byte
    screen pages and stage/trigger/screen tables. Pure data; no per-level code.
-4. **Synthetic execution** — `tools/sim_engine.py` builds a mapper-1 cartridge
+5. **Synthetic execution** — `tools/sim_engine.py` builds a mapper-1 cartridge
    whose driver reproduces the native `$C2C5` bank routine and `$D5D7`
    completion contract, then walks the entire campaign. Verified: main route
    22 segments / 0 bonus rooms; full route 46 segments / 12 bonus rooms;
    config flags, screen counts and per-segment screen checksums match.
-5. **Installer** — `tools/native_campaign_build.py`: ROM-free `build`,
+6. **Installer** — `tools/native_campaign_build.py`: ROM-free `build`,
    guarded `install` (exact source SHA via `rom_patch.validate_rom`, exact
    original bytes at `$D8BD`, `$D907`, `$D9AD`, `$D9CF`, `$D17A`, 0xFF padding
    for fixed stubs), private output never committed.
-6. **Docs** — `design/NATIVE_ENGINE.md` documents the ABI, bank map, data
+7. **Docs** — `design/NATIVE_ENGINE.md` documents the ABI, bank map, data
    formats, hook sites, verification status and the remaining ROM-level steps.
-7. **Shared route modules** — `tools/pal_segment_routes.py` and
+8. **Shared route modules** — `tools/pal_segment_routes.py` and
    `tools/pal_segment_table.py` were cherry-picked from
    `expansion/chatgpt-development` (authorship preserved). A regression test
    checks the packed segments against their encoded edge table (34 edges, 24
@@ -117,12 +122,14 @@ Android integration of the dispatcher, and device verification.
    pointers. The screen sites are already known: `$CA81` (3 bytes) and `$CB91`
    (17 bytes), with original-byte digests recorded in
    `tools/probe_runtime_screen.py`. Wire `eng_screen_page`/`eng_screen_slot`.
-3. Re-run `tools/pal_route_transition.py` and `tools/pal_authored_transition.py`
+3. Wire the column reader at `$CB91` (17 bytes, digest in
+   `probe_runtime_screen.py`) using the same page resolver.
+4. Re-run `tools/pal_route_transition.py` and `tools/pal_authored_transition.py`
    against the private cartridge, then a controller-driven Bakery 1-1 prefix
    and a full segment with a real door.
-4. Verify the original campaign on the same cartridge still matches the 17
+5. Verify the original campaign on the same cartridge still matches the 17
    reference checkpoints.
-5. Only then scale to all 46 segments and publish a real playthrough result.
+6. Only then scale to all 46 segments and publish a real playthrough result.
 
 ## Rules
 
