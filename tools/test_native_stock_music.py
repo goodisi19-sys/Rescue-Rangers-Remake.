@@ -21,15 +21,21 @@ class NativeStockMusicTest(unittest.TestCase):
         # Synthetic distinct values; actual PAL bytes come only from the user's ROM.
         cls.areas={key:{"music_byte":i+1} for i,key in enumerate(MAIN_AREA_ADDRESSES)}
     def test_every_segment_config_and_stage_table(self):
-        with patch("pal_campaign_data.inspect_music",return_value=self.areas) as inspect:
+        with patch("pal_campaign_data.inspect_music",return_value=self.areas) as inspect, patch("native_campaign_build.resolve_room_cues",return_value={"bonus":0x1c,"boss_intro":0x0d}) as rooms:
             image,engine,catalog=build_campaign(self.blueprints,self.bindings,self.ids,self.template,source_rom=b"synthetic")
         inspect.assert_called_once_with(b"synthetic")
+        rooms.assert_called_once_with(b"synthetic")
         self.assertEqual(len(catalog["order"]),12)
         expected={s:self.areas[self.profile[catalog["stages"][s]["assignments"]["music"]]]["music_byte"] for s in catalog["order"]}
         self.assertEqual(len(image["segments"]),46)
+        self.assertEqual(sum(s["kind"]=="bonus" for s in image["segments"]),12)
         for i,segment in enumerate(image["segments"]):
-            self.assertEqual(segment["music"],expected[segment["stage"]])
-            self.assertEqual(image["configs"][i*CONFIG_STRIDE+19],expected[segment["stage"]])
+            cue=0x1c if segment["kind"]=="bonus" else expected[segment["stage"]]
+            self.assertEqual(segment["music"],cue)
+            self.assertEqual(image["configs"][i*CONFIG_STRIDE+19],cue)
+            if segment["kind"]=="bonus":
+                self.assertEqual(image["segments"][i+1]["stage"],segment["stage"])
+                self.assertEqual(image["configs"][(i+1)*CONFIG_STRIDE+19],expected[segment["stage"]])
         for stage,record in zip(catalog["order"],image["stages"]):
             self.assertEqual(record["music"],expected[stage])
         self.assertEqual([s["music"] for s in engine_manifest(image)["segments"]],[s["music"] for s in image["segments"]])
