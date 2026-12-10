@@ -6,6 +6,8 @@ import unittest
 from campaign_prg import pack_records
 from compile_campaign import build
 from pal_campaign_layout import bind_campaign_layout
+from pal_segment_routes import resolve_segments
+from pal_segment_table import encode_routes, decode_routes
 
 
 class NativeLayoutTest(unittest.TestCase):
@@ -39,6 +41,11 @@ class NativeLayoutTest(unittest.TestCase):
     def test_campaign_build_packs_layouts_with_authoring_records(self):
         banks, catalog = build(self.blueprints, "1-1", native_screen_ids=self.bindings)
         records, layouts = bind_campaign_layout(self.catalog, self.bindings)
+        route_id = catalog["segmentRoutes"]["record"]
+        routes = resolve_segments(catalog["order"], layouts)
+        records[route_id] = encode_routes(routes)
+        self.assertEqual(len(decode_routes(records[route_id])),
+                         sum(len(route["edges"]) for route in routes))
         self.assertEqual(set(catalog["records"]), self.catalog["records"].keys() | records.keys())
         self.assertEqual(
             {stage: data["nativeLayout"] for stage, data in catalog["stages"].items()},
