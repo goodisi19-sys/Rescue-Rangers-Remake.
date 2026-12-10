@@ -312,5 +312,11 @@
       "direction": "door"
     }
   ],
+  "assignments": {
+    "music": "bakery",
+    "events": {
+      "S09": "bakery_trail"
+    }
+  },
   "exitTo": "1-2"
 }

@@ -24,6 +24,10 @@ jobs:
       - run: python tools/compile_level_blueprint.py design/blueprints/1-1-bakery.json
       - run: python tools/expand_prg.py self-test
       - run: python tools/pack_authoring_bank.py design/blueprints/1-1-bakery.json
+      - run: python tools/campaign_prg.py self-test
+      - run: python tools/bind_level_metatiles.py --self-test
+      - run: python tools/test_compile_campaign.py
+      - run: python tools/compile_campaign.py design/blueprints/*.json --out "${{ runner.temp }}/campaign"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
