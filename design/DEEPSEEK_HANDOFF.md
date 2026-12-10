@@ -2,7 +2,7 @@
 
 Repository: `https://github.com/goodisi19-sys/Rescue-Rangers-Remake.` (the trailing dot is part of the name)
 Working branch: `expansion/deepseek-native-engine`
-Last code commit at handoff: `374d7ed` (this document is committed on top of it; use `git log -1` on the branch for the current head)
+Last code commit at handoff: `661e1d9` (this document is committed on top of it; use `git log -1` on the branch for the current head)
 Pull request: https://github.com/goodisi19-sys/Rescue-Rangers-Remake./pull/15
 Stacked on: PR #14 (`expansion/codex-native-playthrough`), which is stacked on #12/#11/#10. Base of this PR: `expansion/original-nes`.
 
@@ -105,6 +105,14 @@ python3 native_campaign_build.py install /path/to/local.nes \
 
 The installer refuses to write unless the source SHA-256, every hook's original
 bytes and the fixed-bank padding all match.
+
+## Dialogue integration
+
+Russian dialogue is implemented in `engine/dialogue.s` with payload/events/
+story in bank 13, font CHR bank 15, shared memory validation in
+`tools/campaign_memory.py` and synthetic verification in `tools/sim_dialogue.py`
+and `tools/test_dialogue.py`.  The final PAL integration prompt is
+`design/CODEX_HANDOFF_PROMPT.md`; read it before touching the dialogue.
 
 ## Known limitations / unfinished
 
