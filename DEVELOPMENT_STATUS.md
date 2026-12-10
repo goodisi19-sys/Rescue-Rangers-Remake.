@@ -70,6 +70,20 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - Original synthetic PAL fixture now asserts reads from PRG banks 0, 8 and 14 on Nestopia alongside the existing controller and save-state checks (fa4cf55). Actions run 48555883683 passed all four jobs, including Android ARM64 preview packaging. This verifies mapper access in synthetic code. Normal-game bank hooks, stage routing, commercial ROM regression and Android device runtime still require separate testing.
 - At 8–12 screens per level, maps alone for 15–20 levels use 28,800–57,600 bytes at 240 bytes per screen. First measure a playable isolated bakery stage, including its non-map data, then verify route slots and project the total PRG/CHR budget.
 
+## Campaign production pipeline
+
+- IMPLEMENTED: one compiler builds the twelve designed semantic levels in order, validates route, map and marker round-trips, checks symbolic assignments, and allocates 30,678 bytes across two reserved MMC1 banks. A local verified binding profile can also emit native 240-byte metatile rows. The authoring format is published in design/CAMPAIGN_FORMAT.md.
+- IN_PROGRESS: verify the bakery binding and load compiler output through the runtime probe in PR #8, then wire a separate expansion entrance. Symbolic object IDs, collisions, music, story and multi-level routing require engine adapters and real PAL replay verification. Use strict compilation for the full campaign. The current catalog terminates after the existing twelve stages, preserving the conditional 15–20-stage target.
+- BLOCKED for release: no complete expansion playthrough or device verification. CI build artifacts remain ROM-free.
+
+## Native stage integration checkpoint
+
+- IMPLEMENTED and locally verified: the first-stage screen-6 bank-read probe from PR #8 matches a direct substitution of compiled terrain on the exact PAL-ROM. The screen probe changes only a temporary cartridge.
+- IMPLEMENTED and locally verified: `tools/native_stage_records.py` compiles explicit forward-scrolling object and prize placement profiles from authoring markers. Objects use layout cells and prizes use route ordinals. With screen 1-1/S02 and a diagnostic profile, one enemy record and two box records were loaded. The combined expanded-bank geometry and native placement replay matched direct substitution at all 17 control frames. Four frames differed from the geometry-only replay. This verifies a bounded record read during gameplay, without demonstrating complete interactions or playthrough.
+- IMPLEMENTED: `tools/inspect_pal_music.py` matches nine original main-area configs against layout and object-list pointers and reads their PAL music assignment byte. Local exact-ROM and wrong-ROM checks passed. Cue identity and new campaign playback remain open.
+- IMPLEMENTED: Android physical input is tracked per device. The JVM test covers disconnect and overlapping buttons. Device testing remains open.
+- NEXT: prove a terrain collision profile, then connect a separate expansion entrance and a bounded multi-screen route with an exit. Existing expansion levels remain project data until those tests pass.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
