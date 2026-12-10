@@ -21,6 +21,10 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - CI includes synthetic geometry, isolation and occupied-destination guards.
 - Candidate core: libretro Nestopia (GPL-2.0-or-later core, LGPL-2.1-or-later nes_ntsc; PAL support documented). Candidate upstream revision 42058b8d0dd3f1cad84dce3ada9cc42724b57e69. Local download blocked by DNS; no actual emulation validation yet. Verify build and meet applicable source/license obligations before distribution. Reference: https://docs.libretro.com/library/nestopia/.
 
+## Real core validation harness (CI pending)
+- Added tools/nes_core_smoke.py, a minimal ctypes libretro frontend. Its original synthetic MMC1 cartridge reads controller A into CPU RAM. Checks PAL timing, actual video/audio callbacks, controller input, state serialization and restoration. Optional --rom argument runs a local cartridge without uploading it; this does not prove gameplay or completion.
+- GitHub Actions now installs Ubuntu 24.04's packaged libretro-nestopia for the host smoke test. This is a separate host baseline, not a pinned upstream Android build. CI result pending at 8640532. No commercial ROM is used in CI.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
