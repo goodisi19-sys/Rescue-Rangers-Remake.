@@ -12,6 +12,50 @@ var up_control = Vector2(740,420)
 var down_control = Vector2(740,500)
 var cover = false
 var aim_up = false
+var audio_player: AudioStreamPlayer
+var music_dialog: FileDialog
+const AUDIO_FILE = "user://restaurant_music.ogg"
+
+func _ready() -> void:
+	super._ready()
+	audio_player = AudioStreamPlayer.new()
+	audio_player.volume_db = -12.0
+	add_child(audio_player)
+	music_dialog = FileDialog.new()
+	music_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	music_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	music_dialog.use_native_dialog = true
+	music_dialog.add_filter("*.ogg","Ogg Vorbis")
+	music_dialog.file_selected.connect(import_music)
+	add_child(music_dialog)
+	if FileAccess.file_exists(AUDIO_FILE):
+		play_local_music()
+
+func play_local_music() -> bool:
+	var stream = AudioStreamOggVorbis.load_from_file(AUDIO_FILE)
+	if stream == null:
+		return false
+	stream.loop = true
+	audio_player.stream = stream
+	audio_player.play()
+	return true
+
+func import_music(path: String) -> void:
+	var source = FileAccess.open(path,FileAccess.READ)
+	if source == null or source.get_length() > 32*1024*1024:
+		return
+	var bytes = source.get_buffer(source.get_length())
+	source.close()
+	var stream = AudioStreamOggVorbis.load_from_buffer(bytes)
+	if stream == null:
+		return
+	var target = FileAccess.open(AUDIO_FILE,FileAccess.WRITE)
+	if target == null:
+		return
+	target.store_buffer(bytes)
+	target.close()
+	play_local_music()
+
 
 func directional(which: int) -> bool:
 	return direction_fingers.values().has(which)
@@ -59,6 +103,10 @@ func _input(event: InputEvent) -> void:
 			direction_fingers.erase(event.index)
 			return
 		if event.pressed and not editing:
+			if Rect2(560,9,112,48).has_point(event.position):
+				if is_instance_valid(music_dialog):
+					music_dialog.popup_centered_ratio(0.8)
+				return
 			if event.position.distance_to(up_control) < 30:
 				direction_fingers[event.index] = 0
 				return
@@ -157,6 +205,8 @@ func _draw() -> void:
 	draw_rect(Rect2(0,0,W,58),Color(0.13,0.22,0.23,0.87))
 	txt(Vector2(18,36),"HP "+str(hp)+"    "+str(score),24)
 	txt(Vector2(304,35),"RESTAURANT",23)
+	draw_rect(Rect2(560,12,112,42),Color("#855638"))
+	txt(Vector2(568,39),"MUSIC",18)
 	draw_rect(Rect2(685,12,180,42),Color("#855638"))
 	txt(Vector2(695,39),"DALE / CHIP" if dale else "CHIP / DALE",18)
 	draw_rect(Rect2(880,12,72,42),Color("#34616a"))
