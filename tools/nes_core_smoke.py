@@ -34,7 +34,7 @@ def fixture():
     prg[-6:]=bytes.fromhex("00 c0 00 c0 00 c0")
     return header+prg+bytes(8192)
 
-def run(core, rom, frames, synthetic, restaurant_probe=False):
+def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None):
     lib=C.CDLL(str(core.resolve()))
     def bind(name,restype,*args):
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
@@ -101,6 +101,12 @@ def run(core, rom, frames, synthetic, restaurant_probe=False):
                     checkpoints[str(i)]=state["last"]
             state["keys"].clear()
             assert state["video"]>0 and state["audio"]>0 and state["last"], state
+            if expected_ram is not None:
+                address, expected=expected_ram
+                ptr=bind("retro_get_memory_data",C.c_void_p,C.c_uint)(2)
+                size=bind("retro_get_memory_size",C.c_size_t,C.c_uint)(2)
+                assert ptr and 0<=address<=size and len(expected)<=size-address
+                assert C.string_at(ptr+address,len(expected))==expected,"Diagnostic RAM mismatch"
             if synthetic:
                 ptr=bind("retro_get_memory_data",C.c_void_p,C.c_uint)(2)
                 size=bind("retro_get_memory_size",C.c_size_t,C.c_uint)(2)
