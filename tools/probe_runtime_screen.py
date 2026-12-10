@@ -76,13 +76,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("core", type=Path)
     parser.add_argument("rom", type=Path)
+    parser.add_argument("--terrain", type=Path, help="Local 240-byte compiled metatile screen")
     args = parser.parse_args()
     source = args.rom.read_bytes()
     validate_rom(source)
-    modified = apply_ips(source, make_patch(source))
+    if args.terrain:
+        terrain = args.terrain.read_bytes()
+        if len(terrain) != STRIDE:
+            parser.error("Expected a 240-byte metatile screen")
+        offset = screen_offset(6)
+        modified = source[:offset] + terrain + source[offset + STRIDE:]
+        label = "compiled terrain"
+    else:
+        modified = apply_ips(source, make_patch(source))
+        label = "raised chair"
     failures = []
     references = []
-    for label, reference in (("original", source), ("raised chair", modified)):
+    for label, reference in (("original", source), (label, modified)):
         expected = run(args.core, reference, 1250, False, True)
         references.append(expected["frames"])
         observed = run(args.core, make_probe(source, screen(reference, 6)), 1250, False, True)
