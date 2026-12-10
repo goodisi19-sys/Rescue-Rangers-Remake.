@@ -66,3 +66,31 @@ jobs:
           readelf -Ws "$so" | grep 'retro_load_game'
           readelf -Ws "$so" | grep 'retro_run'
       # No binary distribution in this job; corresponding source is pinned above.
+
+  pinned-host-core:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: libretro/nestopia
+          ref: 42058b8d0dd3f1cad84dce3ada9cc42724b57e69
+          path: .core-src
+          persist-credentials: false
+      - name: Build and verify pinned host core
+        run: |
+          set -eux
+          make -C .core-src/libretro platform=unix -j2
+          python3 tools/nes_core_smoke.py .core-src/libretro/nestopia_libretro.so
+          mkdir -p core-output
+          cp .core-src/libretro/nestopia_libretro.so .core-src/COPYING core-output/
+          git -C .core-src archive --format=tar.gz --prefix=nestopia/ HEAD > core-output/nestopia-source.tar.gz
+          git -C .core-src rev-parse HEAD > core-output/revision.txt
+          (cd core-output && sha256sum nestopia_libretro.so nestopia-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nestopia-host-core-with-source
+          path: core-output/
+          if-no-files-found: error
