@@ -13,6 +13,11 @@ var down_control = Vector2(740,500)
 var cover = false
 var aim_up = false
 const CONTROL_FILE = "user://restaurant_controls.cfg"
+# Optional isolated path for tests; set before entering the scene tree.
+var layout_file_override: String = ""
+
+func control_path() -> String:
+	return CONTROL_FILE if layout_file_override.is_empty() else layout_file_override
 const DEFAULT_CENTERS = [Vector2(70,465),Vector2(160,465),Vector2(815,465),Vector2(905,410),Vector2(740,420),Vector2(740,500)]
 var sizes: Array[float] = [37.0,37.0,37.0,37.0,27.0,27.0]
 var alphas: Array[float] = [0.65,0.65,0.65,0.65,0.58,0.58]
@@ -34,16 +39,18 @@ func set_center(i: int, p: Vector2) -> void:
 		down_control = safe
 
 func save_layout() -> void:
-	super.save_layout()
+	if layout_file_override.is_empty():
+		super.save_layout()
 	var cfg = ConfigFile.new()
 	for i in range(6):
 		cfg.set_value("controls",str(i),[center_of(i),sizes[i],alphas[i]])
-	cfg.save(CONTROL_FILE)
+	cfg.save(control_path())
 
 func load_layout() -> void:
-	super.load_layout()
+	if layout_file_override.is_empty():
+		super.load_layout()
 	var cfg = ConfigFile.new()
-	if cfg.load(CONTROL_FILE) != OK:
+	if cfg.load(control_path()) != OK:
 		return
 	for i in range(6):
 		var data = cfg.get_value("controls",str(i),[])
