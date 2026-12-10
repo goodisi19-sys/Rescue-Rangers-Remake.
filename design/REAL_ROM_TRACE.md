@@ -178,3 +178,27 @@ currently reuses the restaurant object/prize streams (config bytes 13-16), so
 the original door/exit sits at a restaurant coordinate, not at the authored
 exit.  Encoding native object streams (including the door) from the authored
 markers is the next concrete task.
+
+## External knowledge (CadEditor / TAS)
+
+CadEditor's `Settings_ChipAndDale2-All.cs` gives the native records that were
+being rediscovered:
+
+- screens: `0x210 + id*240`, linear 16x15 (256 slots);
+- blocks: `0xC010`, 0x440 per set;
+- level 1-1: objects at `0xE401`, count 12 (3-byte records); 1-2 at `0xE426`,
+  count 15; 1-3 at `0xE454`, count 8; 1-boss at `0xE471`, count 1;
+- stars/prizes: 1-1 at `0xE75C`, count 53 (2-byte records);
+- object ID 33 is the last object of 1-1, 1-2 and 1-3 at the last layout cell:
+  a strong candidate for the native exit/door; 1-boss ends with ID 63;
+- layout 1-1 at `0xDE7A` (8x8), scroll array at layout+538.
+
+The object format is the one implemented by `tools/native_stage_records.py`.
+The 1-player TAS by Tegron & feos (TASVideos #6418, BizHawk 2.10, USA ROM)
+is downloaded locally as a route reference; it is NTSC, so it cannot be
+replayed frame-for-frame on PAL, but its room route and object usage are
+readable.
+
+Immediate next step: generate the 1-1 object stream with ID 33 at the final
+cell instead of inheriting the restaurant stream, and derive the layout cell
+width from the object coordinates (the 126/128 boundary is a cell edge).
