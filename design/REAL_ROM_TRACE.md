@@ -103,3 +103,27 @@ runtime** (page 3 has a 69-byte free run, page 6 a 156-byte run but it overlaps
 our actor state) installed at boot, with the fixed bank holding only small
 trampolines.  That is the next implementation step; the current cartridge is
 not playable.
+
+## Native repack breakthrough (two-image path)
+
+The two-image architecture was accepted.  A native repack experiment replaced
+the area-0 layout row and the eight referenced screen pages with authored
+1-1 terrain using the verified metatiles (0x93 empty, 0xD3 solid, 0xC0
+platform); config spawn/start screen were adjusted.  `tools/native_repack.py`
+holds the reproducible packer.
+
+Real PAL run (`bakery_native.nes`, same private base ROM):
+
+- title and menu unchanged; gameplay reached (`$40`=4) at frame 700;
+- the player moved 24 -> 126 with RIGHT, jumped (Y 208 -> 188 -> 147),
+  landed on the authored floor at Y=208, and the camera scrolled 0 -> 2;
+- the original cartridge under the same input stops at X=58 on its own wall,
+  confirming the controller replay is valid;
+- the authored run then stalls at X=126 even when a single screen is repeated
+  eight times, so the blocker is not the next screen page.
+
+The stall is a native scroll/level-width condition, not a crash: `$40` stays 4,
+area 0, bank 5.  Candidate bytes to compare against a working restaurant run
+are config `$74` flags, `$02FC/$02FD`, the 64-byte scroll table at `$7D`, and
+the camera variables `$13/$14`.  This is the next concrete task before area 1
+(1-2) can be packed.
