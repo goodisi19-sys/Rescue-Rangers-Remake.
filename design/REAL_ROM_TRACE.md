@@ -1,0 +1,77 @@
+# Real PAL ROM trace (private, not committed)
+
+Source: `Chip 'n Dale - Rescue Rangers 2 (Europe).nes`, 262160 bytes,
+SHA-256 `317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da`.
+The cartridge and every derived image stay outside the repository.
+
+## Environment
+
+- pinned libretro Nestopia `42058b8d0dd3f1cad84dce3ada9cc42724b57e69`, built locally;
+- region PAL, 50.0069789 fps, 256x240 video, audio active;
+- harness `tools/nes_core_smoke.py` with scheduled controller input
+  (START pulses every 90 frames from 180, then RIGHT).
+
+## Verified baseline
+
+- The original cartridge reaches gameplay (RAM `$40` = 4) at frame 630 with
+  area 0, step 0, camera 0, player (24,192).
+- The private expansion cartridge is built by `native_campaign_build.py`
+  (393232 bytes); all guarded sites, SHA and the `$FF` padding check pass.
+- It boots and the title behaves identically, but it resets before gameplay.
+  A bank-write trace (instrumented MMC1 `Poke_8000`, logging the caller)
+  shows the divergence immediately after the config load.
+
+## Native reader map (fixed bank 7)
+
+| Address | Code | Role |
+| --- | --- | --- |
+| `$D9AD` | `lda #2; jsr $C2C5` | select config bank 2 |
+| `$D9B2` | `lda ($00),y` | read 25 config bytes |
+| `$D9BE` | `lda #3; jsr $C2C5` | **hardcoded** layout/palette bank 3 |
+| `$D9C3` | `ldy #$0F ... $05AE,y` | copy 16 layout bytes |
+| `$DA0E` | `lda #3; jsr $C2C5` | **hardcoded** block/palette bank 3 |
+| `$DA17` | `$DA3F` table, `$B460,x` | palette/attribute copy |
+| `$CA3D` | `lda #3; jsr $C2C5` | **hardcoded** stage screen-ID table bank 3 |
+| `$CA63` | `lda #0; jsr $C2C5` | screen pointer tables at `$8000/$8100` in bank 0 |
+| `$CA77` | bank = high-table >> 6 | screen page bank 0-3 |
+| `$CA81` | `lda ($0E),y; tax` | 3-byte tile read site (already hooked) |
+
+The expansion config points into banks 11/14 and the custom screen pages into
+banks 8-10; the native code above ignores those pointers and reads bank 3 /
+bank 0 instead, so the first screen load reads garbage and resets. The first
+divergent writes are `$D9C2` (bank 31), `$D9D1` (1), `$DA12` (23), `$D9D9` (1),
+`$C054` (15), then reset.
+
+## Capacity finding
+
+Banks 0-3 (the native screen storage) contain **no** 240-byte `0xFF` run and no
+zero/expired entries in the 256-entry screen pointer tables. All 256 screen
+slots are in use. The 12-level expansion cannot be stored in the native
+screen format without replacing classic content. The bank-8-10 screen pages
+and the `$CA81` hook are the right expansion mechanism, but the native
+resolution *before* `$CA81` (bank 3 stage table + bank 0 pointer tables) must be
+bypassed or hooked too.
+
+## Fixed-bank window
+
+- The only free run of at least 16 bytes is **`$FEDF-$FFDF` (257 bytes)**;
+  `$FFE0-$FFF9` is occupied, vectors at `$FFFA-$FFFF`.
+- The current fixed stub set is 274 bytes at `$FEC0`; it cannot be installed on
+  the real cartridge. A trimmed experimental version reached 248 bytes
+  (fits 257) but a synthetic config-flag regression appeared and the change was
+  reverted; the installer's `0xFF` guard correctly refuses the current build.
+
+## Next implementation step
+
+1. Add a start hook at `$CA31` (3 bytes) that fully implements the expansion
+   screen resolution from `$0A/$0C` and the custom pages, and resumes the
+   original path at `$CA35` for `area != 0`; keep `$CA81` for the final read.
+2. Hook `$D9BE` (layout bank), `$DA0E` (block/palette bank) and `$CA3D`
+   (stage screen-ID table) with one shared dispatcher that returns bank 3 for
+   classic areas and the expansion banks for area 0.
+3. Fit the fixed code in 257 bytes: move the exit-scene trigger into bank 13
+   (already prototyped), merge fixed calls, and keep the `$CA81` read.
+4. Re-run the frame-630 baseline, then verify the first expansion screen
+   visually and with RAM checks before extending to 12 levels.
+
+No playable expansion, boss fight or Android build is claimed from this trace.
