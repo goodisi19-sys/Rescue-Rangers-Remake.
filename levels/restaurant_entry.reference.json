@@ -1,0 +1,102 @@
+{
+  "id": "restaurant_entry",
+  "status": "observed_start_screen_only",
+  "referenceResolution": [
+    256,
+    240
+  ],
+  "observedAtFrame": 719,
+  "player": {
+    "character": "chip",
+    "initialFeet": [
+      25,
+      192
+    ]
+  },
+  "platforms": [
+    {
+      "x": 0,
+      "y": 192,
+      "width": 80,
+      "kind": "red_counter"
+    },
+    {
+      "x": 64,
+      "y": 160,
+      "width": 176,
+      "kind": "blue_counter"
+    },
+    {
+      "x": 128,
+      "y": 80,
+      "width": 128,
+      "kind": "red_shelf"
+    }
+  ],
+  "decorations": [
+    {
+      "kind": "window",
+      "rect": [
+        144,
+        0,
+        112,
+        80
+      ]
+    },
+    {
+      "kind": "cup",
+      "rect": [
+        80,
+        128,
+        32,
+        32
+      ]
+    },
+    {
+      "kind": "sandwich",
+      "rect": [
+        128,
+        112,
+        48,
+        48
+      ]
+    },
+    {
+      "kind": "salt_shaker",
+      "rect": [
+        192,
+        128,
+        16,
+        32
+      ]
+    },
+    {
+      "kind": "shaker",
+      "rect": [
+        208,
+        128,
+        16,
+        32
+      ]
+    },
+    {
+      "kind": "crate",
+      "rect": [
+        160,
+        64,
+        16,
+        16
+      ]
+    },
+    {
+      "kind": "crate",
+      "rect": [
+        176,
+        64,
+        16,
+        16
+      ]
+    }
+  ],
+  "notes": "Approximate visual coordinates from a diagnostic snapshot. Not authoritative collision or full scrolling data."
+}
