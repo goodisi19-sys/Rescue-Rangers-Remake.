@@ -12,10 +12,15 @@
 - Regression tests for independent layout editing, persistence and reset.
 - Screenshots are evidence of rendering, not automatic certification of artistic quality.
 
-## Review follow-up (pending CI)
+## Review follow-up (verified)
 - Coordination PR #1 comment 7584289028: addressed test layout isolation via unique per-test paths and restored-opacity assertion.
 - Added explicit grounded/airborne/selected-control assertions and pixel-difference checks restricted to character and editor regions, rather than accepting four identical complex frames.
-- The new checks require a successful subsequent CI run; artistic review of the screenshot images remains outstanding.
+- CI run 48536818209 completed successfully, including strengthened graphical checks and isolated settings tests. Visually inspected the previous Chip-start PNG: artwork remains flat and the hero is small; not accepted as final HD art.
+
+## Expanded original-map research (2026-12-10; new runtime CI pending)
+- Local diagnostic trace of supplied ROM, frames 719–899, advanced horizontal scroll to 222 NES pixels. Stitched 59 visible whole columns (472 px, 1770 tiles); 84 repeated tile observations differed. This is partial evidence, not a complete or cycle-accurate map.
+- Added levels/restaurant_observed_section.json with measured visible platforms and red crate locations. Expanded trial width to 1062 logical pixels, drew two lower chairs and the next table edge, implemented bounded horizontal camera and aligned trial crate positions with the observed map. Movable-object classification and collision geometry remain approximations. The temporary exit is not the original level end.
+- Added traversal and camera-boundary tests. The latest increment must pass CI before claiming verification.
 
 ## Remaining
 - Production-quality coherent character art and animation; inspect runtime screenshots before claiming HD quality.
