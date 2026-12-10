@@ -45,6 +45,29 @@ func run() -> void:
 	check(g.grounded and g.pos.y == 180,"jump from sandwich to shelf")
 	drive(g,115,true,false)
 	check(g.won,"restaurant trial traversable from spawn to exit")
+	g.reset_level()
+	g.enemies.clear()
+	g.carrying = true
+	g.aim_up = true
+	g.use_crate()
+	check(not g.carrying and g.crates[-1]["v"].y < -700 and g.crates[-1]["v"].x == 0,"vertical crate throw")
+	g.carrying = true
+	g.cover = true
+	g.hp = 3
+	g.hurt(false)
+	check(g.hp == 3,"crate cover blocks contact damage")
+	g.cover = false
+	g.hurt(false)
+	check(g.hp == 2,"normal damage without cover")
+	var touch = InputEventScreenTouch.new()
+	touch.index = 9
+	touch.pressed = true
+	touch.position = g.up_control
+	g._input(touch)
+	check(g.directional(0),"up touch held")
+	touch.pressed = false
+	g._input(touch)
+	check(not g.directional(0),"up touch released")
 	g.free()
 	if failures==0:
 		print("RESTAURANT TESTS PASSED")
