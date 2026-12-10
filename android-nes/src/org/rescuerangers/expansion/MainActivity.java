@@ -1,6 +1,7 @@
 package org.rescuerangers.expansion;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
@@ -26,6 +27,9 @@ public final class MainActivity extends Activity {
     private static native boolean restoreCore(byte[] state);
     private static native void close();
     private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
+    private static final String TOUCH_OPACITY_KEY = "touch_opacity_percent";
+    private static final int MIN_TOUCH_OPACITY = 20;
+    private static final int MAX_TOUCH_OPACITY = 100;
     private final int[] pixels=new int[256*240];
     private final short[] sound=new short[16384];
     private final PhysicalInput physical=new PhysicalInput();
@@ -41,6 +45,7 @@ public final class MainActivity extends Activity {
     private long nextFrame=0;
     private long frameIntervalNs=20_000_000L;
     private Screen screen;
+    private LinearLayout controls;
     private TextView status;
     private String activeHash=RomData.SHA;
     private boolean privateBundle=false;
@@ -83,6 +88,7 @@ public final class MainActivity extends Activity {
         button(bar,"Режим",v->chooseMode());
         button(bar,"Сохранить",v->store());
         button(bar,"Загрузить",v->restore());
+        button(bar,"Кнопки",v->configureTouchControls());
         button(bar,"Пауза",v->{
             if(running){stop();status.setText("Пауза");}
             else if(loaded&&resumed){start();status.setText(campaignLabel());}
@@ -94,9 +100,10 @@ public final class MainActivity extends Activity {
         bar.addView(status,new LinearLayout.LayoutParams(0,-2,1));
         screen=new Screen();
         root.addView(screen,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout controls=new LinearLayout(this);
+        controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
         controls.setMotionEventSplittingEnabled(true);
+        controls.setAlpha(touchOpacity() / 100f);
         root.addView(controls,new LinearLayout.LayoutParams(-1,-2));
         pad(controls,"◀",6);pad(controls,"▶",7);pad(controls,"▲",4);pad(controls,"▼",5);
         pad(controls,"SELECT",2);pad(controls,"START",3);
@@ -146,6 +153,47 @@ public final class MainActivity extends Activity {
         });
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private int touchOpacity() {
+        int saved = getPreferences(MODE_PRIVATE).getInt(TOUCH_OPACITY_KEY, MAX_TOUCH_OPACITY);
+        return Math.max(MIN_TOUCH_OPACITY, Math.min(MAX_TOUCH_OPACITY, saved));
+    }
+
+    private void configureTouchControls() {
+        int originalOpacity = touchOpacity();
+        LinearLayout dialogContent = new LinearLayout(this);
+        dialogContent.setOrientation(LinearLayout.VERTICAL);
+        dialogContent.setPadding(dp(24), dp(12), dp(24), dp(12));
+
+        TextView value = new TextView(this);
+        value.setText(originalOpacity + "%");
+        dialogContent.addView(value);
+        SeekBar opacity = new SeekBar(this);
+        opacity.setContentDescription("Непрозрачность сенсорных кнопок");
+        opacity.setMax(MAX_TOUCH_OPACITY - MIN_TOUCH_OPACITY);
+        opacity.setProgress(originalOpacity - MIN_TOUCH_OPACITY);
+        dialogContent.addView(opacity);
+        opacity.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int percent = MIN_TOUCH_OPACITY + progress;
+                value.setText(percent + "%");
+                controls.setAlpha(percent / 100f);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+
+        new AlertDialog.Builder(this)
+            .setTitle("Непрозрачность кнопок")
+            .setView(dialogContent)
+            .setPositiveButton("Сохранить", (dialog, which) -> {
+                int percent = MIN_TOUCH_OPACITY + opacity.getProgress();
+                getPreferences(MODE_PRIVATE).edit().putInt(TOUCH_OPACITY_KEY, percent).apply();
+            })
+            .setNegativeButton("Отмена", null)
+            .setOnDismissListener(dialog -> controls.setAlpha(touchOpacity() / 100f))
+            .show();
+    }
     private byte[] original()throws Exception{
         InputStream input=privateBundle?getAssets().open("private-game/original.nes"):romFile().openRead();
         byte[] data=RomData.read(input,RomData.SIZE);
