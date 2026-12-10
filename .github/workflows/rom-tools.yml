@@ -41,6 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
           repository: libretro/nestopia
           ref: 42058b8d0dd3f1cad84dce3ada9cc42724b57e69
           path: .core-src
@@ -54,13 +57,13 @@ jobs:
           set -eux
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           test -x "$SDK/cmdline-tools/latest/bin/sdkmanager"
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
       - name: Compile ARM64 core
         run: |
           ndk="$ANDROID_HOME/ndk/27.2.12479018"
           # Upstream LOCAL_SRC_FILES are absolute after setting CORE_DIR explicitly.
-          "$ndk/ndk-build" -C "$GITHUB_WORKSPACE/.core-src/libretro" CORE_DIR="$GITHUB_WORKSPACE/.core-src" APP_ABI=arm64-v8a APP_PLATFORM=android-23 -j2
+          "$ndk/ndk-build" -C "$GITHUB_WORKSPACE/.core-src/libretro" CORE_DIR="$GITHUB_WORKSPACE/.core-src" APP_ABI=arm64-v8a APP_PLATFORM=android-23 APP_SUPPORT_FLEXIBLE_PAGE_SIZES=true -j2
           so=".core-src/libretro/libs/arm64-v8a/libretro.so"
           test -s "$so"
           readelf -h "$so" | grep 'AArch64'
@@ -74,7 +77,13 @@ jobs:
             }
             END { exit !(exported["retro_load_game"] && exported["retro_run"]) }
           ' /tmp/nestopia-dynsym.txt
-      # No binary distribution in this job; corresponding source is pinned above.
+      - name: Build signed offline Android preview
+        run: bash android-nes/build.sh .core-src android-output
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rescue-nes-android-preview-with-source
+          path: android-output/
+          if-no-files-found: error
 
   pinned-host-core:
     runs-on: ubuntu-22.04
