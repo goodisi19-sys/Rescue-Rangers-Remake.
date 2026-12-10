@@ -18,3 +18,5 @@ jobs:
       - run: python tools/restaurant_layout.py self-test
 
       - run: python tools/restaurant_screens.py self-test
+
+      - run: python tools/restaurant_experiment.py --self-test
