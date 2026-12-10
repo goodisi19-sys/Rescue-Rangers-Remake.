@@ -25,6 +25,18 @@ public final class ExperimentalRomTest {
         check(!ExperimentalRom.saveName(RomData.SHA).equals(ExperimentalRom.saveName(ExperimentalRom.EXPECTED)));
         try{ExperimentalRom.apply(source,patch);throw new AssertionError("Wrong ROM accepted");}catch(IOException expected){}
         try{ExperimentalRom.saveName("../bad");throw new AssertionError("Unsafe path accepted");}catch(IllegalArgumentException expected){}
+        byte[] expanded=new byte[RomData.EXPANSION_SIZE];
+        byte[] prefix={78,69,83,26,16,16,16,8};
+        System.arraycopy(prefix,0,expanded,0,prefix.length);
+        String hash=RomData.sha(expanded);
+        RomData.validateExpansion(expanded,hash);
+        expanded[0]=0;
+        try{RomData.validateExpansion(expanded,RomData.sha(expanded));throw new AssertionError("Bad header accepted");}
+        catch(IOException expected){}
+        expanded[0]=78;
+        expanded[100]=1;
+        try{RomData.validateExpansion(expanded,hash);throw new AssertionError("Bad asset digest accepted");}
+        catch(IOException expected){}
         System.out.println("PASS: strict IPS parsing, immutable source, save isolation, malformed inputs and ROM validation");
     }
 }

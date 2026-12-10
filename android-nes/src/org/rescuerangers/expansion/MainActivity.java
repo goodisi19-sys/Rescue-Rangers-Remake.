@@ -14,6 +14,7 @@ import android.util.AtomicFile;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 
 public final class MainActivity extends Activity {
     static { System.loadLibrary("retro"); System.loadLibrary("nesbridge"); }
@@ -41,7 +42,12 @@ public final class MainActivity extends Activity {
     private Screen screen;
     private TextView status;
     private String activeHash=RomData.SHA;
-    private String campaignLabel(){return activeHash.equals(RomData.SHA)?"Классическая кампания":"Экспериментальная карта";}
+    private boolean privateBundle=false;
+    private String campaignLabel(){
+        if(activeHash.equals(RomData.SHA))return "Классическая кампания";
+        if(activeHash.equals(ExperimentalRom.EXPECTED))return "Экспериментальная карта";
+        return "Операция «Золотой ход»";
+    }
     private final Choreographer.FrameCallback tick=new Choreographer.FrameCallback(){
         @Override public void doFrame(long t){
             if(!running)return;
@@ -70,7 +76,9 @@ public final class MainActivity extends Activity {
         LinearLayout bar=new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
-        button(bar,"ROM",v->pick(REQUEST_ROM));
+        try{privateBundle=getAssets().list("private-game").length>0;}
+        catch(IOException ignored){}
+        if(!privateBundle)button(bar,"ROM",v->pick(REQUEST_ROM));
         button(bar,"Режим",v->chooseMode());
         button(bar,"Сохранить",v->store());
         button(bar,"Загрузить",v->restore());
@@ -94,13 +102,17 @@ public final class MainActivity extends Activity {
         pad(controls,"B",0);pad(controls,"A",8);
         setContentView(root);
         File f=romFile().getBaseFile();
-        if(f.isFile()){
-            try{byte[] data=RomData.read(romFile().openRead(),RomData.SIZE);RomData.validate(data);open(data);}
+        if(privateBundle||f.isFile()){
+            try{open(original());}
             catch(Exception e){showError(e);}
         }
     }
     private AtomicFile romFile(){return new AtomicFile(new File(getFilesDir(),"original-europe.nes"));}
-    private AtomicFile stateFile(){return new AtomicFile(new File(getFilesDir(),ExperimentalRom.saveName(activeHash)));}
+    private AtomicFile stateFile(){
+        String name=activeHash.equals(RomData.SHA)||activeHash.equals(ExperimentalRom.EXPECTED)
+            ? ExperimentalRom.saveName(activeHash) : "expansion-42058b8d-"+activeHash+".state";
+        return new AtomicFile(new File(getFilesDir(),name));
+    }
     private void write(AtomicFile f,byte[] data)throws IOException{
         FileOutputStream out=null;
         try{out=f.startWrite();out.write(data);f.finishWrite(out);}
@@ -134,13 +146,21 @@ public final class MainActivity extends Activity {
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private byte[] original()throws Exception{
-        byte[] data=RomData.read(romFile().openRead(),RomData.SIZE);
+        InputStream input=privateBundle?getAssets().open("private-game/original.nes"):romFile().openRead();
+        byte[] data=RomData.read(input,RomData.SIZE);
         RomData.validate(data);return data;
     }
     private void chooseMode(){
-        new android.app.AlertDialog.Builder(this).setTitle("Режим игры").setItems(new String[]{"Классическая кампания","Проверенная экспериментальная карта (IPS)"},(d,which)->{
-            if(which==1){pick(REQUEST_PATCH);return;}
-            try{open(original());}catch(Exception e){showError(e);}
+        String other=privateBundle?"Операция «Золотой ход»":"Проверенная экспериментальная карта (IPS)";
+        new android.app.AlertDialog.Builder(this).setTitle("Режим игры").setItems(new String[]{"Классическая кампания",other},(d,which)->{
+            if(which==1&&!privateBundle){pick(REQUEST_PATCH);return;}
+            try{
+                if(which==0){open(original());return;}
+                byte[] data=RomData.read(getAssets().open("private-game/expansion.nes"),RomData.EXPANSION_SIZE);
+                byte[] hash=RomData.read(getAssets().open("private-game/expansion.sha256"),64);
+                RomData.validateExpansion(data,new String(hash,StandardCharsets.US_ASCII));
+                openVerified(data,RomData.sha(data));
+            }catch(Exception e){showError(e);}
         }).show();
     }
     private void pick(int request){
@@ -170,6 +190,9 @@ public final class MainActivity extends Activity {
     private void open(byte[] data)throws Exception{
         String nextHash=RomData.sha(data);
         if(!nextHash.equals(RomData.SHA)&&!nextHash.equals(ExperimentalRom.EXPECTED))throw new IOException("Неизвестная версия ROM");
+        openVerified(data,nextHash);
+    }
+    private void openVerified(byte[] data,String nextHash)throws Exception{
         stop();releaseAudio();loaded=false;
         if(!loadCore(data,getFilesDir().getAbsolutePath()))throw new IOException("Ядро не смогло открыть ROM в режиме PAL");
         activeHash=nextHash;loaded=true;status.setText(campaignLabel());

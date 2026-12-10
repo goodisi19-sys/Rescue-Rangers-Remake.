@@ -91,6 +91,14 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - VERIFIED for the first original area only: `tools/trace_pal_dispatch.py` observes the fixed-bank selector using area and step from $72 and $73. The trace saw three reads of the first config pointer pair at CPU $DA46/$DA47, from PCs $D8BE/$D8C1. Instrumented and baseline replays matched.
 - NEXT: implement an expansion-only config selection path using the observed selector, then verify collision and a real transition. Keep the original cartridge selection separate. No expansion stage has passed a full playthrough yet.
 
+## PAL route integration checkpoint
+
+- IMPLEMENTED and locally verified: a private expanded cartridge uses a fixed-bank selector for up to 12 explicit stage configs. The stock title launches that cartridge, and configs may live in reserved bank 14. Three original config-bank restores required adapting. The original cartridge is loaded separately.
+- VERIFIED for the bakery prefix: custom config selection, banked S02 terrain, and relocated S01/S02 object and prize streams run together in pinned Nestopia on the exact PAL revision. The frame checkpoints match direct substitution 17/17. Use `tools/pal_bakery_prefix.py` with the local compiled terrain and binding profile. Exit, collision behavior, checkpoints, and full map traversal remain open.
+- IMPLEMENTED: stage-ordered PAL music binding for twelve stage assignments and a native config setter. An isolated reference test confirmed that replacing the config music byte changed PCM while the 17 video checkpoints matched. New music and complete campaign playback remain open.
+- IMPLEMENTED: optional private local Android packaging accepts two distinct cartridges. The runtime validates the bundled digest, loads the expanded PAL geometry and isolates saves per cartridge. ROM-free CI still takes the two-argument path. Local build command: `bash android-nes/build.sh CORE OUT CLASSIC_NES EXPANSION_NES`. The output is a debug-signed local test artifact, pending complete playable campaign, stable private signing and device QA.
+- NEXT: implement forward exit from the bakery and verify the next selector index through actual gameplay. Only then scale injected layouts to the complete route.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 

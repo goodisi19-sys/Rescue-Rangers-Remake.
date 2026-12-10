@@ -29,14 +29,6 @@
     "Короткий разрыв S06 имеет видимую опору и нижнюю страховку. Проверить длину прыжка, укрытие S05 и сенсорное управление.",
     "Иллюминатор B01 возвращает к двери S07. Метатайлы, противник, двери, контрольная точка, музыка и сцены требуют привязки и проверки."
   ],
-  "assignments": {
-    "music": "airship_heroic_campaign_motif",
-    "events": {
-      "S02": "airship_wind_flags",
-      "S03": "airship_first_gust",
-      "S09": "airship_open_technical_hatch"
-    }
-  },
   "screens": [
     {
       "id": "S01",
@@ -324,6 +316,8 @@
   "assignments": {
     "music": "airship_exterior",
     "events": {
+      "S02": "airship_wind_flags",
+      "S03": "airship_first_gust",
       "S09": "technical_hatch"
     }
   },

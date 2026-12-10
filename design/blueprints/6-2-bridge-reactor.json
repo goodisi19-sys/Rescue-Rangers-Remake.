@@ -31,15 +31,6 @@
     "После победы Вжик помогает открыть выход, Гайка останавливает механизм, Рокфор выносит хронометр, Чип и Дейл возвращают его в музей. Финальный кадр возвращает к пекарне.",
     "B01 возвращает в машинное отделение до боя. Проверить обе фазы, разблокировку выхода, прогресс и возврат в меню, отдельно от классического финала."
   ],
-  "assignments": {
-    "music": "reactor_tension",
-    "events": {
-      "S07": "fatcat_bridge_dialogue",
-      "S08": "fatcat_steam_mech_phase_one",
-      "S09": "fatcat_steam_mech_phase_two",
-      "S10": "victory_disable_robots_return_chronometer"
-    }
-  },
   "screens": [
     {
       "id": "S01",
@@ -355,6 +346,7 @@
   "assignments": {
     "music": "airship_reactor",
     "events": {
+      "S07": "fatcat_bridge_dialogue",
       "S08": "fatcat_encounter",
       "S09": "fatcat_second_phase",
       "S10": "chronometer_return"
