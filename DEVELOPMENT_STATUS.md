@@ -1,41 +1,15 @@
-# Development status — 2026-12-10
+# Active project: Original NES expansion (2026-12-10)
 
-## Verified baseline
-- Branch: remake/visual-first.
-- GitHub Actions run 48531223100 completed successfully at commit 20cb362290a6ab3849f137e71250fcfe0dcd8b89.
-- Native Godot restaurant trial, ARM64 debug APK, local Ogg picker, vertical throws, crate cover, six individually editable touch controls. The original forest scene is a regression fixture.
-- Prior ROM inspection observed the first restaurant screen and ten character metasprites. It did not establish the full level map or exact physics. The repository excludes the supplied ROM.
+User approved retaining original graphics, music, animation, physics and original campaign, plus a separate new campaign, target 15–20 distinct moderately difficult levels. Android ARM64, offline, embedded licensed NES core, user-provided ROM import, integer-scale pixel graphics, optional CRT, configurable touch/gamepad and saves. No ROM distribution.
 
-## Verified visual capture baseline
-- Run 48532920983 succeeded for 7dd7e283cab72c944a203c38fe7ce09beb7dae26. Runtime screenshot capture under Xvfb/OpenGL: Chip, Dale, jump, control editor. Screenshot artifact 16399572055 and signed ARM64 debug APK artifact 16399074193 were published in the same run.
-- Reject blank or unexpectedly flat captures; attach four PNGs to the workflow.
-- Regression tests for independent layout editing, persistence and reset.
-- Screenshots are evidence of rendering, not automatic certification of artistic quality.
+Previous HD work preserved on remake/visual-first at ea54dc560caa2ccc14db60cd1b616d35423ee74d; Godot files are historical, not the new game's runtime.
 
-## Review follow-up (verified)
-- Coordination PR #1 comment 7584289028: addressed test layout isolation via unique per-test paths and restored-opacity assertion.
-- Added explicit grounded/airborne/selected-control assertions and pixel-difference checks restricted to character and editor regions, rather than accepting four identical complex frames.
-- CI run 48536818209 completed successfully, including strengthened graphical checks and isolated settings tests. Visually inspected the previous Chip-start PNG: artwork remains flat and the hero is small; not accepted as final HD art.
+## Verified source
+Europe ROM SHA256 317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da. NES 2.0, mapper 1 MMC1, 8 x 16 KiB PRG and 16 x 8 KiB CHR; PAL. Padding-like runs in PRG banks 2/3/6/7 are not certified free space.
 
-## Expanded original-map research (2026-12-10; verified in CI)
-- Local diagnostic trace of supplied ROM, frames 719–899, advanced horizontal scroll to 222 NES pixels. Stitched 59 visible whole columns (472 px, 1770 tiles); 84 repeated tile observations differed. This is partial evidence, not a complete or cycle-accurate map.
-- Added levels/restaurant_observed_section.json with measured visible platforms and red crate locations. Expanded trial width to 1062 logical pixels, drew two lower chairs and the next table edge, implemented bounded horizontal camera and aligned trial crate positions with the observed map. Movable-object classification and collision geometry remain approximations. The temporary exit is not the original level end.
-- Added traversal and camera-boundary tests. CI run 48538253085 succeeded at 6002dd0.
+## Current increment
+Added tools/rom_patch.py: exact ROM validation, original-range digest and overlap guards, equal-length IPS construction and self-tests. Bank enlargement not yet supported; no new playable level yet. CadEditor supports all Chip & Dale 2 maps, object editor incomplete: https://github.com/spiiin/CadEditor. Detailed configs unavailable in this session; no assumptions about Europe ROM offsets verified.
 
-## Visual readability pass (verified in CI)
-- 7356b1c: reduced wallpaper contrast, directional warm room lighting.
-- 5de8934: larger player rendering, grounding shadow, adjusted carried crate height, health hearts, score display and active touch-button highlights. Collision dimensions and physics were not changed.
-- Run 48539688783 completed successfully: 12 base gameplay, 25 restaurant and 8 visual state/difference assertions; APK v1/v2/v3 signature verification succeeded. PNG artifact 16402537797, APK artifact 16402854305. Inspected actual Chip-start frame; improved readability, but vector art is still interim, not production quality.
-- Attempted to extend diagnostic ROM trace beyond the earlier 472px capture; execution time limit prevented a new verified result. No new map geometry claimed.
+## Next tasks
+Verify level format via CadEditor configuration or local debugger/trace; identify map data, objects, stage dispatch and safe bank allocation. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
-## Remaining
-- Production-quality coherent character art and animation; inspect runtime screenshots before claiming HD quality.
-- Full original maps, original enemy and boss behavior and physics validation.
-- Original soundtrack local extraction/import; physical Android file-picker verification.
-- Additional original levels, campaign progression, menu, localization, save/continue, gamepad configuration.
-- Stable signing identity; no keys in Git.
-- Physical device tests and performance measurement.
-- Do not claim completion until these criteria are fulfilled and tested.
-
-## Next actionable work
-Inspect the latest GitHub Actions result and runtime screenshots. Correct rendering or CI failures, then prioritize art and evidence-based original level reconstruction. Do not equate a successful APK export with a completed remake.
