@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
     private static native void close();
-    private static final int REQUEST_ROM=10;
+    private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
     private static final long FRAME_NS=20_000_000L;
     private final int[] pixels=new int[256*240];
     private final short[] sound=new short[16384];
@@ -33,6 +33,8 @@ public final class MainActivity extends Activity {
     private long nextFrame=0;
     private Screen screen;
     private TextView status;
+    private String activeHash=RomData.SHA;
+    private String campaignLabel(){return activeHash.equals(RomData.SHA)?"Классическая кампания":"Экспериментальная карта";}
     private final Choreographer.FrameCallback tick=new Choreographer.FrameCallback(){
         @Override public void doFrame(long t){
             if(!running)return;
@@ -60,12 +62,13 @@ public final class MainActivity extends Activity {
         LinearLayout bar=new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
-        button(bar,"ROM",v->pick());
+        button(bar,"ROM",v->pick(REQUEST_ROM));
+        button(bar,"Режим",v->chooseMode());
         button(bar,"Сохранить",v->store());
         button(bar,"Загрузить",v->restore());
         button(bar,"Пауза",v->{
             if(running){stop();status.setText("Пауза");}
-            else if(loaded&&resumed){start();status.setText("Классическая кампания");}
+            else if(loaded&&resumed){start();status.setText(campaignLabel());}
         });
         status=new TextView(this);
         status.setTextColor(Color.WHITE);
@@ -89,7 +92,7 @@ public final class MainActivity extends Activity {
         }
     }
     private AtomicFile romFile(){return new AtomicFile(new File(getFilesDir(),"original-europe.nes"));}
-    private AtomicFile stateFile(){return new AtomicFile(new File(getFilesDir(),"classic-42058b8d.state"));}
+    private AtomicFile stateFile(){return new AtomicFile(new File(getFilesDir(),ExperimentalRom.saveName(activeHash)));}
     private void write(AtomicFile f,byte[] data)throws IOException{
         FileOutputStream out=null;
         try{out=f.startWrite();out.write(data);f.finishWrite(out);}
@@ -122,28 +125,46 @@ public final class MainActivity extends Activity {
         });
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private void pick(){
+    private byte[] original()throws Exception{
+        byte[] data=RomData.read(romFile().openRead(),RomData.SIZE);
+        RomData.validate(data);return data;
+    }
+    private void chooseMode(){
+        new android.app.AlertDialog.Builder(this).setTitle("Режим игры").setItems(new String[]{"Классическая кампания","Проверенная экспериментальная карта (IPS)"},(d,which)->{
+            if(which==1){pick(REQUEST_PATCH);return;}
+            try{open(original());}catch(Exception e){showError(e);}
+        }).show();
+    }
+    private void pick(int request){
         stop();
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
-        startActivityForResult(i,REQUEST_ROM);
+        startActivityForResult(i,request);
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=REQUEST_ROM)return;
+        if(request!=REQUEST_ROM&&request!=REQUEST_PATCH)return;
         if(result!=RESULT_OK||data==null||data.getData()==null){if(loaded&&resumed)start();return;}
         try{
-            byte[] rom=RomData.read(getContentResolver().openInputStream(data.getData()),RomData.SIZE);
-            RomData.validate(rom);
-            open(rom);
-            write(romFile(),rom);
+            if(request==REQUEST_PATCH){
+                byte[] patch=RomData.read(getContentResolver().openInputStream(data.getData()),ExperimentalRom.PATCH_LIMIT);
+                byte[] modified=ExperimentalRom.apply(original(),patch);
+                open(modified);
+            }else{
+                byte[] rom=RomData.read(getContentResolver().openInputStream(data.getData()),RomData.SIZE);
+                RomData.validate(rom);
+                open(rom);
+                write(romFile(),rom);
+            }
         }catch(Exception e){showError(e);if(loaded&&resumed)start();}
     }
     private void open(byte[] data)throws Exception{
+        String nextHash=RomData.sha(data);
+        if(!nextHash.equals(RomData.SHA)&&!nextHash.equals(ExperimentalRom.EXPECTED))throw new IOException("Неизвестная версия ROM");
         stop();releaseAudio();loaded=false;
         if(!loadCore(data,getFilesDir().getAbsolutePath()))throw new IOException("Ядро не смогло открыть ROM в режиме PAL");
-        loaded=true;status.setText("Классическая кампания");
+        activeHash=nextHash;loaded=true;status.setText(campaignLabel());
         int hz=rate();
         int min=AudioTrack.getMinBufferSize(hz,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);
         if(min>0){
@@ -154,7 +175,7 @@ public final class MainActivity extends Activity {
                 if(audio.getState()!=AudioTrack.STATE_INITIALIZED)releaseAudio();
             }catch(RuntimeException e){releaseAudio();}
         }
-        if(audio==null)status.setText("Классическая кампания • без звука");
+        if(audio==null)status.setText(campaignLabel()+" • без звука");
         if(resumed)start();
     }
     private void releaseAudio(){if(audio!=null){audio.release();audio=null;}}
