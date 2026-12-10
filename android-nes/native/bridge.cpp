@@ -15,6 +15,7 @@ static unsigned keys=0;
 static enum retro_pixel_format format=RETRO_PIXEL_FORMAT_0RGB1555;
 static bool initialized=false, loaded=false;
 static double sampleRate=48000;
+static double frameRate=50;
 static bool environment(unsigned cmd,void *data){
     switch(cmd){
         case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
@@ -79,7 +80,9 @@ static void closeCore(){
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActivity_loadCore(JNIEnv *env,jclass,jbyteArray bytes,jstring directory){
     closeCore();
-    if(!bytes||!directory||env->GetArrayLength(bytes)!=262160)return JNI_FALSE;
+    if(!bytes||!directory)return JNI_FALSE;
+    const jsize length=env->GetArrayLength(bytes);
+    if(length!=262160 && length!=393232)return JNI_FALSE;
     const char *path=env->GetStringUTFChars(directory,nullptr);
     if(!path)return JNI_FALSE;
     systemDir=path;env->ReleaseStringUTFChars(directory,path);
@@ -96,15 +99,17 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActiv
     if(!loaded){closeCore();return JNI_FALSE;}
     retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);
     retro_system_av_info av{};retro_get_system_av_info(&av);
-    if(retro_get_region()!=RETRO_REGION_PAL||av.timing.fps<49||av.timing.fps>51||
-        av.timing.sample_rate<8000||av.timing.sample_rate>192000||
+    if(retro_get_region()!=RETRO_REGION_PAL||!(av.timing.fps>=49&&av.timing.fps<=51)||
+        !(av.timing.sample_rate>=8000&&av.timing.sample_rate<=192000)||
         av.geometry.base_width!=256||av.geometry.base_height!=240){
         closeCore();return JNI_FALSE;
     }
     sampleRate=av.timing.sample_rate;
+    frameRate=av.timing.fps;
     return JNI_TRUE;
 }
 extern "C" JNIEXPORT jint JNICALL Java_org_rescuerangers_expansion_MainActivity_rate(JNIEnv *,jclass){return static_cast<jint>(sampleRate);}
+extern "C" JNIEXPORT jdouble JNICALL Java_org_rescuerangers_expansion_MainActivity_fps(JNIEnv *,jclass){return frameRate;}
 extern "C" JNIEXPORT jint JNICALL Java_org_rescuerangers_expansion_MainActivity_step(JNIEnv *env,jclass,jint mask,jintArray pixels,jshortArray sound){
     if(!loaded||!pixels||!sound||env->GetArrayLength(pixels)<256*240)return 0;
     keys=static_cast<unsigned>(mask);audio.clear();retro_run();

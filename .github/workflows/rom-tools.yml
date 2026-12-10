@@ -20,10 +20,59 @@ jobs:
       - run: python tools/restaurant_screens.py self-test
 
       - run: python tools/restaurant_experiment.py --self-test
+
+      - run: python tools/asm6502.py
+
+      - run: python tools/engine_pack.py self-test
+
+      - run: python tools/build_engine.py --self-test
+
+      - run: python tools/test_nes_cpu.py
+
+      - run: python tools/sim_engine.py
+
+      - run: python tools/test_native_engine.py
+
+      - run: python tools/native_campaign_build.py self-test
+
+      - run: python tools/actor_pack.py self-test
+
+      - run: python tools/sim_actors.py
+
+      - run: python tools/test_actors.py
+
+      - run: python tools/campaign_memory.py self-test
+
+      - run: python tools/dialogue_story.py self-test
+
+      - run: python tools/dialogue_assets.py self-test
+
+      - run: python tools/sim_dialogue.py
+
+      - run: python tools/test_dialogue.py
+
+      - run: python tools/level_audit.py self-test
+
+      - run: python tools/level_preview.py self-test
+
+      - run: python tools/stock_music.py
+
+      - run: python tools/level_matrix.py self-test
+
+      - run: python tools/test_levels.py
       - run: python tools/validate_blueprints.py
       - run: python tools/compile_level_blueprint.py design/blueprints/1-1-bakery.json
       - run: python tools/expand_prg.py self-test
       - run: python tools/pack_authoring_bank.py design/blueprints/1-1-bakery.json
+      - run: python tools/campaign_prg.py self-test
+      - run: python tools/install_campaign_banks.py self-test
+      - run: python tools/test_pal_level_mechanics.py
+      - run: python tools/test_pal_campaign_data.py
+      - run: python tools/test_pal_campaign_layout.py
+      - run: python tools/bind_level_metatiles.py --self-test
+      - run: python tools/test_compile_campaign.py
+      - run: python android-nes/test_verify_apk.py
+      - run: python tools/compile_campaign.py design/blueprints/*.json --out "${{ runner.temp }}/campaign"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,8 +80,9 @@ jobs:
       - name: Test Android patch parsing and save separation
         run: |
           mkdir -p /tmp/rom-java-tests
-          javac -encoding UTF-8 -d /tmp/rom-java-tests android-nes/src/org/rescuerangers/expansion/{RomData,ExperimentalRom}.java android-nes/tests/org/rescuerangers/expansion/ExperimentalRomTest.java
+          javac -encoding UTF-8 -d /tmp/rom-java-tests android-nes/src/org/rescuerangers/expansion/{RomData,ExperimentalRom,PhysicalInput}.java android-nes/tests/org/rescuerangers/expansion/{ExperimentalRomTest,PhysicalInputTest}.java
           java -cp /tmp/rom-java-tests org.rescuerangers.expansion.ExperimentalRomTest
+          java -cp /tmp/rom-java-tests org.rescuerangers.expansion.PhysicalInputTest
 
   nes-core-smoke:
     runs-on: ubuntu-24.04

@@ -70,6 +70,91 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - Original synthetic PAL fixture now asserts reads from PRG banks 0, 8 and 14 on Nestopia alongside the existing controller and save-state checks (fa4cf55). Actions run 48555883683 passed all four jobs, including Android ARM64 preview packaging. This verifies mapper access in synthetic code. Normal-game bank hooks, stage routing, commercial ROM regression and Android device runtime still require separate testing.
 - At 8–12 screens per level, maps alone for 15–20 levels use 28,800–57,600 bytes at 240 bytes per screen. First measure a playable isolated bakery stage, including its non-map data, then verify route slots and project the total PRG/CHR budget.
 
+## Campaign production pipeline
+
+- IMPLEMENTED: one compiler builds the twelve designed semantic levels in order, validates route, map and marker round-trips, checks symbolic assignments, and allocates 30,678 bytes across two reserved MMC1 banks. A local verified binding profile can also emit native 240-byte metatile rows. The authoring format is published in design/CAMPAIGN_FORMAT.md.
+- IN_PROGRESS: verify the bakery binding and load compiler output through the runtime probe in PR #8, then wire a separate expansion entrance. Symbolic object IDs, collisions, music, story and multi-level routing require engine adapters and real PAL replay verification. Use strict compilation for the full campaign. The current catalog terminates after the existing twelve stages, preserving the conditional 15–20-stage target.
+- BLOCKED for release: no complete expansion playthrough or device verification. CI build artifacts remain ROM-free.
+
+## Native stage integration checkpoint
+
+- IMPLEMENTED and locally verified: the first-stage screen-6 bank-read probe from PR #8 matches a direct substitution of compiled terrain on the exact PAL-ROM. The screen probe changes only a temporary cartridge.
+- IMPLEMENTED and locally verified: `tools/native_stage_records.py` compiles explicit forward-scrolling object and prize placement profiles from authoring markers. Objects use layout cells and prizes use route ordinals. With screen 1-1/S02 and a diagnostic profile, one enemy record and two box records were loaded. The combined expanded-bank geometry and native placement replay matched direct substitution at all 17 control frames. Four frames differed from the geometry-only replay. This verifies a bounded record read during gameplay, without demonstrating complete interactions or playthrough.
+- IMPLEMENTED: `tools/inspect_pal_music.py` matches nine original main-area configs against layout and object-list pointers and reads their PAL music assignment byte. Local exact-ROM and wrong-ROM checks passed. Cue identity and new campaign playback remain open.
+- IMPLEMENTED: Android physical input is tracked per device. The JVM test covers disconnect and overlapping buttons. Device testing remains open.
+- NEXT: prove a terrain collision profile, then connect a separate expansion entrance and a bounded multi-screen route with an exit. Existing expansion levels remain project data until those tests pass.
+
+## Local cartridge and PAL dispatch checkpoint
+
+- IMPLEMENTED and verified locally: `tools/install_campaign_banks.py` validates the catalog, bank digests, placements and padding, then installs all 12 compiled authoring levels into reserved PRG banks on a private copy. All 17 checkpoints of the original-route PAL replay matched the unmodified ROM. This tests preservation on the covered route, without a complete original playthrough.
+- VERIFIED for the S02 diagnostic: `tools/verify_native_stage_replay.py` compares each native object stream with an empty slot and with direct substitution. Each stream matched all 17 parity checkpoints and independently changed rendered frames. Invalid coordinates are rejected before packing. This does not test collection, hitboxes or completion.
+- VERIFIED for the first original area only: `tools/trace_pal_dispatch.py` observes the fixed-bank selector using area and step from $72 and $73. The trace saw three reads of the first config pointer pair at CPU $DA46/$DA47, from PCs $D8BE/$D8C1. Instrumented and baseline replays matched.
+- NEXT: implement an expansion-only config selection path using the observed selector, then verify collision and a real transition. Keep the original cartridge selection separate. No expansion stage has passed a full playthrough yet.
+
+## PAL route integration checkpoint
+
+- IMPLEMENTED and locally verified: a private expanded cartridge uses a fixed-bank selector for up to 12 explicit stage configs. The stock title launches that cartridge, and configs may live in reserved bank 14. Three original config-bank restores required adapting. The original cartridge is loaded separately.
+- VERIFIED for the bakery prefix: custom config selection, banked S02 terrain, and relocated S01/S02 object and prize streams run together in pinned Nestopia on the exact PAL revision. The frame checkpoints match direct substitution 17/17. Use `tools/pal_bakery_prefix.py` with the local compiled terrain and binding profile. Exit, collision behavior, checkpoints, and full map traversal remain open.
+- IMPLEMENTED: stage-ordered PAL music binding for twelve stage assignments and a native config setter. An isolated reference test confirmed that replacing the config music byte changed PCM while the 17 video checkpoints matched. New music and complete campaign playback remain open.
+- IMPLEMENTED: optional private local Android packaging accepts two distinct cartridges. The runtime validates the bundled digest, loads the expanded PAL geometry and isolates saves per cartridge. ROM-free CI still takes the two-argument path. Local build command: `bash android-nes/build.sh CORE OUT CLASSIC_NES EXPANSION_NES`. The output is a debug-signed local test artifact, pending complete playable campaign, stable private signing and device QA.
+- NEXT: implement forward exit from the bakery and verify the next selector index through actual gameplay. Only then scale injected layouts to the complete route.
+
+## Controller-driven PAL progression checkpoint
+
+- IMPLEMENTED and verified locally: a private two-slot cartridge recognizes a player reaching a gated boundary and calls the original completion procedure. `tools/pal_route_transition.py` observes active gameplay at route step 0 (frame 630) and step 1 (frame 745); the controls with no right input or no hook remain at step 0. No forced RAM change or save state is used. This abbreviated fixture is not the final bakery exit.
+- VERIFIED for the restaurant metatile set: `tools/pal_collision_profile.py` proves empty $93, solid $D3 and pass-through platform $C0 from movement, jumping, and landing observations on the exact PAL-ROM. The prior visual-test tile $11 does not hold the player. Hazards and other metatile sets remain unbound.
+- VERIFIED for the integrated bakery prefix: with the observed collision bindings, the read-only RAM replay confirms spawn at frame 700, movement and jump at 750, and scroll advancement at 848.
+- IMPLEMENTED: all twelve authored stages compile to 34 native layout/scroll records (4,352 bytes). Inter-segment, bonus-door and phase boundaries stay explicit for later runtime binding.
+- IMPLEMENTED: Android frame pacing uses the PAL core's actual frame rate. Physical-device checks remain open.
+- NEXT: allocate native route slots for authored segments and place the proven exit at the actual bakery boundary. Then verify gameplay through that boundary, into the cellar spawn, and onward before claiming a completed level.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
+
+## Codex continuation
+
+- VERIFIED for Git ancestry: PR #14 has a clean merge into #12's head `183e976`. All four jobs of the inherited commit `76760e5` passed in run 48567230356. The stack is #10 → #11 → #12 → #14, with #8 and #9 already in the ancestry of #10. The independent localization PR #13 supplies a dialogue catalog.
+- VERIFIED for build-time data: the campaign compiler optionally accepts explicit per-stage native screen IDs and emits 34 native layout/scroll records for all twelve authored maps. Synthetic IDs exercise packing and bank readback. The catalog describes segment boundaries without executing them in the game.
+- IMPLEMENTED: private APK packaging checks the expected cartridge entries and their bytes. The local private build uses a dedicated persistent signing key. Synthetic ZIP checks cover both build modes. An ARM64 ROM-free job checks the normal preview path. The preview and personal APK use the same package name and separate signatures. Expansion state access remains tied to the cartridge hash.
+- IMPLEMENTED: Android touch settings persist row opacity, button height and vertical offset. Full Java compilation against Android API 35 and JVM patch/input checks passed. Device behavior remains unverified.
+- VERIFIED: the user supplied the expected Europe PAL cartridge and its SHA-256 matches. It stays in the private workspace. Full campaign playthrough and final Android release remain BLOCKED on native integration and validation.
+- VERIFIED on the exact PAL cartridge and pinned Nestopia: existing two-slot test advances its native stage at frame 745 and loads the fixture destination at frame 768. No-input and no-hook controls stay at the first stage. Original and expanded-but-empty PRG builds match 17 checkpoints of the short classic replay.
+- VERIFIED for authored entry screens: `python3 tools/pal_authored_transition.py ROM CORE design/blueprints/1-1-bakery.json design/blueprints/1-2-*.json` uses authored terrain for Bakery S01 and Cellar S01. Bakery spawns on frame 692, the stage advances on frame 745, and the Cellar player spawns on frame 774. Removing the Cellar platform changes settled foot Y from 160 to 208. The Bakery trigger is a temporary intra-screen coordinate. Whole-stage traversal, the authored final-screen exit, hazards, doors, checkpoints and boss logic remain open.
+- VERIFIED for packaging: local ARM64 ROM-free APK compiled with SDK 35, NDK 27.2.12479018 and JDK 17. Both private diagnostic builds passed signed APK, byte-for-byte cartridge entry, AArch64 and checksum verification with the same test certificate. CI run 48569266605 passed all four jobs. Android runtime and update installation remain unverified.
+- IMPLEMENTED: a persistent, optional CRT scanline filter in the Android display settings. The Android ARM64 ROM-free build and alignment checks passed. Visual behavior on a device remains unverified.
+
+## Native campaign engine (DeepSeek direction)
+
+- IMPLEMENTED: `tools/asm6502.py` (two-pass 6502 assembler + disassembler), `tools/nes_cpu.py` (6502 + MMC1 + minimal NES bus, 26 unit tests), `engine/campaign.s` and `engine/fixed.s` (table-driven dispatcher: config selector, config-bank selector, active-tick trigger router, screen page resolver, stage lookup), `tools/build_engine.py`, `tools/engine_pack.py`, `tools/native_campaign_build.py`.
+- IMPLEMENTED: door cells and checkpoints come from the authored `D`/`C` blueprint markers (entry, bonus exit, return spawn, checkpoint segment); default cells are only a fallback.
+- IMPLEMENTED: campaign linearisation to 46 segments across 12 stages with optional bonus rooms, continuation segments, stage/trigger/screen tables, 32-byte native config records and 128-bank screen pages. Data-driven: no per-level 6502 code.
+- VERIFIED (synthetic, no ROM): the whole campaign executes on a mapper-1 cartridge through the engine — main route 22 segments/0 bonus rooms, full route 46 segments/12 bonus rooms, with config flags, screen counts and per-segment screen-data checksums compared. Guarded installer verified on a synthetic 128 KiB image, including rejection of a modified hook site.
+- IMPLEMENTED, UNVERIFIED ON GAME: guarded hooks at `$D8BD`, `$D907`, `$D9AD`, `$D9CF`, `$D17A`; configs in banks 14/12; engine bank 13; data banks 8-10. Source SHA-256 check and exact original-byte checks are enforced before any write.
+- BLOCKED: the stock layout/screen/object/prize readers still choose their own PRG banks; without the exact PAL cartridge trace their hook sites cannot be added, so the packed campaign is not yet visible to the original engine. `design/NATIVE_ENGINE.md` lists the five concrete steps. No playable expansion campaign is claimed.
+- NEXT: trace the layout/stream reader bank selection on the user's cartridge, add the two reader hooks, then replay a complete controller-driven bakery route and the full campaign on the pinned Nestopia.
+
+## Actors, bosses and mechanisms
+
+- IMPLEMENTED: `tools/actor_pack.py` compiles `design/actors/campaign_actors.json` into a stage actor index (`$9300`), a 12-byte actor pool (`$9340`), a row table (`$9A00`) and boss phase records (`$9B00`). Nine mechanisms (steam valve, moving platform, rising water, conveyor, press, electric trap, gear, magnetic crane, wind gust) and four bosses (Mole, Mepps, Robo-Cat, Fat Cat) are authored per stage and bound to native rows.
+- IMPLEMENTED: `engine/actors.s` runs from `fx_tick` with a guarded state block (`$0680-$06BF`): player HP/iframes/death, boss HP/phase/timer/state, AABB collision, up to four published rects, signed pushes, ammo recovery, vulnerable windows, second phase at half HP, exit latch. Boss exits use trigger kind 4 and open only after victory.
+- VERIFIED (synthetic): all nine mechanisms, all four boss fights to zero HP (phase two, ammo, exit), the closed/open boss-exit gate, player damage, invulnerability and death; the full 46-segment campaign also runs with actor tables and boss exits installed. `tools/test_actors.py` and `tools/sim_actors.py` are in CI.
+- REVIEW FIXES: route limit unified at 255 steps (eight-page screen table, config split at 128 records), last segment now exits through its authored boundary with the `$FF` finish sentinel, `fx_tick` preserves A/X/Y/P and the PRG bank (synthetic bank-2 probe), and configs keep the verified template CHR banks.
+- BLOCKED: native sprite/object allocation, thrown-object hits and real collision are still untraced on the PAL ROM; the adapter contract is documented in `design/ACTORS_AND_BOSSES.md`. No real boss fight or mechanism is claimed.
+
+## Russian dialogue runtime
+
+- IMPLEMENTED: `tools/campaign_memory.py` is the shared PRG/RAM/CHR allocator with overlap and bank-bound guards; campaign, actors, dialogue and font all validate against it.
+- IMPLEMENTED: `engine/dialogue.s` (6502) dispatches boot/stage/boss scenes from `design/dialogue_story.json`, renders Cyrillic tiles through the PPU from the compiled payload, pages long scenes, reads A/START from the controller, pauses gameplay through `fx_tick` with A/X/Y/P and PRG-bank restoration, commits story flags and seen bits only on completion, and restores palette/CHR/PPU state.
+- IMPLEMENTED: private installer writes the dialogue payload/events/story and the 640-byte font into CHR bank 15; engine code is bounded below `$B000`.
+- VERIFIED (synthetic, no ROM): intro rendering in VRAM and CHR selection, 1-1 entry one-shot, Mepps victory → `zipper_rescue` → `zipper_free`, finale requires `fatcat_defeated` + `zipper_free`, premature finale suppressed, pause/register/bank preservation, state-block bounds. `tools/test_dialogue.py` and `tools/sim_dialogue.py` are in CI.
+- BLOCKED: CHR bank 15 availability, current CHR shadow, vblank synchronization, palette read/restore and NMI interaction must be verified on the exact PAL cartridge. No real Russian scene is claimed.
+
+## Level completion audit and final campaign pass
+
+- IMPLEMENTED: `tools/level_audit.py` checks all 12 blueprints for structure, marker validity, spawn safety, right-edge continuation, paired doors, bonus returns and conservative reachability (3-cell jump height, 4-cell running jump distance, one-way platforms, hazards). It found and fixed a floating bakery exit and a sparse audit threshold; the campaign is 12/12 clean.
+- IMPLEMENTED: `tools/populate_levels.py` performed a deterministic, fairness-constrained population pass (wide ground only, away from spawn/hazards/doors, spacing) adding 109 enemy/box markers; every screen now has combat content and the audit still passes. Boss arenas keep ammunition boxes.
+- IMPLEMENTED: `design/visual_themes.json` and `tools/level_preview.py` provide per-zone palettes/motifs, semantic PNG previews (local, not committed) and composition metrics; all screens pass coverage checks.
+- IMPLEMENTED: stock music binding — `audio/pal_stock_profile.json`, `design/stock_music_bytes.json`, `tools/stock_music.py` map the 12 authored cues to the nine verified PAL area music bytes; config byte 19 is asserted per stage. No new compositions, no driver changes.
+- IMPLEMENTED: exit scenes are now played at level transitions via a pending-target handshake; the Mole boss is on 2-1 (matching the authored catalogue and design), Mepps 3-2, Robo-Cat 5-1, Fat Cat 6-2. `design/LEVEL_READINESS.md` is generated from independent checks.
+- BLOCKED: real PAL graphics, native stream/sprite readers, real boss hits and full playthrough remain pending the exact cartridge; no APK is claimed.
