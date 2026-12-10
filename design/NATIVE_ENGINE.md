@@ -50,8 +50,8 @@ from generated tables, so no unverified RAM claim is introduced.
 
 | Bank | Contents |
 | --- | --- |
-| 8, 9 | screen metatile pages, one 256-byte page per unique screen (240 used) |
-| 10 | native 8x8 layout rows (64-byte layout + 64-byte scroll) |
+| 8, 9, 10 | screen metatile pages, one 256-byte page per unique screen (240 used); capacity 192 screens |
+| 11 | native 8x8 layout rows (64-byte layout + 64-byte scroll) |
 | 13 | engine code at `$A000`, tables at `$8000-$8AFF` |
 | 14, 12 | campaign configs, 32-byte stride, 128 per bank |
 | 15 | original fixed bank (duplicated by `expand_prg`) |
@@ -94,6 +94,10 @@ mandatory ground path; level design must supply such cells for a genuinely
 optional secret room.
 
 ### Data formats
+
+Screen capacity is 192 unique screens (three 16 KiB banks), which covers the
+twelve authored stages (121 screens) and roughly 15–18 further stages at the
+current 10–11 screens per stage; the packer fails closed when exceeded.
 
 Config record, 32 bytes: the original 25-byte native config (bytes 2..5 spawn,
 7..8 layout pointer, 9..10 scroll pointer, 11..14 blocks/prizes, 15..16 objects,

@@ -18,8 +18,8 @@ stack: the campaign cursor stays in the native ``$73`` step variable.
 
 Bank allocation (inside reserved expanded PRG banks 8-14):
 
-    bank 8,9   screen metatile pages (256-byte aligned, 240 bytes used)
-    bank 10    native 8x8 layout rows
+    bank 8,9,10 screen metatile pages (256-byte aligned, 240 bytes used)
+    bank 11     native 8x8 layout rows
     bank 13    engine code and stage / trigger / screen tables
     bank 12,14 campaign configs (32-byte stride, up to 128 per bank)
 
@@ -34,11 +34,11 @@ CONFIG_STRIDE = 32
 CONFIG_BANKS = (14, 12)
 CONFIG_PER_BANK = 0x1000 // CONFIG_STRIDE
 SEGMENT_MAX = CONFIG_PER_BANK * len(CONFIG_BANKS)
-SCREEN_BANKS = (8, 9)
+SCREEN_BANKS = (8, 9, 10)
 SCREENS_PER_BANK = 64
 SCREEN_SIZE = 240
 SCREEN_PAGE = 256
-LAYOUT_BANK = 10
+LAYOUT_BANK = 11
 LAYOUT_BASE = 0x8000
 ENGINE_BANK = 13
 TABLE_BASE = {"stage": 0x8000, "trigger": 0x8100, "screen": 0x8B00}
@@ -434,7 +434,7 @@ def self_test():
     assert len(image["stage_table"]) == 2 * STAGE_RECORD
     assert len(image["trigger_pages"]) == TRIGGER_FIELDS * TRIGGERS_PER_SEGMENT * TRIGGER_PAGE
     assert len(image["screen_pages"]) == 5 * 8
-    assert set(image["banks"]) == {8, 10, 13}
+    assert set(image["banks"]) == {8, 11, 13}
     assert image["banks"][8][240:256] == b"\xff" * 16
     print("PASS: campaign linearisation, bonus routing, tables, config stride, screen pages")
 

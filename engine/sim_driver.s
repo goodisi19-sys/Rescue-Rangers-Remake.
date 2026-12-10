@@ -40,6 +40,9 @@ LOG_SCREENS = $0480
 LOG_SUM_LO  = $04C0
 LOG_SUM_HI  = $0520
 
+ZP_SCREEN_LO_D = $0E
+ZP_SCREEN_HI_D = $0F
+
         .org $C000
 reset:
         sei
@@ -70,7 +73,33 @@ reset:
         sta PLAYER_FOOT_Y
         lda #4
         sta GAME_STATE
+        ; decode the eight engine screen-slot addresses once
+        lda #13
+        jsr $C2C5
+        ldx #0
+.slotcheck:
+        lda SLOT_TABLE_HI,x
+        sta ZP_SCREEN_HI_D
+        lda SLOT_TABLE_LO,x
+        sta ZP_SCREEN_LO_D
+        stx $060D
+        txa
+        jsr ENG_SCREEN_SLOT
+        ldx $060D
+        sta $0620,x
+        inx
+        cpx #8
+        bne .slotcheck
+        lda #0
+        jsr $C2C5
         jmp loader
+
+SLOT_TABLE_LO:
+        .byte SLOT0 & $FF, SLOT1 & $FF, SLOT2 & $FF, SLOT3 & $FF
+        .byte SLOT4 & $FF, SLOT5 & $FF, SLOT6 & $FF, SLOT7 & $FF
+SLOT_TABLE_HI:
+        .byte SLOT0 >> 8, SLOT1 >> 8, SLOT2 >> 8, SLOT3 >> 8
+        .byte SLOT4 >> 8, SLOT5 >> 8, SLOT6 >> 8, SLOT7 >> 8
 
 ; --- loader: selector, config bank, config metadata, screen checksum ------
 loader:

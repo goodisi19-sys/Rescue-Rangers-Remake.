@@ -68,6 +68,7 @@ def load_campaign():
 def assemble_driver(engine_manifest):
     values = {
         "ENG_SCREEN_PAGE": engine_manifest["entryPoints"]["ENG_SCREEN_PAGE"],
+        "ENG_SCREEN_SLOT": engine_manifest["entryPoints"]["ENG_SCREEN_SLOT"],
         "fx_selector": engine_manifest["fixedStubs"]["fx_selector"],
         "fx_config_bank": engine_manifest["fixedStubs"]["fx_config_bank"],
         "fx_tick": engine_manifest["fixedStubs"]["fx_tick"],
@@ -75,6 +76,7 @@ def assemble_driver(engine_manifest):
         "TRIGGER0_TARGET": 0x8400, "TRIGGER0_CAMERA": 0x8500,
         "TRIGGER1_KIND": 0x8600, "TRIGGER1_X": 0x8700, "TRIGGER1_Y": 0x8800,
         "TRIGGER1_TARGET": 0x8900, "TRIGGER1_CAMERA": 0x8A00,
+        **{f"SLOT{slot}": screen_address(slot) for slot in range(8)},
     }
     prefix = "".join(f"{name} = ${value:04X}\n" for name, value in values.items())
     source = prefix + (ROOT / "engine/sim_driver.s").read_text(encoding="utf-8")
@@ -144,6 +146,9 @@ def verify(image, engine, scenario, *, verbose=False):
     machine, executed = run(rom, scenario=scenario)
     route = expected_route(image, scenario)
     ram = machine.bus.ram
+    slots = [ram[0x0620 + index] for index in range(8)]
+    if slots != list(range(8)):
+        raise SimulationError(f"scenario {scenario}: screen slot decode {slots}")
     visited = [value for value in ram[LOG["step"]:LOG["step"] + len(route) + 4] if value]
     # The log is dense; compare the first len(route) entries exactly.
     for index, step in enumerate(route):
