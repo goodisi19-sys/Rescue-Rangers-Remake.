@@ -20,12 +20,12 @@ public final class MainActivity extends Activity {
     static { System.loadLibrary("retro"); System.loadLibrary("nesbridge"); }
     private static native boolean loadCore(byte[] rom,String dir);
     private static native int rate();
+    private static native double fps();
     private static native int step(int keys,int[] pixels,short[] sound);
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
     private static native void close();
     private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
-    private static final long FRAME_NS=20_000_000L;
     private final int[] pixels=new int[256*240];
     private final short[] sound=new short[16384];
     private final PhysicalInput physical=new PhysicalInput();
@@ -39,6 +39,7 @@ public final class MainActivity extends Activity {
     private AudioTrack audio;
     private boolean running=false,loaded=false,resumed=false;
     private long nextFrame=0;
+    private long frameIntervalNs=20_000_000L;
     private Screen screen;
     private TextView status;
     private String activeHash=RomData.SHA;
@@ -51,13 +52,13 @@ public final class MainActivity extends Activity {
     private final Choreographer.FrameCallback tick=new Choreographer.FrameCallback(){
         @Override public void doFrame(long t){
             if(!running)return;
-            if(nextFrame==0||t-nextFrame>4*FRAME_NS)nextFrame=t;
+            if(nextFrame==0||t-nextFrame>4*frameIntervalNs)nextFrame=t;
             int n=0;
             while(t>=nextFrame&&n++<3){
                 int keys=touch|physical.mask();
                 int count=step(keys,pixels,sound);
                 if(audio!=null&&count>0)audio.write(sound,0,count,AudioTrack.WRITE_NON_BLOCKING);
-                nextFrame+=FRAME_NS;
+                nextFrame+=frameIntervalNs;
             }
             if(n>0)screen.update();
             Choreographer.getInstance().postFrameCallback(this);
@@ -195,6 +196,7 @@ public final class MainActivity extends Activity {
     private void openVerified(byte[] data,String nextHash)throws Exception{
         stop();releaseAudio();loaded=false;
         if(!loadCore(data,getFilesDir().getAbsolutePath()))throw new IOException("Ядро не смогло открыть ROM в режиме PAL");
+        frameIntervalNs=Math.round(1_000_000_000d/fps());
         activeHash=nextHash;loaded=true;status.setText(campaignLabel());
         int hz=rate();
         int min=AudioTrack.getMinBufferSize(hz,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);

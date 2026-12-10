@@ -99,6 +99,15 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - IMPLEMENTED: optional private local Android packaging accepts two distinct cartridges. The runtime validates the bundled digest, loads the expanded PAL geometry and isolates saves per cartridge. ROM-free CI still takes the two-argument path. Local build command: `bash android-nes/build.sh CORE OUT CLASSIC_NES EXPANSION_NES`. The output is a debug-signed local test artifact, pending complete playable campaign, stable private signing and device QA.
 - NEXT: implement forward exit from the bakery and verify the next selector index through actual gameplay. Only then scale injected layouts to the complete route.
 
+## Controller-driven PAL progression checkpoint
+
+- IMPLEMENTED and verified locally: a private two-slot cartridge recognizes a player reaching a gated boundary and calls the original completion procedure. `tools/pal_route_transition.py` observes active gameplay at route step 0 (frame 630) and step 1 (frame 745); the controls with no right input or no hook remain at step 0. No forced RAM change or save state is used. This abbreviated fixture is not the final bakery exit.
+- VERIFIED for the restaurant metatile set: `tools/pal_collision_profile.py` proves empty $93, solid $D3 and pass-through platform $C0 from movement, jumping, and landing observations on the exact PAL-ROM. The prior visual-test tile $11 does not hold the player. Hazards and other metatile sets remain unbound.
+- VERIFIED for the integrated bakery prefix: with the observed collision bindings, the read-only RAM replay confirms spawn at frame 700, movement and jump at 750, and scroll advancement at 848.
+- IMPLEMENTED: all twelve authored stages compile to 34 native layout/scroll records (4,352 bytes). Inter-segment, bonus-door and phase boundaries stay explicit for later runtime binding.
+- IMPLEMENTED: Android frame pacing uses the PAL core's actual frame rate. Physical-device checks remain open.
+- NEXT: allocate native route slots for authored segments and place the proven exit at the actual bakery boundary. Then verify gameplay through that boundary, into the cellar spawn, and onward before claiming a completed level.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 

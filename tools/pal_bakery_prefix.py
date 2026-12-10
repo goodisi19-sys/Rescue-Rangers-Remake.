@@ -7,10 +7,12 @@ from pathlib import Path
 from inspect_pal_music import CONFIG_SIZE
 from nes_core_smoke import run
 from pal_campaign_entry import build_entry
+from pal_gameplay_replay import verify
 from pal_level_mechanics import STREAMS, encode_route, install_for_replay
 from probe_runtime_screen import make_probe
 from restaurant_layout import first_stage, records
 from restaurant_screens import screen_offset
+from rom_patch import digest
 
 
 def build_prefix(source, blueprint, bindings, terrain):
@@ -41,6 +43,29 @@ def build_prefix(source, blueprint, bindings, terrain):
     return combined, direct
 
 
+def verify_prefix_input(core, cartridge):
+    """Require spawn, jump under controller input, and native camera scroll."""
+    inputs = [{"start": frame, "stop": frame + 12, "buttons": ["START"]}
+              for frame in range(180, 640, 90)]
+    for frame in range(730, 925, 55):
+        inputs.extend((
+            {"start": frame, "stop": frame + 27, "buttons": ["RIGHT", "A"]},
+            {"start": frame + 27, "stop": min(frame + 55, 950), "buttons": ["RIGHT"]},
+        ))
+    scenario = {
+        "frames": 950,
+        "rom_sha256": digest(cartridge),
+        "input": inputs,
+        "milestones": [
+            {"name": "spawn", "start": 700, "stop": 730,
+             "ram": {"40": 4, "72": 0, "73": 0, "c0": 24, "c2": 192}},
+            {"name": "jump and move", "start": 740, "stop": 765, "ram": {"c0": 64, "c2": 125}},
+            {"name": "camera advanced", "start": 825, "stop": 875, "ram": {"82": 25, "83": 32}},
+        ],
+    }
+    return verify(core, cartridge, scenario)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
@@ -48,6 +73,7 @@ def main():
     parser.add_argument("blueprint", type=Path)
     parser.add_argument("bindings", type=Path)
     parser.add_argument("terrain", type=Path)
+    parser.add_argument("--state-replay", action="store_true", help="Check RAM with the verified restaurant tile profile")
     args = parser.parse_args()
     combined, reference = build_prefix(
         args.rom.read_bytes(),
@@ -55,6 +81,9 @@ def main():
         json.loads(args.bindings.read_text(encoding="utf-8")),
         args.terrain.read_bytes(),
     )
+    if args.state_replay:
+        print(json.dumps(verify_prefix_input(args.core, combined), ensure_ascii=False))
+        return
     expected = run(args.core, reference, 1250, False, True)["frames"]
     observed = run(args.core, combined, 1250, False, True)["frames"]
     if not expected or expected != observed:
