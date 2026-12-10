@@ -169,3 +169,12 @@ Next: find the native door/exit check (the cell-trigger code that reads the
 metatile at the player's feet), trace it on the restaurant, and encode the
 authored door cells into the native object/event stream.  Only then can 1-1
 progress to 1-2.
+
+Additional experiments at the boundary: pressing B (box pickup/throw), A
+(jump), and rewriting the 64-byte `$7D` scroll table to `0x80` all leave the
+camera at 2 px and the player at the room edge.  The config/layout are not the
+limiter; the native level needs its **room transition records**.  The packer
+currently reuses the restaurant object/prize streams (config bytes 13-16), so
+the original door/exit sits at a restaurant coordinate, not at the authored
+exit.  Encoding native object streams (including the door) from the authored
+markers is the next concrete task.
