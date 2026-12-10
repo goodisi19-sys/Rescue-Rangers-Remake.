@@ -1,12 +1,12 @@
 # Active project: Original NES expansion (2026-12-10)
 
-User approved retaining original graphics, music, animation, physics and original campaign, plus a separate new campaign, target 15–20 distinct moderately difficult levels. Android ARM64, offline, embedded licensed NES core, user-provided ROM import, integer-scale pixel graphics, optional CRT, configurable touch/gamepad and saves. No ROM distribution.
+User approved retaining original graphics, music, animation, physics and original campaign, plus a separate new campaign, 12 distinct moderately difficult core levels across six zones, with optional additions only if justified. Android ARM64, offline, embedded licensed NES core, user-provided ROM import, integer-scale pixel graphics, optional CRT, configurable touch/gamepad and saves. No ROM distribution.
 
 Previous HD work preserved on remake/visual-first at ea54dc560caa2ccc14db60cd1b616d35423ee74d; Godot files are historical, not the new game's runtime.
 
 ## Mandatory narrative and localization requirements (user approved)
 - Limited narrative adjustments are allowed where they improve continuity: brief dialogue, connective scenes, clarification of motives and ordering of expansion events. Preserve the original campaign's key events, character personalities and meaning of the ending; document substantial deviations and their rationale.
-- Follow design/CAMPAIGN_AND_RU.md: original ending remains intact; expansion continues the unresolved pursuit of Fat Cat in a coherent 15–20-level campaign. Every level needs a narrative purpose, distinctive gameplay, clue or consequence and logical transition. The proposed 15-level outline is provisional, pending NES feasibility and playability tests.
+- Follow design/CAMPAIGN_AND_RU.md: original ending remains intact; expansion follows the user's Operation Golden Passage («Операция „Золотой ход“»): stolen Golden Chronometer, captive Zipper, night bakery, rooftops, flooded collectors, underground train, factory, clock tower and steam airship. The 12-stage, six-zone outline replaces the earlier 15-stage draft; do not pad it artificially. Four bosses: Mole, Mepps, Robo-Cat, Fat Cat. Zipper is rescued in 3-2 and helps only thereafter. Every level needs a narrative purpose, distinctive gameplay, clue or consequence and logical transition. Proposed connective scenes and mechanics remain subject to NES feasibility and playability tests.
 - Full Russian translation of classic and new campaigns, menus, cutscenes, dialogue, prompts, results, ending and Android interface is required. Russian pixel font and original character names; English optional. Extract and verify script tables, control codes, pointers and font before patching exact Europe ROM; keep ROM/assets local. Do not claim localization implemented until all scenes verified.
 
 ## Verified source
