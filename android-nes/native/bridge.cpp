@@ -79,7 +79,9 @@ static void closeCore(){
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActivity_loadCore(JNIEnv *env,jclass,jbyteArray bytes,jstring directory){
     closeCore();
-    if(!bytes||!directory||env->GetArrayLength(bytes)!=262160)return JNI_FALSE;
+    if(!bytes||!directory)return JNI_FALSE;
+    const jsize length=env->GetArrayLength(bytes);
+    if(length!=262160 && length!=393232)return JNI_FALSE;
     const char *path=env->GetStringUTFChars(directory,nullptr);
     if(!path)return JNI_FALSE;
     systemDir=path;env->ReleaseStringUTFChars(directory,path);
