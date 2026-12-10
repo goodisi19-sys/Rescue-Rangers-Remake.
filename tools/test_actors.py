@@ -27,6 +27,13 @@ class ActorRuntimeTest(unittest.TestCase):
             self.assertTrue(result["exit_open"])
             self.assertGreaterEqual(result["hits"], hp)
 
+    def test_no_music_in_ordinary_mechanism_segment(self):
+        sim = sim_actors.Harness(sim_actors.config([
+            sim_actors.mechanism("conveyor", [0, 2])]))
+        for _ in range(120):
+            sim.frame()
+        self.assertEqual(sim.machine.bus.ram[0x0750], 0)
+
     def test_player_damage_and_death(self):
         result = sim_actors.run_player_tests()
         self.assertTrue(result["death"])
