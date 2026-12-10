@@ -1,7 +1,7 @@
 name: Android prototype
 on:
   push:
-    branches: [main, "prototype/**"]
+    branches: [main, "prototype/**", "remake/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,6 +60,12 @@ jobs:
           godot --headless --path . --script res://tests/gameplay.gd 2>&1 | tee /tmp/gameplay.log
           grep -q 'ALL GAMEPLAY TESTS PASSED' /tmp/gameplay.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/gameplay.log; then exit 1; fi
+      - name: Restaurant tests
+        run: |
+          set -o pipefail
+          godot --headless --path . --script res://tests/restaurant.gd 2>&1 | tee /tmp/restaurant.log
+          grep -q 'RESTAURANT TESTS PASSED' /tmp/restaurant.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/restaurant.log; then exit 1; fi
       - name: Export ARM64 debug APK
         run: |
           mkdir -p build

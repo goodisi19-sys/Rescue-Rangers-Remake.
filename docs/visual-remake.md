@@ -21,3 +21,6 @@ Use the restaurant scene, not a forest. Original entry contains repeating light-
 The scene reference is from the first observed screen only. It is not a full level map or proof of original physics. Capturing full scrolling geometry, collision behavior, both character animation sets, enemy and boss state, and audio import remains open.
 
 Do not publish another prototype APK as a visual milestone until original identity is visible, the artwork is integrated, and actual Android tests pass. The original source ROM and personal sound resources stay local. The runtime remains native Godot, not an emulator.
+
+## Visual trial
+New vector sprite atlas and restaurant room assets are integrated into restaurant.tscn. These are a first manual redraw, not final production-quality art. The extended shelf and sandwich stepping stone are adaptations for the trial; the enemy is not a verified original enemy. Full map/physics validation and original sound remain open.
