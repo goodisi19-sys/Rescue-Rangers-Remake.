@@ -70,6 +70,22 @@ Added tools/rom_patch.py: exact ROM validation, original-range digest and overla
 - Original synthetic PAL fixture now asserts reads from PRG banks 0, 8 and 14 on Nestopia alongside the existing controller and save-state checks (fa4cf55). Actions run 48555883683 passed all four jobs, including Android ARM64 preview packaging. This verifies mapper access in synthetic code. Normal-game bank hooks, stage routing, commercial ROM regression and Android device runtime still require separate testing.
 - At 8–12 screens per level, maps alone for 15–20 levels use 28,800–57,600 bytes at 240 bytes per screen. First measure a playable isolated bakery stage, including its non-map data, then verify route slots and project the total PRG/CHR budget.
 
+## Current delivery status
+
+| Stage | Status | Evidence and remaining work |
+|---|---|---|
+| Engine and campaign isolation | IN_PROGRESS | PR #7 integrated. Pinned Nestopia reads the second bakery authoring screen through MMC1 bank 8 in a reset diagnostic. Normal gameplay trace identifies current CPU PCs $CA83 and $CB95 for reads from the established screen ranges. |
+| Playable expansion | IN_PROGRESS | Bakery authoring data exists. Runtime metatile binding, collision, objects, stage transitions and playthrough remain open. |
+| Russian localization | IN_PROGRESS | Russian Android controls and script investigation exist. In-game translation and glyph rendering are open. |
+| Android release | IN_PROGRESS | CI builds an ARM64 development APK with Nestopia. Full campaign integration, private production signing and runtime QA remain open. |
+| Full game QA | IN_PROGRESS | Synthetic PAL/core tests and reproducible partial PAL-ROM replay pass. Complete campaign playthroughs and physical iQOO verification remain open. |
+
+### Resume from the gameplay trace
+
+PR #7 was merged at `af2b136dd819bff68de87b32d5b4494b9b009b6b`. With the pinned Nestopia revision in a scratch directory, run `python tools/trace_screen_reads.py /path/to/scratch/nestopia` and rebuild using `make -C /path/to/scratch/nestopia/libretro platform=unix -j4`. Run the repository's `nes_core_smoke.run` with the exact local PAL ROM, 1250 frames and `restaurant_probe=True`, capturing stderr separately. Keep the ROM and extracted data local.
+
+Instrumented and pinned baseline cores produced the same 17 video checkpoints in the original-route replay. The trace recorded 87 reads with current PC $CA83 and 1495 with $CB95. These are CPU PCs during the bus access. The next step is to trace the source pointer and bank state at both reads, verify their calling conventions and test an isolated replacement initially for one screen. Test both rendering and gameplay lookups against the same metatile data, and verify an unchanged classic-route replay. A safe NMI policy and collision behavior for the replacement path are still required.
+
 ## Next tasks
 Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data and determine block collision, stage dispatch and safe bank allocation. Keep the original campaign separately selectable. First acceptance: real new screen or alternate stage playable with original engine, then add a separate campaign route preserving original stages. Select a licensed NES core supporting PAL and MMC1, verify Android NDK build and license. Use actual emulation for correctness, not approximate tracer. Do not claim completion until original and new campaigns, ROM import, patch integrity, Android controls/saves and device performance are tested.
 
