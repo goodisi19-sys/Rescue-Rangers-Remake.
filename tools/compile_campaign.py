@@ -12,6 +12,8 @@ from campaign_prg import pack_records
 from compile_level_blueprint import compile_blueprint, verify_roundtrip
 from pack_authoring_bank import decode, encode
 from pal_campaign_layout import bind_campaign_layout
+from pal_segment_routes import resolve_segments
+from pal_segment_table import encode_routes
 
 STAGE_ID = re.compile(r"[1-9][0-9]*-[1-9][0-9]*", re.ASCII)
 
@@ -120,6 +122,10 @@ def build(blueprints, entry, allow_incomplete=False, bindings=None, *, native_sc
     if native_screen_ids is not None:
         layout_records, layouts = bind_campaign_layout(catalog, native_screen_ids)
         records.update(layout_records)
+        route_record = "campaign/segment-routes"
+        records[route_record] = encode_routes(resolve_segments(order, layouts))
+        catalog["segmentRoutes"] = {"schema": 1, "record": route_record,
+                                    "status": "host_only"}
         for stage, layout in layouts.items():
             stages[stage]["nativeLayout"] = layout
     banks, catalog["records"] = pack_records(records)
