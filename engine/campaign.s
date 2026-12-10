@@ -1,0 +1,232 @@
+; Native campaign engine - bank 13 code.
+;
+; Runs with the engine bank mapped at $8000-$BFFF.  Reads only documented game
+; variables and the generated tables, keeps no private RAM and never rewrites
+; the original campaign path.
+;
+; Documented variables (verified by the earlier PAL probes):
+;   $40  game state (4 = active gameplay)      $72  area (0 = expansion)
+;   $73  step cursor                            $13  camera X cell 0..7
+;   $C0  player X (screen pixels)               $C2  player foot Y
+;
+; Generated tables: $8000 stage, $8100-$8AFF triggers, $8B00 screen pages.
+
+; ---------------------------------------------------------------------------
+; eng_tick - decide whether the player leaves the current segment.
+; Output: C=1 with A=target step ($FF means campaign finish), C=0 otherwise.
+; ---------------------------------------------------------------------------
+eng_tick:
+        lda STEP
+        cmp #CONFIG_TOTAL
+        bcs .none
+        jsr .first
+        bcs .hit
+        jsr .rest
+        bcs .hit
+.none:
+        clc
+        rts
+.hit:
+        sec
+        rts
+
+.first:
+        ldx STEP
+        lda TRIGGER0_KIND,x
+        beq .miss0
+        cmp #KIND_FINISH
+        beq .finish0
+        cmp #KIND_CELL
+        beq .cell0
+        lda CAMERA_X
+        cmp TRIGGER0_CAMERA,x
+        bne .miss0
+        lda PLAYER_X
+        cmp TRIGGER0_Y,x
+        bcc .miss0
+        lda TRIGGER0_TARGET,x
+        sec
+        rts
+.miss0:
+        clc
+        rts
+.finish0:
+        lda #$FF
+        sec
+        rts
+.cell0:
+        lda CAMERA_X
+        cmp TRIGGER0_CAMERA,x
+        bne .miss0
+        lda PLAYER_X
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp TRIGGER0_X,x
+        bne .miss0
+        lda PLAYER_FOOT_Y
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp TRIGGER0_Y,x
+        bne .miss0
+        lda TRIGGER0_TARGET,x
+        sec
+        rts
+
+.rest:
+        ldx STEP
+        lda TRIGGER1_KIND,x
+        beq .miss1
+        cmp #KIND_FINISH
+        beq .finish1
+        cmp #KIND_CELL
+        beq .cell1
+        lda CAMERA_X
+        cmp TRIGGER1_CAMERA,x
+        bne .miss1
+        lda PLAYER_X
+        cmp TRIGGER1_Y,x
+        bcc .miss1
+        lda TRIGGER1_TARGET,x
+        sec
+        rts
+.miss1:
+        clc
+        rts
+.finish1:
+        lda #$FF
+        sec
+        rts
+.cell1:
+        lda CAMERA_X
+        cmp TRIGGER1_CAMERA,x
+        bne .miss1
+        lda PLAYER_X
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp TRIGGER1_X,x
+        bne .miss1
+        lda PLAYER_FOOT_Y
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp TRIGGER1_Y,x
+        bne .miss1
+        lda TRIGGER1_TARGET,x
+        sec
+        rts
+
+; ---------------------------------------------------------------------------
+; eng_screen_page - map an engine screen slot to its physical 256-byte page.
+; Input:  A = slot 0..7, STEP = current step
+; Output: A = page 0..127 with C=0; C=1 when the slot is not used.
+; The index is built on the CPU stack so no scratch RAM is required.
+; ---------------------------------------------------------------------------
+eng_screen_page:
+        cmp #8
+        bcs .bad
+        pha                     ; slot
+        lda STEP
+        cmp #CONFIG_TOTAL
+        bcs .bad_stack
+        cmp #32
+        bcs .high
+        asl a
+        asl a
+        asl a
+        tsx
+        clc
+        adc $0101,x             ; + slot
+        tax
+        pla
+        lda SCREEN_PAGE_LOW,x
+        clc
+        rts
+.high:
+        sec
+        sbc #32
+        asl a
+        asl a
+        asl a
+        tsx
+        clc
+        adc $0101,x
+        tax
+        pla
+        lda SCREEN_PAGE_HIGH,x
+        clc
+        rts
+.bad_stack:
+        pla
+.bad:
+        lda #$FF
+        sec
+        rts
+
+; ---------------------------------------------------------------------------
+; eng_screen_slot - decode the native screen-read address into a slot.
+; Input:  $0E/$0F = virtual screen address
+; Output: A = slot 0..7 with C=0; C=1 when it is not an engine screen.
+; ---------------------------------------------------------------------------
+eng_screen_slot:
+        ldx #7
+.loop:
+        lda SLOT_ADDRESS_LO,x
+        cmp ZP_SCREEN_LO
+        bne .next
+        lda SLOT_ADDRESS_HI,x
+        cmp ZP_SCREEN_HI
+        bne .next
+        txa
+        clc
+        rts
+.next:
+        dex
+        bpl .loop
+        lda #$FF
+        sec
+        rts
+
+SLOT_ADDRESS_LO:
+        .byte SLOT0 & $FF, SLOT1 & $FF, SLOT2 & $FF, SLOT3 & $FF
+        .byte SLOT4 & $FF, SLOT5 & $FF, SLOT6 & $FF, SLOT7 & $FF
+SLOT_ADDRESS_HI:
+        .byte SLOT0 >> 8, SLOT1 >> 8, SLOT2 >> 8, SLOT3 >> 8
+        .byte SLOT4 >> 8, SLOT5 >> 8, SLOT6 >> 8, SLOT7 >> 8
+
+; ---------------------------------------------------------------------------
+; eng_stage_of - stage index that owns the current step.
+; Output: A = stage index with C=0; C=1 when the step is outside.
+; ---------------------------------------------------------------------------
+eng_stage_of:
+        ldy #0
+.loop:
+        tya
+        asl a
+        asl a
+        asl a
+        tax
+        lda STAGE_TABLE,x
+        cmp STEP
+        beq .found
+        bcs .previous
+        iny
+        cpy #STAGE_COUNT
+        bcc .loop
+.previous:
+        dey
+        bmi .none
+.found:
+        tya
+        clc
+        rts
+.none:
+        lda #$FF
+        sec
+        rts

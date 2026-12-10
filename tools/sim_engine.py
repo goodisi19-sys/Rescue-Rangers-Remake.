@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Execute the native campaign engine end to end on a synthetic cartridge.
+
+This is the engine acceptance test.  It compiles the real twelve-stage
+authoring campaign, packs it with ``engine_pack``, assembles the 6502 engine
+with ``build_engine`` and runs a mapper-1 cartridge on the project-local
+6502/MMC1 simulator (``nes_cpu``).  The driver in ``engine/sim_driver.s``
+reproduces the two native contracts the engine depends on:
+
+* ``$C2C5`` - five serial MMC1 writes and the bank shadow;
+* ``$D5D7`` - sublevel completion: increment the step cursor and reload.
+
+No commercial ROM is read.  The test proves the dispatcher, config selection,
+bank switching, trigger routing, door round-trip, screen page mapping and the
+finish path; it does not prove original-game frame timing, physics or rendering.
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+from pathlib import Path
+
+from asm6502 import AssemblyError, assemble
+from bind_level_metatiles import bind_metatiles
+from build_engine import build as build_engine
+from compile_campaign import build as build_catalog
+from compile_level_blueprint import compile_blueprint
+from engine_pack import (CODE_BASE, FLAG_FINAL, KIND_CELL, KIND_FINISH,
+                         build as build_image, screen_address)
+from nes_cpu import Machine
+from pal_campaign_layout import bind_campaign_layout
+
+TOOL_DIR = Path(__file__).resolve().parent
+ROOT = TOOL_DIR.parent
+PROFILE = {
+    ".": (0x93, "empty"),
+    "#": (0xD3, "solid"),
+    "=": (0xC0, "platform"),
+    "~": (0xA7, "hazard"),
+}
+HEADER = b"NES\x1a" + bytes([16, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+LOG = {"step": 0x0400, "flags": 0x0440, "screens": 0x0480,
+       "sum_lo": 0x04C0, "sum_hi": 0x0520}
+DONE = 0x0501
+
+
+class SimulationError(RuntimeError):
+    """Raised when the synthetic cartridge does not follow the campaign."""
+
+
+def load_campaign():
+    blueprints = [json.loads(Path(path).read_text(encoding="utf-8"))
+                  for path in sorted(glob.glob(str(ROOT / "design/blueprints/*.json")))]
+    if len(blueprints) != 12:
+        raise SimulationError(f"Expected 12 blueprints, found {len(blueprints)}")
+    ids = {bp["stage"]: {screen["id"]: index + 1 for index, screen in enumerate(bp["screens"])}
+           for bp in blueprints}
+    _, catalog = build_catalog(blueprints, "1-1", native_screen_ids=ids)
+    _, layouts = bind_campaign_layout(catalog, ids)
+    profile = {symbol: {"metatile": tile, "collision": kind}
+               for symbol, (tile, kind) in PROFILE.items()}
+    bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
+    bindings = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
+    return catalog, layouts, bindings, bundles
+
+
+def assemble_driver(engine_manifest):
+    values = {
+        "ENG_SCREEN_PAGE": engine_manifest["entryPoints"]["ENG_SCREEN_PAGE"],
+        "fx_selector": engine_manifest["fixedStubs"]["fx_selector"],
+        "fx_config_bank": engine_manifest["fixedStubs"]["fx_config_bank"],
+        "fx_tick": engine_manifest["fixedStubs"]["fx_tick"],
+        "TRIGGER0_KIND": 0x8100, "TRIGGER0_X": 0x8200, "TRIGGER0_Y": 0x8300,
+        "TRIGGER0_TARGET": 0x8400, "TRIGGER0_CAMERA": 0x8500,
+        "TRIGGER1_KIND": 0x8600, "TRIGGER1_X": 0x8700, "TRIGGER1_Y": 0x8800,
+        "TRIGGER1_TARGET": 0x8900, "TRIGGER1_CAMERA": 0x8A00,
+    }
+    prefix = "".join(f"{name} = ${value:04X}\n" for name, value in values.items())
+    source = prefix + (ROOT / "engine/sim_driver.s").read_text(encoding="utf-8")
+    try:
+        return assemble(source, 0xC000)
+    except AssemblyError as error:
+        raise SimulationError(f"driver assembly: {error}") from error
+
+
+def build_rom(image, engine, driver):
+    banks = [bytearray(b"\xff" * 0x4000) for _ in range(16)]
+    for bank, data in image["banks"].items():
+        banks[bank] = bytearray(data)
+    code = engine["bank"].data
+    banks[13][CODE_BASE - 0x8000:CODE_BASE - 0x8000 + len(code)] = code
+    configs = image["configs"]
+    if len(configs) > 0x1000:
+        raise SimulationError("Config page exceeds one bank")
+    banks[14] = bytearray(b"\xff" * 0x4000)
+    banks[14][0x3000:0x3000 + len(configs)] = configs
+    banks[15] = bytearray(0x4000)
+    banks[15][:len(driver.data)] = driver.data
+    fixed = engine["fixed"].data
+    banks[15][0x3EF0:0x3EF0 + len(fixed)] = fixed
+    return HEADER + b"".join(bytes(bank) for bank in banks)
+
+
+def expected_route(image, scenario):
+    steps = []
+    step = 0
+    seen = 0
+    while True:
+        steps.append(step)
+        segment = image["segments"][step]
+        triggers = segment["triggers"]
+        trigger = triggers[0]
+        if scenario and len(triggers) > 1 and triggers[1][0] == KIND_CELL:
+            trigger = triggers[1]
+        if trigger[0] == KIND_FINISH:
+            return steps
+        step = trigger[3]
+        seen += 1
+        if seen > image["total"]:
+            raise SimulationError("Expected route loops")
+
+
+def expected_screen_sum(image, step):
+    total = 0
+    for _page, data in image["segments"][step]["pages"]:
+        total = (total + sum(data)) & 0xFFFF
+    return total
+
+
+def run(rom, limit=4_000_000, scenario=0):
+    machine = Machine(rom)
+    machine.bus.ram[0x0500] = scenario
+    for executed in range(limit):
+        if machine.bus.ram[DONE]:
+            return machine, executed
+        machine.cpu.step()
+    raise SimulationError(f"Simulation did not finish in {limit} instructions")
+
+
+def verify(image, engine, scenario, *, verbose=False):
+    driver = assemble_driver(engine["manifest"])
+    rom = build_rom(image, engine, driver)
+    machine, executed = run(rom, scenario=scenario)
+    route = expected_route(image, scenario)
+    ram = machine.bus.ram
+    visited = [value for value in ram[LOG["step"]:LOG["step"] + len(route) + 4] if value]
+    # The log is dense; compare the first len(route) entries exactly.
+    for index, step in enumerate(route):
+        if ram[LOG["step"] + index] != step:
+            raise SimulationError(
+                f"scenario {scenario}: step {index} was {ram[LOG['step'] + index]}, expected {step}")
+        if ram[LOG["flags"] + index] != image["segments"][step]["flags"]:
+            raise SimulationError(f"scenario {scenario}: config flags differ at step {step}")
+        screens = len(image["segments"][step]["screens"])
+        if ram[LOG["screens"] + index] != screens:
+            raise SimulationError(f"scenario {scenario}: screen count differs at step {step}")
+        observed = ram[LOG["sum_lo"] + index] | (ram[LOG["sum_hi"] + index] << 8)
+        expected = expected_screen_sum(image, step)
+        if observed != expected:
+            raise SimulationError(
+                f"scenario {scenario}: screen checksum {observed:#06x} != {expected:#06x} at step {step}")
+    if ram[LOG["step"] + len(route)]:
+        raise SimulationError(f"scenario {scenario}: campaign continued past the finish")
+    return {
+        "scenario": scenario,
+        "steps": len(route),
+        "instructions": executed,
+        "bonus_rooms": sum(1 for step in route if image["segments"][step]["kind"] == "bonus"),
+        "route": route,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verbose", action="store_true")
+    args = parser.parse_args()
+    catalog, layouts, bindings, bundles = load_campaign()
+    image = build_image(catalog, layouts, bindings, bundles, bytes(25),
+                        music={stage: index + 1 for index, stage in enumerate(catalog["order"])})
+    engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
+    results = [verify(image, engine, scenario) for scenario in (0, 1)]
+    for result in results:
+        print(f"scenario {result['scenario']}: {result['steps']} segments, "
+              f"{result['bonus_rooms']} bonus rooms, {result['instructions']} instructions")
+    assert results[1]["steps"] > results[0]["steps"]
+    assert results[0]["bonus_rooms"] == 0 and results[1]["bonus_rooms"] > 0
+    print("PASS: selector, config banks, triggers, doors, screen pages, finish path")
+
+
+if __name__ == "__main__":
+    main()
