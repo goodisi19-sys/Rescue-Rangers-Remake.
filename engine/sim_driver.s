@@ -331,6 +331,12 @@ bank_select_native:
         sta $E000
         rts
 
+; --- synthetic sound-command observation (no proprietary code) --------------
+        .org $CE20
+        inc $0750
+        sta $0751
+        rts
+
 ; --- native completion contract ------------------------------------------
         .org $D5D7
 complete_native:
