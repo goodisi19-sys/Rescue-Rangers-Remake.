@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Instrument a private Nestopia checkout to trace verified restaurant screen ranges.
 
-The trace contains CPU bus addresses and the CPU's current PC, without
-cartridge bytes. This is a local diagnostic for the pinned Nestopia revision
-used by the project. Build the instrumented core and run the PAL replay.
+The trace reports CPU bus addresses, the current PC, the screen pointer
+and mapper bookkeeping. It omits cartridge bytes. Build the instrumented
+core from the pinned Nestopia revision and run the PAL replay.
 """
 import argparse
 from pathlib import Path
@@ -24,8 +24,13 @@ def instrument(source):
             {{
                 if (address >= 0x{first:04X} && address < 0x{end:04X} &&
                     prg.GetBank<SIZE_16K,0>() == 0)
-                    std::fprintf(stderr, "PRG 0 %04X %04X\\n",
-                                 unsigned(address), unsigned(cpu.GetPC()));
+                {{
+                    const unsigned pointer = cpu.GetRam()[0x0E] |
+                                             (unsigned(cpu.GetRam()[0x0F]) << 8);
+                    std::fprintf(stderr, "PRG 0 %04X %04X PTR=%04X SHADOW=%02X LOCK=%02X\\n",
+                                 unsigned(address), unsigned(cpu.GetPC()), pointer,
+                                 unsigned(cpu.GetRam()[0x26]), unsigned(cpu.GetRam()[0x27]));
+                }}
                 return prg[0][address - 0x8000];
             }}'''
     return "#include <cstdio>\n" + source.replace(PRG_READER, reader)
