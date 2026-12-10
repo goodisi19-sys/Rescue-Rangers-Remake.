@@ -1,0 +1,129 @@
+{
+  "id": "restaurant_observed_section",
+  "status": "diagnostic_partial_map_not_complete",
+  "rom_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+  "coordinates": "NES logical pixels; scale 2.25 in trial",
+  "capture": {
+    "first_frame": 719,
+    "last_frame": 899,
+    "scroll_x_samples": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      26,
+      56,
+      86,
+      116,
+      146,
+      176,
+      206,
+      222
+    ],
+    "columns": 59,
+    "tiles": 1770,
+    "overlap_tile_changes": 84,
+    "width": 472,
+    "height": 240,
+    "method": "Approximate 6502/MMC1/PPU tracer; use first-seen visible whole nametable tiles, background only. Right plus alternating jump input. Not cycle-accurate."
+  },
+  "platforms": [
+    {
+      "x": 0,
+      "y": 192,
+      "width": 80,
+      "kind": "chair"
+    },
+    {
+      "x": 64,
+      "y": 160,
+      "width": 176,
+      "kind": "table"
+    },
+    {
+      "x": 128,
+      "y": 80,
+      "width": 344,
+      "kind": "shelf",
+      "continues_beyond_capture": true
+    },
+    {
+      "x": 240,
+      "y": 192,
+      "width": 80,
+      "kind": "chair"
+    },
+    {
+      "x": 352,
+      "y": 192,
+      "width": 80,
+      "kind": "chair"
+    },
+    {
+      "x": 448,
+      "y": 160,
+      "width": 24,
+      "kind": "table",
+      "continues_beyond_capture": true
+    }
+  ],
+  "red_crates": [
+    [
+      160,
+      64
+    ],
+    [
+      176,
+      64
+    ],
+    [
+      256,
+      48
+    ],
+    [
+      256,
+      64
+    ],
+    [
+      416,
+      64
+    ],
+    [
+      432,
+      64
+    ],
+    [
+      416,
+      160
+    ],
+    [
+      416,
+      176
+    ]
+  ],
+  "uncertain_white_tiles": [
+    [
+      256,
+      160
+    ],
+    [
+      256,
+      176
+    ],
+    [
+      320,
+      128
+    ],
+    [
+      336,
+      128
+    ]
+  ],
+  "observations": [
+    "Upper shelf continues beyond observed region.",
+    "The red crates are visible background patterns, not independently verified movable objects.",
+    "The 84 differing repeated tile observations may include dynamic tiles or imperfect tracing; do not infer collision or complete object behavior from the image.",
+    "The stitched section is not the complete restaurant level. Exact collision, enemy identities and original finish remain unverified."
+  ]
+}
