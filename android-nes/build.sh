@@ -9,6 +9,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 core="$(realpath "$1")"
 out="$(realpath -m "$2")"
 apk_name=rescue-nes-preview.apk
+if [[ $# == 4 ]]; then
+  signing_key="$(realpath "${RESCUE_SIGNING_KEYSTORE:?Set RESCUE_SIGNING_KEYSTORE to your persistent private keystore}")"
+  test -f "$signing_key"
+  : "${RESCUE_SIGNING_ALIAS:?Set RESCUE_SIGNING_ALIAS}"
+  : "${RESCUE_SIGNING_STORE_PASSWORD:?Set RESCUE_SIGNING_STORE_PASSWORD}"
+  export RESCUE_SIGNING_KEY_PASSWORD="${RESCUE_SIGNING_KEY_PASSWORD:-$RESCUE_SIGNING_STORE_PASSWORD}"
+fi
 sdk="${ANDROID_HOME:?Android SDK required}"
 ndk="$sdk/ndk/27.2.12479018"
 bt="$sdk/build-tools/35.0.0"
@@ -54,19 +61,24 @@ cp "$root/android-nes/LICENSE-NOTICE.txt" "$work/apk/assets/licenses/frontend.tx
 "$bt/aapt2" link -I "$jar" --manifest "$root/android-nes/AndroidManifest.xml" -o "$work/base.apk"
 (cd "$work/apk" && zip -0 -q -r "$work/base.apk" classes.dex lib assets)
 "$bt/zipalign" -P 16 -f 4 "$work/base.apk" "$work/aligned.apk"
-keytool -genkeypair -keystore "$work/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Android Debug,O=Android,C=US"
-"$bt/apksigner" sign --ks "$work/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$out/$apk_name" "$work/aligned.apk"
-"$bt/apksigner" verify --verbose "$out/$apk_name"
-unzip -Z1 "$out/$apk_name" > "$work/files.txt"
-if [[ $# == 2 ]] && grep -q '^assets/private-game/' "$work/files.txt"; then
-  echo "Unexpected private-game assets in ROM-free build" >&2
-  exit 1
+if [[ $# == 4 ]]; then
+  signing_args=(--ks "$signing_key" --ks-key-alias "$RESCUE_SIGNING_ALIAS"
+    --ks-pass env:RESCUE_SIGNING_STORE_PASSWORD --key-pass env:RESCUE_SIGNING_KEY_PASSWORD)
+else
+  keytool -genkeypair -keystore "$work/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Android Debug,O=Android,C=US"
+  signing_args=(--ks "$work/debug.keystore" --ks-pass pass:android --key-pass pass:android)
 fi
-for name in classes.dex lib/arm64-v8a/libretro.so lib/arm64-v8a/libnesbridge.so assets/licenses/Nestopia-COPYING.txt; do grep -Fxq "$name" "$work/files.txt"; done
-if grep -Ei '\.(nes|ips)$' "$work/files.txt"; then echo "Unexpected game data";exit 1;fi
+"$bt/apksigner" sign "${signing_args[@]}" --out "$work/$apk_name" "$work/aligned.apk"
+"$bt/apksigner" verify --verbose "$work/$apk_name"
+if [[ $# == 4 ]]; then
+  python3 "$root/android-nes/verify_apk.py" "$work/$apk_name" --private-assets "$work/apk/assets/private-game"
+else
+  python3 "$root/android-nes/verify_apk.py" "$work/$apk_name"
+fi
 for lib in "$work/apk/lib/arm64-v8a/"*.so;do readelf -h "$lib" | grep AArch64; done
 git -C "$core" archive --format=tar.gz --prefix=nestopia/ HEAD > "$out/nestopia-source.tar.gz"
 git -C "$root" archive --format=tar.gz --prefix=rescue-frontend/ HEAD android-nes .github/workflows/rom-tools.yml > "$out/frontend-source.tar.gz"
 cp "$core/COPYING" "$out/COPYING"
+cp "$work/$apk_name" "$out/$apk_name"
 printf '%s\n' "$revision" > "$out/core-revision.txt"
 (cd "$out" && sha256sum "$apk_name" nestopia-source.tar.gz frontend-source.tar.gz > SHA256SUMS)

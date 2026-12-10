@@ -31,6 +31,7 @@ jobs:
       - run: python tools/test_pal_campaign_layout.py
       - run: python tools/bind_level_metatiles.py --self-test
       - run: python tools/test_compile_campaign.py
+      - run: python android-nes/test_verify_apk.py
       - run: python tools/compile_campaign.py design/blueprints/*.json --out "${{ runner.temp }}/campaign"
       - uses: actions/setup-java@v4
         with:
