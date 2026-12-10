@@ -297,8 +297,25 @@ func draw_hero() -> void:
 		f = [1,3,1,0][int(time*12)%4]
 	var src = Rect2(f*144,144 if dale else 0,144,144)
 	draw_set_transform(pos-Vector2(cam,0),0.0,Vector2(facing,1))
-	draw_texture_rect_region(HERO,Rect2(-37,-79,74,79),src)
+	draw_texture_rect_region(HERO,Rect2(-45,-94,90,96),src,Color.WHITE,false,true)
 	draw_set_transform(Vector2(-cam,0))
+
+func draw_hero_shadow() -> void:
+	if not grounded:
+		return
+	draw_set_transform(pos-Vector2(cam,0)+Vector2(0,1),0.0,Vector2(1.0,0.22))
+	draw_circle(Vector2.ZERO,23,Color(0.12,0.09,0.07,0.30),true,-1,true)
+	draw_set_transform(Vector2(-cam,0))
+
+func draw_health_heart(p: Vector2, filled: bool) -> void:
+	var color = Color("#d9434e") if filled else Color("#4c5556")
+	var edge = Color("#ffe4c1") if filled else Color("#788584")
+	var points = PackedVector2Array([p+Vector2(-13,-3),p+Vector2(-12,-9),p+Vector2(-7,-12),p+Vector2(0,-8),p+Vector2(7,-12),p+Vector2(12,-9),p+Vector2(13,-3),p+Vector2(9,4),p+Vector2(0,12),p+Vector2(-9,4)])
+	draw_colored_polygon(points,color)
+	points.append(points[0])
+	draw_polyline(points,edge,1.8,true)
+	if filled:
+		draw_line(p+Vector2(-9,-5),p+Vector2(-6,-8),Color("#fff0d6"),2,true)
 
 func draw_crate(p: Vector2) -> void:
 	draw_texture_rect(CRATE,Rect2(p-Vector2(18,18),Vector2(36,36)),false)
@@ -315,17 +332,21 @@ func _draw() -> void:
 		draw_circle(p,9,Color("#d99b37"))
 		draw_circle(p-Vector2(1,2),6,Color("#ffdd72"))
 		draw_arc(p,9,0,TAU,24,Color("#895a32"),1.8,true)
+	draw_hero_shadow()
 	if cover:
 		draw_texture_rect(CRATE,Rect2(pos-Vector2(26,52),Vector2(52,52)),false)
 	else:
 		if inv <= 0 or int(time*12)%2 == 0:
 			draw_hero()
 		if carrying:
-			draw_crate(pos+Vector2(0,-88))
+			draw_crate(pos+Vector2(0,-103))
 	draw_set_transform(Vector2.ZERO)
-	draw_rect(Rect2(0,0,W,58),Color(0.13,0.22,0.23,0.87))
-	txt(Vector2(18,36),"HP "+str(hp)+"    "+str(score),24)
-	txt(Vector2(304,35),"RESTAURANT",23)
+	draw_rect(Rect2(0,0,W,58),Color(0.10,0.16,0.17,0.75))
+	draw_line(Vector2(0,57),Vector2(W,57),Color("#dab27c"),1.5,true)
+	for i in range(3):
+		draw_health_heart(Vector2(25+i*32,28),i<hp)
+	txt(Vector2(123,36),"%05d" % score,23,Color("#ffe8bc"))
+	txt(Vector2(304,35),"RESTAURANT",23,Color("#fff3d4"))
 	draw_rect(Rect2(560,12,112,42),Color("#855638"))
 	txt(Vector2(568,39),"MUSIC",18)
 	draw_rect(Rect2(685,12,180,42),Color("#855638"))
@@ -337,7 +358,9 @@ func _draw() -> void:
 			var p = center_of(i)
 			var r = sizes[i]
 			var alpha = alphas[i]
-			draw_circle(p,r,Color(0.08,0.18,0.23,alpha))
+			var active = pressed(i) if i<4 else directional(i-4)
+			var fill = Color(0.65,0.35,0.15,alpha) if active and not editing else Color(0.08,0.18,0.23,alpha)
+			draw_circle(p,r,fill)
 			draw_arc(p,r,0,TAU,40,Color(1,1,1,alpha),2,true)
 			if editing and selected_control == i:
 				draw_arc(p,r+3,0,TAU,40,Color("#ffd37c"),3,true)
