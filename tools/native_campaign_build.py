@@ -235,6 +235,9 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
         offset = HEADER + 16 * BANK + bank * 0x2000
         if offset + len(font) > len(cartridge):
             raise InstallError("Font CHR bank is outside the cartridge")
+        original_font_region = cartridge[offset:offset + len(font)]
+        if original_font_region not in (bytes(len(font)), b"\xff" * len(font)):
+            raise InstallError("Font CHR target contains original graphics; a verified unused allocation is required")
         cartridge[offset:offset + len(font)] = font
     output = bytes(cartridge)
     manifest = plan(image, engine)
@@ -259,7 +262,10 @@ def _synthetic_source():
     banks[7] = bytearray(banks[7])
     banks[7][FIXED_BASE - 0xC000:FIXED_END - 0xC000] = b"\xff" * (FIXED_END - FIXED_BASE)
     banks[7][TICK_SITE - 0xC000:TICK_SITE - 0xC000 + TICK_LENGTH] = TICK_ORIGINAL
-    return header + b"".join(bytes(bank) for bank in banks) + bytes([0xA5]) * (16 * 0x2000)
+    chr_data = bytearray([0xA5]) * (16 * 0x2000)
+    start = campaign_memory.FONT_CHR_BANK * 0x2000
+    chr_data[start:start + 0x2000] = bytes(0x2000)
+    return header + b"".join(bytes(bank) for bank in banks) + bytes(chr_data)
 
 
 def self_test():
@@ -285,6 +291,14 @@ def self_test():
     font = image["dialogue"]["chr"]
     chr_offset = HEADER + 16 * BANK + campaign_memory.FONT_CHR_BANK * 0x2000
     assert output[chr_offset:chr_offset + len(font)] == font
+    occupied = bytearray(source)
+    occupied[HEADER + 8 * BANK + campaign_memory.FONT_CHR_BANK * 0x2000] = 0x42
+    try:
+        install(bytes(occupied), image, engine, check_rom=False)
+    except InstallError as error:
+        assert "Font CHR target" in str(error)
+    else:
+        raise AssertionError("Installer overwrote occupied CHR graphics")
     # The guarded screen hook must fail closed on an unexpected image.
     try:
         install(source, image, engine, check_rom=False, enable_screen_hook=True)
