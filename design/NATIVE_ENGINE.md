@@ -105,7 +105,9 @@ current 10–11 screens per stage; the packer fails closed when exceeded.
 
 Config record, 32 bytes: the original 25-byte native config (bytes 2..5 spawn,
 7..8 layout pointer, 9..10 scroll pointer, 11..14 blocks/prizes, 15..16 objects,
-19 music, 22..23 palette) followed by engine metadata: `[25]` flags (entry 1,
+19 music, 22..23 palette).  Until the native stream readers are wired, both
+stream pointers address a single `0xFF` terminator at the end of the layout
+bank, so an expansion segment cannot inherit the original stage's enemies followed by engine metadata: `[25]` flags (entry 1,
 bonus 2, boss 4, final 8), `[26]` stage index, `[27]` ordinal, `[28]` screen
 count, `[29..31]` reserved.
 

@@ -298,8 +298,12 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
                     scroll[y * 8 + x] = 0x80
             layout_offsets[(stage, row_index)] = len(layout_images)
             layout_images.extend(layout + scroll)
-    if len(layout_images) > 0x4000:
+    if len(layout_images) > 0x3FFF:
         raise CampaignError("Layout rows exceed one PRG bank")
+    # Empty native object/prize stream terminator shared by every segment until
+    # the native stream readers are wired to the expansion banks.
+    empty_stream = LAYOUT_BASE + len(layout_images)
+    layout_images.append(0xFF)
 
     # Configs.
     configs = bytearray()
@@ -311,6 +315,8 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None):
         config[19] = segment["music"]
         config[7:9] = (LAYOUT_BASE + layout_offsets[(segment["stage"], segment["layout_row"])]).to_bytes(2, "little")
         config[9:11] = (LAYOUT_BASE + layout_offsets[(segment["stage"], segment["layout_row"])] + 64).to_bytes(2, "little")
+        config[13:15] = empty_stream.to_bytes(2, "little")
+        config[15:17] = empty_stream.to_bytes(2, "little")
         flags = segment["flags"]
         if step == total - 1:
             flags = FLAG_FINAL

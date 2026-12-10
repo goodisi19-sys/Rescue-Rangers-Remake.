@@ -66,6 +66,10 @@ class SegmentRouteTest(unittest.TestCase):
         self.assertEqual(len(bonus), 12)
         self.assertEqual([stage["checkpoint"] for stage in image["stages"]],
                          [stage["first"] for stage in image["stages"]])
+        config = image["configs"][:32]
+        self.assertEqual(config[13:15], config[15:17])
+        pointer = int.from_bytes(config[13:15], "little")
+        self.assertEqual(image["banks"][11][pointer - 0x8000], 0xFF)
 
 
 class SimulationTest(unittest.TestCase):
