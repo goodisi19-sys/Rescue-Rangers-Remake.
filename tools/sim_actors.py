@@ -105,6 +105,8 @@ def build_rom(actor_config):
         rts
     """, 0xC2C5)
     fixed[0x2C5:0x2C5 + len(mapper.data)] = mapper.data
+    sound = assemble(".org $CE20\n inc $0750\n sta $0751\n rts\n", 0xCE20)
+    fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
     stub = assemble(f"""
         .org $C000
 stub:
