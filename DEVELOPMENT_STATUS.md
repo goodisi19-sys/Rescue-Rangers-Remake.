@@ -4,6 +4,10 @@ User approved retaining original graphics, music, animation, physics and origina
 
 Previous HD work preserved on remake/visual-first at ea54dc560caa2ccc14db60cd1b616d35423ee74d; Godot files are historical, not the new game's runtime.
 
+## Mandatory narrative and localization requirements (user approved)
+- Follow design/CAMPAIGN_AND_RU.md: original ending remains intact; expansion continues the unresolved pursuit of Fat Cat in a coherent 15–20-level campaign. Every level needs a narrative purpose, distinctive gameplay, clue or consequence and logical transition. The proposed 15-level outline is provisional, pending NES feasibility and playability tests.
+- Full Russian translation of classic and new campaigns, menus, cutscenes, dialogue, prompts, results, ending and Android interface is required. Russian pixel font and original character names; English optional. Extract and verify script tables, control codes, pointers and font before patching exact Europe ROM; keep ROM/assets local. Do not claim localization implemented until all scenes verified.
+
 ## Verified source
 Europe ROM SHA256 317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da. NES 2.0, mapper 1 MMC1, 8 x 16 KiB PRG and 16 x 8 KiB CHR; PAL. Padding-like runs in PRG banks 2/3/6/7 are not certified free space.
 
