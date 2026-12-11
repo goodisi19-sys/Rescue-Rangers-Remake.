@@ -77,3 +77,20 @@ new allocator, and the moving-platform rect travels (x 66 -> 67 -> ...).
 The carry code (`$0314/$0320` delta and foot snap) runs, but the observed
 player X did not follow the platform in the current test; carry remains
 unverified. Steam damage, background PPU animation and bosses are not done.
+
+## OAM ownership result and carry blocker
+
+The allocator now scans the OAM page after the stock builder and releases only
+its own previous range. The bakery scene uses stock sprite slots 1-11, so the
+allocator can pick a free four-sprite group; no stock sprite is cleared.
+
+Platform carry still does not move the player. Watchpoints show the only write
+to `$0314` in a frame is the camera correction at `PC $EFB4`, which rewrites
+the world X before `$A8DC` copies it to `$C0`. Adding the platform delta in the
+DMA hook (after the correction) is overwritten on the next frame. The carry
+must be applied earlier, in the player/physics or camera phase, or by changing
+the scroll delta `$9F/$A0` rather than `$0314`.
+
+Authoring note: the bakery conveyor/moving-platform cells at y=13 put the
+sprite rows at y=216, below the floor and HUD; move them to y=12 (rect y=200,
+surface 192) for visible platforms and jump-on tests.

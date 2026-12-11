@@ -1131,6 +1131,10 @@ eng_oam_post:
         lda $0320
         adc #0
         sta $0320
+        lda $C0
+        clc
+        adc $6078
+        sta $C0
         jmp .set_foot
 .negative_delta:
         clc
