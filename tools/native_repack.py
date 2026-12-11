@@ -92,7 +92,10 @@ def build_native_pages(rom, bundle, screen_ids, *, hazard_tile=None, background=
         for cell, value in enumerate(raw):
             x, y = cell % 16, cell // 16
             if value == 0 and donor is not None:
-                decorative = (x * 5 + y * 7) % 13 == 0 or (y <= 1 and x % 4 == 0)
+                if y <= 8:
+                    page.append(donor[y * 16 + x])
+                    continue
+                decorative = (x * 5 + y * 7) % 13 == 0
                 source = donor[min(y, background_rows) * 16 + x] if decorative else base
                 page.append(source)
                 continue

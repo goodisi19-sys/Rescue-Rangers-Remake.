@@ -159,10 +159,24 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None, visual_themes=Non
         theme = visuals.get(stage, {"area": 0, "pattern": "bricks",
                                     "background": [82, 39, 53, 54], "solid": 62, "platform": 148})
         donors = _stock_screens(source, theme.get("area", 0))
-        background_screens = {
-            name: donors[index % len(donors)]
-            for index, name in enumerate(screen_ids[stage])
-        } if donors else None
+        background_screens = {}
+        if donors:
+            # Match a stock room with the authored floor height, rotating ties.
+            for index, name in enumerate(screen_ids[stage]):
+                authored_screen = next(
+                    screen for screen in bundle["screens"] if screen["id"] == name)
+                terrain = bytes.fromhex(authored_screen["terrain_hex"])
+                floor = max((row for row in range(15)
+                             if any(terrain[row * 16 + col] == 1 for col in range(16))),
+                            default=0)
+                ranked = sorted(
+                    donors,
+                    key=lambda page: abs(
+                        max((row for row in range(15)
+                             if any(page[row * 16 + col] for col in range(16))),
+                            default=0) - floor),
+                )
+                background_screens[name] = ranked[index % len(ranked)]
         pages = build_native_pages(
             source, bundle, screen_ids[stage], hazard_tile=hazard_tile,
             background=theme.get("background"), pattern=theme.get("pattern", "bricks"),
