@@ -36,6 +36,33 @@ def page_for(data, screen_id):
     return bank, address
 
 
+def build_native_pages(rom, bundle, screen_ids, *, hazard_tile=None):
+    """Map authored screens to their verified native page offsets and bytes."""
+    if hazard_tile is not None and (type(hazard_tile) is not int or not 0 <= hazard_tile <= 255):
+        raise ValueError("Expected a byte for the explicit hazard profile")
+    authored = {screen["id"]: screen for screen in bundle["screens"]}
+    if not screen_ids or screen_ids.keys() - authored.keys():
+        raise ValueError("Missing or unknown authored screen page bindings")
+    terrain = {
+        bundle["terrain_codes"][symbol]: tile
+        for symbol, (tile, _) in PROBE_TILES.items()
+    }
+    if hazard_tile is not None:
+        terrain[bundle["terrain_codes"]["~"]] = hazard_tile
+    pages = {}
+    for screen, native_id in screen_ids.items():
+        bank, address = page_for(rom, native_id)
+        offset = 0x10 + bank * 0x4000 + address - 0x8000
+        if any(abs(offset - other) < PAGE_SIZE for other in pages):
+            raise ValueError(f"{screen}: native screen pages overlap")
+        read_range(rom, offset, PAGE_SIZE)
+        try:
+            pages[offset] = bytes(terrain[value] for value in bytes.fromhex(authored[screen]["terrain_hex"]))
+        except KeyError as error:
+            raise ValueError(f"{screen}: terrain code {error.args[0]} has no native collision binding") from error
+    return pages
+
+
 def pack(rom, blueprint, bindings=None, *, screens=3, hazard_tile=None):
     validate_rom(rom)
     bundle = compile_blueprint(blueprint)
@@ -43,8 +70,6 @@ def pack(rom, blueprint, bindings=None, *, screens=3, hazard_tile=None):
         raise ValueError("The native slot experiment is bound to stage 1-1")
     if type(screens) is not int or not 1 <= screens <= 8:
         raise ValueError("Select 1–8 screens in the first native row")
-    if hazard_tile is not None and (type(hazard_tile) is not int or not 0 <= hazard_tile <= 255):
-        raise ValueError("Expected a byte for the explicit hazard profile")
 
     authored = {screen["id"]: screen for screen in bundle["screens"]}
     screen_ids = {name: index for index, name in enumerate(authored, start=5)}
@@ -56,24 +81,9 @@ def pack(rom, blueprint, bindings=None, *, screens=3, hazard_tile=None):
         raise ValueError("Requested screens exceed the first authored native row")
     native = build_horizontal_row(ordered, screen_ids, LAYOUT_ORIGIN)
     stage = first_stage(rom)
-
-    terrain = {
-        bundle["terrain_codes"][symbol]: tile
-        for symbol, (tile, _) in PROBE_TILES.items()
-    }
-    if hazard_tile is not None:
-        terrain[bundle["terrain_codes"]["~"]] = hazard_tile
-    pages = {}
-    for screen in ordered:
-        bank, address = page_for(rom, screen_ids[screen])
-        offset = 0x10 + bank * 0x4000 + address - 0x8000
-        if any(abs(offset - other) < PAGE_SIZE for other in pages):
-            raise ValueError(f"{screen}: native screen pages overlap")
-        read_range(rom, offset, PAGE_SIZE)
-        try:
-            pages[offset] = bytes(terrain[value] for value in bytes.fromhex(authored[screen]["terrain_hex"]))
-        except KeyError as error:
-            raise ValueError(f"{screen}: terrain code {error.args[0]} has no native collision binding") from error
+    pages = build_native_pages(
+        rom, bundle, {screen: screen_ids[screen] for screen in ordered}, hazard_tile=hazard_tile,
+    )
 
     streams = (
         encode_screens(bundle, native.slots, bindings, include_events=True)

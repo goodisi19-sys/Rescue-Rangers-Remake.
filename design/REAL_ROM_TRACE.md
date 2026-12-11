@@ -242,3 +242,31 @@ exit, and only the four authored screens covered above. Its second Bakery
 screen uses the banked tile reader. Other screens use a direct private
 overlay. Hazard, door, checkpoint, and full-level progression tests remain
 open.
+
+## Two-segment Bakery geometry into Cellar S01
+
+`pal_bakery_segments.py` opens the nine authored Bakery main screens on the
+pinned PAL core. It installs the eight-screen horizontal row, a separate
+native row for S09 and a separate row for Cellar S01. The first boundary has
+a temporary guarded coordinate hook. The last Bakery screen uses the native
+object with decimal ID 33 (`$21`), encoded from the authored X marker. Both
+Bakery rows and the Cellar entry resolve their original music cues from the
+local cartridge using the checked-in stock profile.
+
+```bash
+python tools/pal_bakery_segments.py "$PAL_ROM" "$NESTOPIA_CORE" \
+  design/blueprints/1-1-bakery.json design/blueprints/1-2-cellar.json
+```
+
+In the default replay the hazard cells are empty pits. The controller jumps
+the authored gaps and reaches S08 at frame 1717. The temporary boundary
+advances the native step at frame 1765, S09 spawns at 1794, and the native
+exit advances the step at 1927. The Cellar S01 spawn appears at 1956. The
+route stays on the first row without the boundary hook and stays on S09
+with an empty object stream or with object `$33`. Suppressing the gap jumps
+causes a fall at frame 1169 followed by a camera reset, with the route still
+on its first step.
+
+`--diagnostic-hazard-tile 0xa7` uses neutral supporting ground for the same
+geometry and exit checks. Steam behavior, bonus rooms, checkpoints, and
+other Bakery object and prize records remain outside these replays.

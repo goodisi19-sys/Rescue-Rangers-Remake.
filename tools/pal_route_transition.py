@@ -34,7 +34,7 @@ def _jump(address):
     return b"\x4c" + address.to_bytes(2, "little")
 
 
-def _exit_code(screen_x, screen_y, exit_x):
+def _exit_code(screen_x, screen_y, exit_x, stub_address):
     code = bytearray(b"\x08\x48")  # PHP / PHA. Original tick sees identical A/P.
     # All failed checks share the original-tick tail call. The native
     # completion routine resets the CPU stack on its successful path.
@@ -52,15 +52,15 @@ def _exit_code(screen_x, screen_y, exit_x):
         failures.append(len(code) - 1)
     code.extend(_jump(COMPLETE_STAGE))
     for offset in failures:
-        displacement = EXIT_FALLBACK - EXIT_STUB - offset - 1
+        displacement = EXIT_FALLBACK - stub_address - offset - 1
         if not -128 <= displacement <= 127:
             raise ValueError("Exit branch cannot reach its fallback")
         code[offset] = displacement & 0xFF
     return bytes(code)
 
 
-def install_exit(source, cartridge, *, screen_x, screen_y, exit_x):
-    """Add the first-slot boundary hook on a private cart with two route entries."""
+def install_exit(source, cartridge, *, screen_x, screen_y, exit_x, stub_address=EXIT_STUB):
+    """Add a guarded first-slot boundary hook at a caller-selected fixed-bank span."""
     validate_rom(source)
     if not (0 <= screen_x < 8 and 0 <= screen_y < 8 and 1 <= exit_x <= 255):
         raise ValueError("Invalid native exit coordinates")
@@ -69,10 +69,10 @@ def install_exit(source, cartridge, *, screen_x, screen_y, exit_x):
     original_site = _rom_offset(7, EXIT_SITE, 0xC000)
     if source[original_site:original_site + len(original_call)] != original_call:
         raise ValueError("Unexpected original PAL active tick")
-    code = _exit_code(screen_x, screen_y, exit_x)
-    _write_reserved(output, _rom_offset(FIXED_BANK, EXIT_STUB, 0xC000), code)
+    code = _exit_code(screen_x, screen_y, exit_x, stub_address)
+    _write_reserved(output, _rom_offset(FIXED_BANK, stub_address, 0xC000), code)
     _write_reserved(output, _rom_offset(FIXED_BANK, EXIT_FALLBACK, 0xC000), b"\x68\x28" + _jump(ORIGINAL_TICK))
-    _apply_checked(output, _rom_offset(FIXED_BANK, EXIT_SITE, 0xC000), original_call, _call(EXIT_STUB))
+    _apply_checked(output, _rom_offset(FIXED_BANK, EXIT_SITE, 0xC000), original_call, _call(stub_address))
     return bytes(output)
 
 
