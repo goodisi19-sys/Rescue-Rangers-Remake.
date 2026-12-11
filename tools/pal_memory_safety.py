@@ -28,7 +28,7 @@ def chr_inventory(source):
 
 def enable_wram(source, cartridge=None):
     """Add 8 KiB volatile NES2 PRG RAM, retaining all original PRG/CHR.
-    
+
     Optional cartridge is an already-expanded private image. This helper
     deliberately rejects modified stock banks and any CHR substitution.
     It does not relocate actors/dialogue or prove their full integration.
