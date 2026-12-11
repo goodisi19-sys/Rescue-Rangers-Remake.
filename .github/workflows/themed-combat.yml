@@ -1,7 +1,7 @@
 name: Themed solo combat qualification
 on:
   push:
-    branches: ["remake/themed-combat"]
+    branches: ["remake/themed-combat", "remake/themed-animation"]
     paths:
       - "pixel/**"
       - "tests/pixel_themed*.gd"
@@ -42,7 +42,9 @@ jobs:
           set -o pipefail
           LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/pixel_themed_visual.gd 2>&1 | tee build/themed-visual.log
           grep -q 'THEMED QA PASSED: 48 distinct designs, 48 roles used' build/themed-visual.log
+          if [ "$GITHUB_REF" = 'refs/heads/remake/themed-animation' ]; then test "$(find build/themed-visual -name '*.png' | wc -l)" -eq 72; fi
       - name: Continuous solo gameplay and independent input replay
+        if: github.ref == 'refs/heads/remake/themed-combat'
         run: |
           set -o pipefail
           timeout 780s godot --headless --path . --script res://tests/pixel_themed_combat_replay.gd 2>&1 | tee build/themed-replay.log
