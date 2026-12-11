@@ -181,6 +181,10 @@ def audit_screen(screen, route, stage):
                 report["issues"].append(f"unreachable {kind} at {position}")
     if report["metrics"]["standable_cells"] and not reached:
         report["issues"].append("nothing reachable from the spawn")
+    # Collectibles must be on a reachable landing cell, not merely near terrain.
+    for position in report["markers"].get("*", []):
+        if tuple(position) not in reached:
+            report["issues"].append(f"unreachable collectible at {position}")
     # marker sanity and safe spawn
     for (x, y), kind in markers.items():
         if kind in "be*" and not supported(rows, x, y):
