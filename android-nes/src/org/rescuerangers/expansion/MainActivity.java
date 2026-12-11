@@ -1,8 +1,10 @@
 package org.rescuerangers.expansion;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.*;
+import android.hardware.input.InputManager;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
@@ -12,13 +14,12 @@ import android.util.AtomicFile;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
-import java.util.HashMap;
 
 public final class MainActivity extends Activity {
     static { System.loadLibrary("retro"); System.loadLibrary("nesbridge"); }
     static native boolean loadCore(byte[] rom,String dir);
     static native int rate();
-    static native int step(int keys,int[] pixels,short[] sound);
+    static native int step(int firstKeys,int secondKeys,int[] pixels,short[] sound);
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
     static native void close();
@@ -26,8 +27,14 @@ public final class MainActivity extends Activity {
     private static final long FRAME_NS=20_000_000L;
     private final int[] pixels=new int[256*240];
     private final short[] sound=new short[16384];
-    private final HashMap<Integer,Integer> physical=new HashMap<>();
-    private int touch=0,axes=0;
+    private final PhysicalInput physical = new PhysicalInput();
+    private final InputManager.InputDeviceListener inputListener = new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) { registerController(id); }
+        @Override public void onInputDeviceChanged(int id) { registerController(id); }
+        @Override public void onInputDeviceRemoved(int id) { physical.disconnect(id); }
+    };
+    private InputManager inputManager;
+    private int touch=0;
     private AudioTrack audio;
     private boolean running=false,loaded=false,resumed=false;
     private long nextFrame=0;
@@ -41,9 +48,7 @@ public final class MainActivity extends Activity {
             if(nextFrame==0||t-nextFrame>4*FRAME_NS)nextFrame=t;
             int n=0;
             while(t>=nextFrame&&n++<3){
-                int keys=touch|axes;
-                for(int v:physical.values())keys|=v;
-                int count=step(keys,pixels,sound);
+                int count=step(touch|physical.mask(0),physical.mask(1),pixels,sound);
                 if(audio!=null&&count>0)audio.write(sound,0,count,AudioTrack.WRITE_NON_BLOCKING);
                 nextFrame+=FRAME_NS;
             }
@@ -53,6 +58,11 @@ public final class MainActivity extends Activity {
     };
     @Override public void onCreate(Bundle b){
         super.onCreate(b);
+        inputManager = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (inputManager != null) {
+            inputManager.registerInputDeviceListener(inputListener, null);
+            for (int id : inputManager.getInputDeviceIds()) registerController(id);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         LinearLayout root=new LinearLayout(this);
@@ -190,7 +200,7 @@ public final class MainActivity extends Activity {
         if(resumed)start();
     }
     private void releaseAudio(){if(audio!=null){audio.release();audio=null;}}
-    private void clearInputs(){touch=axes=0;physical.clear();}
+    private void clearInputs(){touch=0;physical.clear();}
     private void start(){
         if(!loaded||running||!resumed)return;
         running=true;nextFrame=0;
@@ -220,7 +230,20 @@ public final class MainActivity extends Activity {
     private void showError(Exception e){status.setText(e.getMessage()==null?"Ошибка":e.getMessage());}
     @Override protected void onResume(){super.onResume();resumed=true;start();}
     @Override protected void onPause(){resumed=false;stop();super.onPause();}
-    @Override protected void onDestroy(){stop();releaseAudio();close();loaded=false;super.onDestroy();}
+    @Override protected void onDestroy(){
+        if(inputManager!=null)inputManager.unregisterInputDeviceListener(inputListener);
+        stop();releaseAudio();close();loaded=false;super.onDestroy();
+    }
+    private static boolean isController(InputDevice device) {
+        if (device == null) return false;
+        int sources = device.getSources();
+        return (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+            || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+    private void registerController(int id) {
+        if (isController(inputManager.getInputDevice(id))) physical.connect(id);
+        else physical.disconnect(id);
+    }
     private int keyBit(int k){
         switch(k){
             case KeyEvent.KEYCODE_DPAD_LEFT:case KeyEvent.KEYCODE_A:return 6;
@@ -238,8 +261,9 @@ public final class MainActivity extends Activity {
         int bit=keyBit(e.getKeyCode());
         if(bit<0||!loaded)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
-        if(e.getAction()==KeyEvent.ACTION_DOWN&&running)physical.put(key,1<<bit);
-        else if(e.getAction()==KeyEvent.ACTION_UP)physical.remove(key);
+        if(e.getAction()==KeyEvent.ACTION_DOWN&&running){
+            physical.press(e.getDeviceId(),key,1<<bit,isController(e.getDevice()));
+        }else if(e.getAction()==KeyEvent.ACTION_UP)physical.release(e.getDeviceId(),key);
         return true;
     }
     @Override public boolean onGenericMotionEvent(MotionEvent e){
@@ -247,7 +271,7 @@ public final class MainActivity extends Activity {
             float x=e.getAxisValue(MotionEvent.AXIS_X),y=e.getAxisValue(MotionEvent.AXIS_Y);
             float hx=e.getAxisValue(MotionEvent.AXIS_HAT_X),hy=e.getAxisValue(MotionEvent.AXIS_HAT_Y);
             if(Math.abs(hx)>.5f)x=hx;if(Math.abs(hy)>.5f)y=hy;
-            axes=(x<-.5f?1<<6:x>.5f?1<<7:0)|(y<-.5f?1<<4:y>.5f?1<<5:0);return true;
+            physical.axes(e.getDeviceId(),(x<-.5f?1<<6:x>.5f?1<<7:0)|(y<-.5f?1<<4:y>.5f?1<<5:0));return true;
         }
         return super.onGenericMotionEvent(e);
     }

@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <vector>
@@ -11,7 +12,7 @@ static std::vector<uint8_t> rom;
 static std::vector<int16_t> audio;
 static std::vector<jint> video(256*240, static_cast<jint>(0xff000000));
 static std::string systemDir;
-static unsigned keys=0;
+static std::array<unsigned, 2> keys{};
 static enum retro_pixel_format format=RETRO_PIXEL_FORMAT_0RGB1555;
 static bool initialized=false, loaded=false;
 static double sampleRate=48000;
@@ -70,12 +71,12 @@ static size_t batch(const int16_t *p,size_t n){
 }
 static void poll(){}
 static int16_t input(unsigned port,unsigned device,unsigned index,unsigned id){
-    return port==0 && device==RETRO_DEVICE_JOYPAD && index==0 && id<16 && (keys&(1u<<id)) ? 1:0;
+    return port<keys.size() && device==RETRO_DEVICE_JOYPAD && index==0 && id<16 && (keys[port]&(1u<<id)) ? 1:0;
 }
 static void closeCore(){
     if(loaded){retro_unload_game();loaded=false;}
     if(initialized){retro_deinit();initialized=false;}
-    rom.clear();audio.clear();keys=0;
+    rom.clear();audio.clear();keys.fill(0);
 }
 extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActivity_loadCore(JNIEnv *env,jclass,jbyteArray bytes,jstring directory){
     closeCore();
@@ -94,7 +95,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActiv
     retro_game_info info{};info.path="local.nes";info.data=rom.data();info.size=rom.size();
     loaded=retro_load_game(&info);
     if(!loaded){closeCore();return JNI_FALSE;}
-    retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);
+    // Nestopia uses subclass zero for a forced NES pad; plain JOYPAD selects auto.
+    constexpr unsigned nesPad = RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_JOYPAD, 0);
+    retro_set_controller_port_device(0,nesPad);
+    retro_set_controller_port_device(1,nesPad);
     retro_system_av_info av{};retro_get_system_av_info(&av);
     if(retro_get_region()!=RETRO_REGION_PAL||av.timing.fps<49||av.timing.fps>51||
         av.timing.sample_rate<8000||av.timing.sample_rate>192000||
@@ -105,9 +109,10 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActiv
     return JNI_TRUE;
 }
 extern "C" JNIEXPORT jint JNICALL Java_org_rescuerangers_expansion_MainActivity_rate(JNIEnv *,jclass){return static_cast<jint>(sampleRate);}
-extern "C" JNIEXPORT jint JNICALL Java_org_rescuerangers_expansion_MainActivity_step(JNIEnv *env,jclass,jint mask,jintArray pixels,jshortArray sound){
+extern "C" JNIEXPORT jint JNICALL Java_org_rescuerangers_expansion_MainActivity_step(JNIEnv *env,jclass,jint firstMask,jint secondMask,jintArray pixels,jshortArray sound){
     if(!loaded||!pixels||!sound||env->GetArrayLength(pixels)<256*240)return 0;
-    keys=static_cast<unsigned>(mask);audio.clear();retro_run();
+    keys={{static_cast<unsigned>(firstMask),static_cast<unsigned>(secondMask)}};
+    audio.clear();retro_run();
     env->SetIntArrayRegion(pixels,0,video.size(),video.data());
     const auto n=std::min<size_t>(audio.size(),env->GetArrayLength(sound));
     if(n)env->SetShortArrayRegion(sound,0,n,audio.data());
@@ -124,6 +129,6 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActiv
     size_t n=env->GetArrayLength(bytes);if(!n||n>4*1024*1024||n!=retro_serialize_size())return JNI_FALSE;
     std::vector<uint8_t> s(n);env->GetByteArrayRegion(bytes,0,n,reinterpret_cast<jbyte *>(s.data()));
     if(env->ExceptionCheck())return JNI_FALSE;
-    keys=0;audio.clear();return retro_unserialize(s.data(),n)?JNI_TRUE:JNI_FALSE;
+    keys.fill(0);audio.clear();return retro_unserialize(s.data(),n)?JNI_TRUE:JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL Java_org_rescuerangers_expansion_MainActivity_close(JNIEnv *,jclass){closeCore();}

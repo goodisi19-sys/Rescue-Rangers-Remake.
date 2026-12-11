@@ -64,7 +64,7 @@ public final class MusicSession {
                 short[] pcm=new short[16384];
                 long next=System.nanoTime();
                 while(running){
-                    int count=MainActivity.step(0,pixels,pcm);
+                    int count=MainActivity.step(0,0,pixels,pcm);
                     int off=0;
                     while(running&&off<count){
                         int n=track.write(pcm,off,count-off,AudioTrack.WRITE_NON_BLOCKING);
