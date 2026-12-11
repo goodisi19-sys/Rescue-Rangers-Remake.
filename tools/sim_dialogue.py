@@ -68,6 +68,9 @@ start:
         rts
 """, 0xC2C5)
     fixed[0x2C5:0x2C5 + len(mapper.data)] = mapper.data
+    # Synthetic event recorder only: no APU or proprietary driver emulation.
+    sound = sim_engine.assemble(".org $CE20\n inc $0750\n sta $0751\n sta $B6\n rts\n", 0xCE20)
+    fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
     stub = sim_engine.assemble(f"""
         .org $C000
 stub:

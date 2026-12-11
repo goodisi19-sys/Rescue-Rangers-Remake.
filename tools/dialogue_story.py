@@ -21,6 +21,9 @@ KIND_BOOT, KIND_STAGE, KIND_BOSS, KIND_EXIT = 0, 1, 2, 3
 TRIGGERS = {"boot": KIND_BOOT, "stage": KIND_STAGE, "boss": KIND_BOSS,
             "exit": KIND_EXIT}
 NO_FLAG = 0xFF
+# Native PAL scene cues observed in original-game traces; not NSF ordinals.
+SCENE_MUSIC = {"opening": 0x0F, "interlude": 0x17, "ending": 0x18}
+SCENE_MUSIC_BINDINGS = {"intro": "opening", "zipper_rescue": "interlude", "finale": "ending"}
 
 
 class StoryError(ValueError):
@@ -47,9 +50,10 @@ def build(catalog, story, stage_order, flag_bits):
     table = bytearray([len(scenes)])
     seen_flags = set()
     overrides = {}
+    music = {}
     for index, scene in enumerate(scenes):
         binding = bindings[scene["id"]]
-        if not isinstance(binding, dict) or set(binding) - {"trigger", "stage", "flag"}:
+        if not isinstance(binding, dict) or set(binding) - {"trigger", "stage", "flag", "music"}:
             raise StoryError(f"{scene['id']}: invalid binding")
         kind = TRIGGERS.get(binding.get("trigger"))
         if kind is None:
@@ -82,7 +86,16 @@ def build(catalog, story, stage_order, flag_bits):
             if boss_flags[stage_index] != NO_FLAG:
                 raise StoryError(f"{scene['id']}: two boss flags for stage {stage_index}")
             boss_flags[stage_index] = mask
-        table.extend((kind, stage_index, index, 0, 0, 0, 0, 0))
+        cue_name = binding.get("music")
+        cue = 0
+        if cue_name is not None:
+            if cue_name != SCENE_MUSIC_BINDINGS.get(scene["id"]) or cue_name not in SCENE_MUSIC:
+                raise StoryError(f"{scene['id']}: unsupported scene music {cue_name!r}")
+            if kind != (KIND_BOOT if cue_name == "opening" else KIND_BOSS):
+                raise StoryError(f"{scene['id']}: incorrect trigger for scene music")
+            cue = SCENE_MUSIC[cue_name]
+            music[scene["id"]] = cue
+        table.extend((kind, stage_index, index, cue, 0, 0, 0, 0))
         seen_flags.update(scene.get("requires", []))
     # Reachability: every required flag is either a boss flag or set by an earlier scene.
     producible = {flag for mask in boss_flags if mask != NO_FLAG for flag in flag_bits if flag_bits[flag] == mask}
@@ -99,7 +112,7 @@ def build(catalog, story, stage_order, flag_bits):
     return bytes(table) + bytes(boss_flags), {
         "scenes": len(scenes), "bossFlags": {str(i): mask for i, mask in enumerate(boss_flags)
                                              if mask != NO_FLAG},
-        "flags": sorted(producible), "stageOverrides": overrides,
+        "flags": sorted(producible), "stageOverrides": overrides, "sceneMusic": music,
     }
 
 
@@ -114,19 +127,23 @@ def self_test():
         {"id": "finale", "stage": "6-2", "requires": ["fatcat", "zipper_free"]},
     ]}
     story = {"schema": 1, "scenes": {
-        "intro": {"trigger": "boot"},
+        "intro": {"trigger": "boot", "music": "opening"},
         "one": {"trigger": "stage", "stage": "1-1"},
         "exit1": {"trigger": "exit", "stage": "1-1"},
         "mole": {"trigger": "boss", "stage": "2-2"},
         "rescue": {"trigger": "boss", "stage": "3-2", "flag": "mepps"},
-        "finale": {"trigger": "boss", "stage": "6-2", "flag": "fatcat"},
+        "finale": {"trigger": "boss", "stage": "6-2", "flag": "fatcat", "music": "ending"},
     }}
     bits = {"mepps": 1, "fatcat": 2, "zipper_free": 4}
     table, manifest = build(catalog, story, order, bits)
     assert table[0] == 6 and len(table) == 1 + 6 * 8 + len(order)
     assert manifest["bossFlags"] == {"2": 1, "3": 2}
+    assert manifest["sceneMusic"] == {"intro": 0x0f, "finale": 0x18}
+    assert table[4] == 0x0f and table[1 + 5*8 + 3] == 0x18
+    assert table[1 + 8 + 3] == 0
     for broken in (
         dict(story, scenes={**story["scenes"], "one": {"trigger": "boot"}}),
+        dict(story, scenes={**story["scenes"], "one": {"trigger": "stage", "stage": "1-1", "music": "ending"}}),
         dict(story, scenes={**story["scenes"],
                             "finale": {"trigger": "boss", "stage": "3-2", "flag": "fatcat"}}),
         dict(story, scenes={**story["scenes"], "rescue": {"trigger": "boss", "stage": "3-2"}}),

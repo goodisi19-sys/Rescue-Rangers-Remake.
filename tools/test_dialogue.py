@@ -36,6 +36,24 @@ class DialogueRuntimeTest(unittest.TestCase):
         self.assertEqual(sim_dialogue.test_finale_gate(harness)["scene"], "finale")
         self.assertTrue(sim_dialogue.test_pause_and_bounds(harness)["pause"])
 
+    def test_scene_music_lifecycle(self):
+        harness = sim_dialogue.Harness()
+        ram = harness.ram
+        ram[0xB6] = 3
+        self.assertTrue(harness.frame(0))
+        self.assertEqual((ram[0x0750], ram[0xB6]), (1, 0x0F))
+        for _ in range(25):
+            harness.frame(0)
+        self.assertEqual(ram[0x0750], 1)
+        harness.run_to_completion()
+        self.assertEqual((ram[0x0750], ram[0xB6]), (2, 3))
+        sim_dialogue.test_stage_entry_and_one_shot(harness)
+        self.assertEqual((ram[0x0750], ram[0xB6]), (2, 3))
+        sim_dialogue.test_mepps_rescue(harness)
+        self.assertEqual((ram[0x0750], ram[0xB6]), (3, 0x17))
+        sim_dialogue.test_finale_gate(harness)
+        self.assertEqual((ram[0x0750], ram[0xB6]), (4, 0x18))
+
     def test_fx_tick_pause_preserves_state(self):
         harness = sim_dialogue.Harness()
         result = sim_dialogue.test_fx_tick_pause(harness)

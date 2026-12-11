@@ -131,6 +131,8 @@ def build_rom(image, engine, driver):
     banks[0][0x3508:0x3508 + len(fallback.data)] = fallback.data
     banks[15] = bytearray(0x4000)
     banks[15][:len(driver.data)] = driver.data
+    sound = assemble(".org $CE20\n sta $B6\n rts\n", 0xCE20)
+    banks[15][0x0E20:0x0E20 + len(sound.data)] = sound.data
     fixed = engine["fixed"].data
     banks[15][FIXED_BASE - 0xC000:FIXED_BASE - 0xC000 + len(fixed)] = fixed
     return HEADER + b"".join(bytes(bank) for bank in banks)

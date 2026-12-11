@@ -3,7 +3,7 @@
 ; Data shares the engine bank, so reading a scene never switches PRG:
 ;   DIALOG_PAYLOAD  scene records: row count, then [length][tile...] per row
 ;   DIALOG_EVENTS   count + 8-byte event records
-;   DIALOG_STORY    count + 8-byte story records (kind, stage, scene, pad...)
+;   DIALOG_STORY    count + 8-byte story records (kind, stage, scene, music, pad...)
 ;   DIALOG_BOSS     one story-flag byte per stage (0xFF = none)
 ;
 ; A scene is a text overlay: the runtime pauses gameplay (dlg_update returns
@@ -45,6 +45,7 @@ D_LINE     = DLG_STATE + 40
 D_END      = DLG_STATE + 41
 D_PEND     = DLG_STATE + 43
 D_TARGET   = DLG_STATE + 44
+D_AUDIO_PREV = DLG_STATE + 45
 
 ; --- init ------------------------------------------------------------------
 dlg_init:
@@ -216,6 +217,7 @@ dlg_try:
         sta D_LEN + 1
         lda DIALOG_EVENTS + 7,x
         sta D_SET
+        lda DIALOG_STORY + 4,x ; cue byte in the selected record, zero = retain
         jsr dlg_begin
         rts
 .next:
@@ -293,6 +295,7 @@ dlg_before_transition:
 ; begin a scene: read rows, save PPU, select CHR, render page 0
 ; ---------------------------------------------------------------------------
 dlg_begin:
+        jsr dlg_audio_begin
         lda #1
         sta D_ACTIVE
         lda #0
@@ -317,6 +320,23 @@ dlg_begin:
         lda $2001
         sta D_PPU
         jsr dlg_render_page
+        rts
+
+; A = verified native scene cue; zero keeps the current stage music.
+; Only the opening restores the previous stage cue. Victory and ending
+; themes are left to the native next-stage/reset flow, never retriggered per page.
+dlg_audio_begin:
+        ldx #0
+        stx D_AUDIO_PREV
+        cmp #0
+        beq .done
+        cmp #$0F
+        bne .play
+        ldx $B6
+        stx D_AUDIO_PREV
+.play:
+        jsr STOCK_SOUND_COMMAND
+.done:
         rts
 
 ; render the current page with rendering disabled
@@ -610,4 +630,12 @@ dlg_complete:
         jsr dlg_chr_write
         lda D_PPU
         sta $2001
+        lda D_AUDIO_PREV
+        beq .done
+        pha
+        lda #0
+        sta D_AUDIO_PREV
+        pla
+        jsr STOCK_SOUND_COMMAND
+.done:
         rts

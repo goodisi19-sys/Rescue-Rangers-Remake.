@@ -2,7 +2,8 @@
   "schema": 1,
   "scenes": {
     "intro": {
-      "trigger": "boot"
+      "trigger": "boot",
+      "music": "opening"
     },
     "bakery_trail": {
       "trigger": "stage",
@@ -27,7 +28,8 @@
     "zipper_rescue": {
       "trigger": "boss",
       "stage": "3-2",
-      "flag": "mepps_defeated"
+      "flag": "mepps_defeated",
+      "music": "interlude"
     },
     "scrapyard_exit": {
       "trigger": "exit",
@@ -56,7 +58,8 @@
     "finale": {
       "trigger": "boss",
       "stage": "6-2",
-      "flag": "fatcat_defeated"
+      "flag": "fatcat_defeated",
+      "music": "ending"
     }
   }
 }
