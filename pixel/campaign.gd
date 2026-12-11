@@ -4,15 +4,12 @@ extends Node2D
 const Data = preload("res://pixel/campaign_data.gd")
 const EnvironmentBackdrop = preload("res://pixel/environment_backdrop.gd")
 const EnvironmentMotion = preload("res://pixel/environment_motion.gd")
-const OriginalHero = preload("res://pixel/original_hero.gd")
+const PalHero = preload("res://pixel/pal_hero.gd")
 const Dialogue = preload("res://pixel/dialogue_ru.gd")
 const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sewer_exit",4:"station_exit",5:"zipper_rescue",6:"scrapyard_exit",7:"assembly_exit",8:"robot_defeated",9:"tower_exit",10:"airship_exit",11:"finale"}
 const ROOM_ART = [
-	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
-	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
-const FINISH_ART = [
-	preload("res://pixel/art/finish_0.svg"), preload("res://pixel/art/finish_1.svg"),
-	preload("res://pixel/art/finish_2.svg"), preload("res://pixel/art/finish_3.svg")]
+	preload("res://pixel/art/classic_rooms_0.svg"), preload("res://pixel/art/classic_rooms_1.svg"),
+	preload("res://pixel/art/classic_rooms_2.svg"), preload("res://pixel/art/classic_rooms_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const ACTOR_MOTION_ART = preload("res://pixel/art/actors_pixel_v2.svg")
 const VIEW_W = 480.0
@@ -30,6 +27,7 @@ const BOSS_NAMES = {"mole":"Крот","mepps":"Меппс","robo_cat":"Робо-
 const BOSS_SPRITES = {"mole":4,"mepps":5,"robo_cat":6,"fat_cat":7}
 var data: Dictionary = Data.load_data()
 var hero_texture: ImageTexture
+var box_texture: ImageTexture
 var font: Font
 var stage_index = 0
 var level: Dictionary = {}
@@ -79,6 +77,11 @@ class Runner:
 	var prev_jump := false
 	var prev_action := false
 	var prev_up := false
+	var visual_walk := 0.0
+	var visual_walking := false
+	var visual_throw := 0.0
+	var visual_land := 0.0
+	var visual_crouch := false
 
 var lead := Runner.new()
 var partner: Runner
@@ -159,7 +162,8 @@ var shown_final_intro = false
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	font = ThemeDB.fallback_font
-	hero_texture = OriginalHero.texture()
+	hero_texture = PalHero.texture()
+	box_texture = PalHero.box_texture()
 	load_controls()
 	read_progress()
 	load_stage(0)
@@ -252,6 +256,11 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	prev_up = false
 	immunity = 0.0
 	recoil_time = 0.0
+	lead.visual_walk = 0.0
+	lead.visual_walking = false
+	lead.visual_throw = 0.0
+	lead.visual_land = 0.0
+	lead.visual_crouch = false
 	var spawn = Vector2(24,208)
 	var base = art_offset(stage_index)
 	var all_screens: Array = level["screens"]
@@ -1039,8 +1048,19 @@ func tick_runner(runner: Runner, dt: float, controls: Array) -> int:
 	move_v(runner.velocity.y*dt,runner)
 	if airborne and runner.grounded and falling_speed >= 48.0 and music_bridge != null and music_cue >= 0:
 		music_bridge.playEffect("land")
+	runner.visual_throw = maxf(0.0,runner.visual_throw-dt)
+	runner.visual_land = maxf(0.0,runner.visual_land-dt)
+	if airborne and runner.grounded and falling_speed>=48.0:
+		runner.visual_land = 5.0/50.0
 	if not recoiling and action and not runner.prev_action:
+		var had_crate = runner.carrying
 		use_crate(up,runner)
+		if had_crate and not runner.carrying:
+			runner.visual_throw = 12.0/50.0
+	var walking = runner.grounded and direction!=0 and not runner.cover and not recoiling
+	runner.visual_walk = runner.visual_walk+dt if walking and runner.visual_walking else 0.0
+	runner.visual_walking = walking
+	runner.visual_crouch = crouch and runner.grounded
 	runner.prev_action = action
 	runner.prev_jump = jump
 	var up_edge = up and not runner.prev_up
@@ -1333,7 +1353,7 @@ func flame(p: Vector2, width: int, seed: int) -> void:
 		px(Rect2(p+Vector2(i+1,-2),Vector2(2,2)),"#f7c96a")
 
 func fan_anim(center: Vector2, radius: float, seed: int) -> void:
-	var angle = elapsed*3.1+float(seed)
+	var angle = floorf(PalHero.pal_time(elapsed)*50.0/5.0)*0.314159+float(seed)
 	for j in range(4):
 		var a = angle+float(j)*PI/2
 		for n in range(4, int(radius)-4, 3):
@@ -1346,7 +1366,7 @@ func fan_anim(center: Vector2, radius: float, seed: int) -> void:
 func draw_decor(room: Dictionary) -> void:
 	var x = float(room["offset"])
 	var i = int(room["original_index"])
-	EnvironmentMotion.draw(self, stage_index, x, i, elapsed)
+	EnvironmentMotion.draw(self, stage_index, x, i, PalHero.pal_time(elapsed))
 	if stage_index == 0:
 		match i:
 			3:
@@ -1362,11 +1382,7 @@ func draw_decor(room: Dictionary) -> void:
 			6:
 				fan_anim(Vector2(x+63,80),30,0)
 				fan_anim(Vector2(x+192,80),30,3)
-	# Moving set dressing for the other environments, away from collision surfaces.
-	if stage_index in [6,7,9]:
-		fan_anim(Vector2(x+44,100),19,i)
-	if stage_index in [3,10]:
-		fan_anim(Vector2(x+42,108 if stage_index==3 else 126),21,i)
+	# The new artwork owns the room silhouettes; avoid unrelated fans floating in front of windows.
 	if stage_index == 8:
 		for j in range(3):
 			var yy = 75+int(fposmod(elapsed*25+j*9,28))
@@ -1437,7 +1453,6 @@ func draw_room(room: Dictionary) -> void:
 	var source = Rect2((local%8)*256, int(local/8)*240,256,240)
 	var dest = Rect2(float(room["offset"]),0,256,240)
 	draw_texture_rect_region(ROOM_ART[int(id/32)],dest,source)
-	draw_texture_rect_region(FINISH_ART[int(id/32)],dest,source)
 	draw_decor(room)
 
 func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
@@ -1468,7 +1483,7 @@ func draw_boss() -> void:
 			tint = Color("#fff3c9") if int(elapsed*24)%2==0 else Color("#dc845f")
 		elif bool(boss["vulnerable"]) and int(elapsed*12)%2==0:
 			tint = Color("#fff1c0")
-		var frame = int(elapsed*8)%2
+		var frame = floori(PalHero.pal_time(elapsed)*50.0/8.0)%2
 		if bool(boss["attack"]):
 			frame = 3
 		elif bool(boss["active"]) and not bool(boss["vulnerable"]):
@@ -1489,29 +1504,39 @@ func draw_boss() -> void:
 				px(Rect2(w-Vector2(8,0),Vector2(16,10)),"#bb5d43")
 				px(Rect2(w-Vector2(5,2),Vector2(10,4)),"#e9b05f")
 
+func draw_crate_at(destination: Rect2) -> void:
+	if box_texture != null:
+		draw_texture_rect(box_texture,destination,false)
+	else:
+		sprite(8,destination)
+
 func draw_player(runner: Runner, use_dale: bool) -> void:
 	if runner.cover:
-		sprite(8,Rect2(runner.pos.round()-Vector2(14,26),Vector2(28,28)))
+		draw_crate_at(Rect2(runner.pos.round()-Vector2(8,16),Vector2(16,16)))
 		return
-	if runner.immunity>0 and int(elapsed*14)%2==1:
+	if runner.immunity>0 and floori(PalHero.pal_time(elapsed)*50.0/4.0)%2==1:
 		return
 	var frame = 0
-	if runner.carrying:
-		frame = 4
+	if runner.visual_throw>0:
+		frame = 11
 	elif not runner.grounded:
-		frame = 2
-	elif absf(runner.velocity.x)>12:
-		frame = [0,1,3,1][int(elapsed*12)%4]
-	var src = Rect2(frame*32,32 if use_dale else 0,32,32)
+		frame = 10 if runner.carrying else 5
+	elif runner.visual_crouch or (runner.visual_land>0 and not runner.carrying and not runner.visual_walking):
+		frame = 4
+	elif runner.visual_walking or absf(runner.velocity.x)>12:
+		frame = PalHero.walk_pose(runner.visual_walk,runner.carrying)
+	elif runner.carrying:
+		frame = 6
+	var src = Rect2(frame*40,40 if use_dale else 0,40,40)
 	if hero_texture!=null:
 		if runner.facing==1:
-			draw_texture_rect_region(hero_texture,Rect2(runner.pos.round()-Vector2(16,32),Vector2(32,32)),src)
+			draw_texture_rect_region(hero_texture,Rect2(runner.pos.round()-Vector2(20,32),Vector2(40,40)),src)
 		else:
-			draw_set_transform(Vector2((runner.pos.x-camera_x)*2+world_left(),60+runner.pos.y*2),0,Vector2(-2,2))
-			draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),src)
+			draw_set_transform(Vector2((roundf(runner.pos.x)-camera_x)*2+world_left(),60+roundf(runner.pos.y)*2),0,Vector2(-2,2))
+			draw_texture_rect_region(hero_texture,Rect2(-20,-32,40,40),src)
 			draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
 	if runner.carrying:
-		sprite(8,Rect2(runner.pos.round()-Vector2(14,49),Vector2(28,28)))
+		draw_crate_at(Rect2(runner.pos.round()-Vector2(8,40),Vector2(16,16)))
 
 func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
@@ -1521,7 +1546,6 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
 	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
-	EnvironmentBackdrop.draw(self,stage_index,camera_x,minf(VIEW_W,world_width))
 	for room in rooms:
 		var x = float(room["offset"])
 		if x+256>=camera_x-2 and x<=camera_x+VIEW_W+2:
@@ -1549,7 +1573,7 @@ func _draw() -> void:
 	for e in enemies:
 		var p: Vector2 = e["p"]
 		var kind = int(e["kind"])
-		var frame = int(elapsed*9+float(e["phase"]))%2
+		var frame = floori((PalHero.pal_time(elapsed)*50.0+float(e["phase"])*8.0)/8.0)%2
 		if bool(e.get("warning",false)):
 			frame = 2
 		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
@@ -1569,7 +1593,7 @@ func _draw() -> void:
 			if age<0.85:
 				px(Rect2(q,Vector2(2,2)),"#eab66f")
 	for c in crates:
-		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
+		draw_crate_at(Rect2(Vector2(c["p"]).round()-Vector2(8,8),Vector2(16,16)))
 	for shot in shots:
 		var p: Vector2 = Vector2(shot["p"]).round()
 		var color = "#c29a68" if str(shot["kind"])=="rock" else ("#a5bac1" if str(shot["kind"])=="bolt" else "#f38b43")
