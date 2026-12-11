@@ -54,6 +54,24 @@ class DialogueRuntimeTest(unittest.TestCase):
         sim_dialogue.test_finale_gate(harness)
         self.assertEqual((ram[0x0750], ram[0xB6]), (4, 0x18))
 
+    def test_dialogue_confirmation_one_shot(self):
+        harness = sim_dialogue.Harness()
+        ram = harness.ram
+        ram[0xB6] = 3
+        self.assertTrue(harness.frame(0))
+        for _ in range(25):
+            harness.frame(0)
+        self.assertEqual(ram[0x0752],0)
+        harness.frame(1)
+        self.assertEqual((ram[0x0752],ram[0x0753]),(1,0x32))
+        for _ in range(30):
+            harness.frame(1)
+        self.assertEqual(ram[0x0752],1)
+        harness.frame(0)
+        harness.frame(1)
+        self.assertEqual(ram[0x0752],2)
+        self.assertEqual(ram[0xB6],0x0F)
+
     def test_fx_tick_pause_preserves_state(self):
         harness = sim_dialogue.Harness()
         result = sim_dialogue.test_fx_tick_pause(harness)

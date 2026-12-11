@@ -107,7 +107,7 @@ def build_rom(actor_config):
     fixed[0x2C5:0x2C5 + len(mapper.data)] = mapper.data
     sound = assemble(".org $CE20\n inc $0750\n sta $0751\n rts\n", 0xCE20)
     fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
-    sfx = assemble(".org $CE31\n inc $0752\n sta $0753\n rts\n", 0xCE31)
+    sfx = assemble(".org $CE31\n inc $0752\n sta $0753\n cmp #$25\n bne .done\n inc $0754\n.done:\n rts\n", 0xCE31)
     fixed[0x0E31:0x0E31 + len(sfx.data)] = sfx.data
     stub = assemble(f"""
         .org $C000
@@ -404,11 +404,11 @@ def run_player_tests():
     if hits < 2 or not death:
         raise ActorSimError(f"player death: hits={hits} death={death}")
     ram = sim.machine.bus.ram
-    if ram[0x0752] != hits or ram[0x0753] != 0x25:
+    if ram[0x0754] != hits:
         raise ActorSimError(f"Damage SFX not one-shot: {hits=} calls={ram[0x0752]}")
     if ram[0x0750] != 0:
         raise ActorSimError("Damage unexpectedly requested a music command")
-    return {"hits": hits, "death": death, "damage_sfx_calls": ram[0x0752]}
+    return {"hits": hits, "death": death, "damage_sfx_calls": ram[0x0754]}
 
 
 def main():

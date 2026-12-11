@@ -71,7 +71,8 @@ start:
     # Synthetic event recorder only: no APU or proprietary driver emulation.
     sound = sim_engine.assemble(".org $CE20\n inc $0750\n sta $0751\n sta $B6\n rts\n", 0xCE20)
     fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
-    fixed[0x0E31] = 0x60  # synthetic SFX return, not a sound driver
+    sfx = sim_engine.assemble(".org $CE31\n inc $0752\n sta $0753\n rts\n", 0xCE31)
+    fixed[0x0E31:0x0E31 + len(sfx.data)] = sfx.data
     stub = sim_engine.assemble(f"""
         .org $C000
 stub:

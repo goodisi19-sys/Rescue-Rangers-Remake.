@@ -560,6 +560,9 @@ dlg_frame:
         lda D_BTN
         and #$09
         beq .held
+        ; Native menu confirmation, accepted button edge only.
+        lda #$32
+        jsr STOCK_SFX_COMMAND
         jsr dlg_advance
 .held:
         lda D_BTN

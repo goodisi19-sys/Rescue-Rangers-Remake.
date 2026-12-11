@@ -58,6 +58,10 @@ S_BBASE_X     = ACT_STATE + 55
 S_BBASE_Y     = ACT_STATE + 56
 S_LOOP        = ACT_STATE + 57
 S_ROW         = ACT_STATE + 58
+S_AUDIO_NOW   = ACT_STATE + 59
+S_AUDIO_PREV  = ACT_STATE + 60
+S_AUDIO_EDGE  = ACT_STATE + 61
+S_AUDIO_DELAY = ACT_STATE + 62
 
 BOSS_ACTIVE   = $01
 BOSS_VULN     = $02
@@ -69,6 +73,13 @@ STOCK_SFX_COMMAND = $CE31
 STOCK_SFX_PLAYER_HIT = $25
 ; Native crate collision with enemy, verified by real PAL differential replay.
 STOCK_SFX_ENEMY_HIT = $2D
+; Original action sounds reused as authored mechanism cues, not stock mechanism IDs.
+STOCK_SFX_SWISH = $24
+STOCK_SFX_SWITCH = $32
+STOCK_SFX_CLANK = $2D
+MECH_SWISH = 1
+MECH_SWITCH = 2
+MECH_CLANK = 4
 ; Indexed by actor_pack.BOSSES (0=none, 1=mole, 2=mepps, 3=robo_cat, 4=fat_cat).
 BOSS_FIGHT_CUES: .byte 0, $1E, $1E, $0E, $1F
 
@@ -100,7 +111,7 @@ eng_actors_init:
         lda #$53
         sta S_MAGIC1
         lda #0
-        ldx #S_LOOP - S_FRAME
+        ldx #S_AUDIO_DELAY - S_FRAME
 .clear:
         sta S_FRAME,x
         dex
@@ -135,6 +146,8 @@ eng_actors_segment:
         sta S_BOSS_HP
         sta S_BOSS_ID
         sta S_BOSS_IHIT
+        sta S_AUDIO_PREV
+        sta S_AUDIO_DELAY
         sta S_WATER
         lda #1
         sta S_BOSS_PHASE
@@ -235,6 +248,11 @@ eng_actors_update:
         sta S_FORCE_Y
         sta S_EFFECT
         sta S_RECT_COUNT
+        sta S_AUDIO_NOW
+        lda S_AUDIO_DELAY
+        beq .audio_ready
+        dec S_AUDIO_DELAY
+.audio_ready:
         lda S_IFRAME
         beq .no_iframe
         dec S_IFRAME
@@ -249,6 +267,12 @@ eng_actors_update:
         jsr eng_actors_walk
         jsr eng_boss_update
         jsr eng_boss_attack
+        lda S_AUDIO_PREV
+        eor #$FF
+        and S_AUDIO_NOW
+        sta S_AUDIO_EDGE
+        lda S_AUDIO_NOW
+        sta S_AUDIO_PREV
         lda #0
         sta S_INPUT_HIT
         ; S_HIT is cleared each frame; invulnerability gates actual damage.
@@ -265,10 +289,55 @@ eng_actors_update:
         ; takes precedence if both events occur in the same frame.
         lda S_BOSS_IHIT
         cmp #40
-        bne .no_sfx
+        bne mech_audio_dispatch
         lda #STOCK_SFX_ENEMY_HIT
-        jsr STOCK_SFX_COMMAND
-.no_sfx:
+        jmp STOCK_SFX_COMMAND
+
+; One edge-triggered mechanism sound at most, with a 12-frame cooldown.
+; Damage and accepted boss hits bypass this lower priority path.
+mech_audio_dispatch:
+        lda S_AUDIO_DELAY
+        bne .done
+        lda S_AUDIO_EDGE
+        and #MECH_CLANK
+        beq .switch
+        lda #STOCK_SFX_CLANK
+        bne .play
+.switch:
+        lda S_AUDIO_EDGE
+        and #MECH_SWITCH
+        beq .swish
+        lda #STOCK_SFX_SWITCH
+        bne .play
+.swish:
+        lda S_AUDIO_EDGE
+        and #MECH_SWISH
+        beq .done
+        lda #STOCK_SFX_SWISH
+.play:
+        ldx #12
+        stx S_AUDIO_DELAY
+        jmp STOCK_SFX_COMMAND
+.done:
+        rts
+
+mech_sound_mark:
+        ora S_AUDIO_NOW
+        sta S_AUDIO_NOW
+        rts
+
+; A is triangle displacement; X is sound class. Mark the turn only.
+mech_turn_audio:
+        pha
+        lda S_TMP2
+        beq .mark
+        cmp S_TMP1
+        bne .done
+.mark:
+        txa
+        jsr mech_sound_mark
+.done:
+        pla
         rts
 
 ; ---------------------------------------------------------------------------
@@ -509,6 +578,8 @@ mech_steam:
         cmp S_TMP1
         bcc .closed
         ; open: vent height p2 above the base
+        lda #MECH_SWISH
+        jsr mech_sound_mark
         lda S_BX
         sec
         sbc #8
@@ -566,6 +637,8 @@ mech_platform:
         lda S_P2
         sta S_P1                ; mask
         jsr act_triangle
+        ldx #MECH_SWITCH
+        jsr mech_turn_audio
         sta S_TMP1              ; offset
         lda S_TMP0
         beq .horizontal
@@ -608,6 +681,8 @@ mech_water:
         lda S_EFFECT
         ora #2
         sta S_EFFECT
+        lda #MECH_SWISH
+        jsr mech_sound_mark
         lda PLAYER_X
         sta S_BX
         lda S_WATER
@@ -651,6 +726,8 @@ mech_conveyor:
         adc #1
 .right:
         sta S_FORCE_X
+        lda #MECH_SWITCH
+        jsr mech_sound_mark
 .done:
         rts
 
@@ -670,6 +747,8 @@ mech_press:
         cmp S_TMP1
         bcc .warning
         ; down: crusher above the base
+        lda #MECH_CLANK
+        jsr mech_sound_mark
         lda S_BX
         sec
         sbc #16
@@ -716,6 +795,8 @@ mech_electric:
         sta S_EFFECT
         jmp .done
 .on:
+        lda #MECH_SWITCH
+        jsr mech_sound_mark
         lda S_BX
         sec
         sbc #8
@@ -728,6 +809,8 @@ mech_electric:
 mech_gear:
         jsr mech_load
         jsr act_triangle
+        ldx #MECH_CLANK
+        jsr mech_turn_audio
         clc
         adc S_BX
         sta S_BX
@@ -738,6 +821,8 @@ mech_gear:
 mech_crane:
         jsr mech_load
         jsr act_triangle
+        ldx #MECH_SWITCH
+        jsr mech_turn_audio
         sta S_TMP0
         lda S_BY
         sec
@@ -779,6 +864,8 @@ mech_wind:
         lda S_EFFECT
         ora #4
         sta S_EFFECT
+        lda #MECH_SWISH
+        jsr mech_sound_mark
         lda #2
         sta S_FORCE_X
         lda S_P2

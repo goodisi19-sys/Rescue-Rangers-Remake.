@@ -20,6 +20,34 @@ class ActorRuntimeTest(unittest.TestCase):
             "press", "electric_trap", "gear", "magnetic_crane", "wind_gust",
         })
 
+    def test_mechanism_audio_edges(self):
+        cases = (("steam_valve",[64,24,32],0x24,0,180),
+                 ("moving_platform",[0,1,31],0x32,0,180),
+                 ("rising_water",[200,1],0x24,120,190),
+                 ("conveyor",[0,2],0x32,136,198),
+                 ("press",[64,24],0x2d,0,180),
+                 ("electric_trap",[64,24],0x32,0,180),
+                 ("gear",[1,31],0x2d,0,180),
+                 ("magnetic_crane",[1,31],0x32,0,180),
+                 ("wind_gust",[64,32,1],0x24,0,180))
+        for name, params, cue, x, y in cases:
+            with self.subTest(mechanism=name):
+                sim = sim_actors.Harness(sim_actors.config([sim_actors.mechanism(name,params)]))
+                events=[]
+                ram=sim.machine.bus.ram
+                for frame in range(128):
+                    # No player damage: test the mechanism path independently.
+                    sim.machine.bus.write(sim_actors.ACT["iframe"],90)
+                    before=ram[0x0752]
+                    sim.frame(player_x=x,player_y=y)
+                    if ram[0x0752]!=before:
+                        self.assertEqual(ram[0x0752], before+1)
+                        self.assertEqual(ram[0x0753],cue)
+                        events.append(frame)
+                self.assertTrue(events, name)
+                self.assertTrue(all(b-a>=12 for a,b in zip(events,events[1:])), name)
+                self.assertEqual(ram[0x0750],0)
+
     def test_boss_fights(self):
         for boss, name, hp in (("mole", "mole", 5), ("mepps", "mepps", 5),
                                ("robo_cat", "robo_cat", 7), ("fat_cat", "fat_cat", 8)):
