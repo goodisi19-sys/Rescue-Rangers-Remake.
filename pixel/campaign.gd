@@ -1007,6 +1007,17 @@ func activate_menu(index: int) -> void:
 		3: open_classic()
 
 func ui_click(p: Vector2) -> bool:
+	if pause_in_game:
+		if Rect2(340,318,280,50).has_point(p):
+			pause_in_game = false
+			editing = false
+			menu = true
+			dialogue_lines.clear()
+			dialogue_next = false
+		elif Rect2(820,7,44,46).has_point(p):
+			pause_in_game = false
+		fingers.clear()
+		return true
 	if not dialogue_lines.is_empty():
 		advance_dialogue()
 		return true
@@ -1016,12 +1027,6 @@ func ui_click(p: Vector2) -> bool:
 				menu_index = i
 				activate_menu(i)
 				break
-		return true
-	if pause_in_game and Rect2(340,318,280,50).has_point(p):
-		pause_in_game = false
-		editing = false
-		menu = true
-		fingers.clear()
 		return true
 	if Rect2(870,7,84,46).has_point(p):
 		editing = not editing
@@ -1049,27 +1054,29 @@ func ui_click(p: Vector2) -> bool:
 	return false
 
 func _input(event: InputEvent) -> void:
+	var menu_visible = menu or finished
 	if event is InputEventKey and event.pressed and not event.echo:
 		if not dialogue_lines.is_empty() and event.keycode == KEY_ENTER:
-			advance_dialogue()
+			if not pause_in_game:
+				advance_dialogue()
 			return
 		if event.keycode == KEY_ESCAPE:
-			if not menu:
+			if not menu_visible:
 				pause_in_game = not pause_in_game
 			fingers.clear()
-		elif menu and event.keycode == KEY_ENTER:
+		elif menu_visible and event.keycode == KEY_ENTER:
 			activate_menu(menu_index)
-		elif menu and event.keycode == KEY_UP:
+		elif menu_visible and event.keycode == KEY_UP:
 			menu_index = posmod(menu_index-1,4)
-		elif menu and event.keycode == KEY_DOWN:
+		elif menu_visible and event.keycode == KEY_DOWN:
 			menu_index = posmod(menu_index+1,4)
-		elif menu and event.keycode == KEY_C:
+		elif menu_visible and event.keycode == KEY_C:
 			dale = not dale
-	if event is InputEventJoypadButton and event.pressed and not menu and event.button_index==JOY_BUTTON_START:
+	if event is InputEventJoypadButton and event.pressed and not menu_visible and event.button_index==JOY_BUTTON_START:
 		pause_in_game = not pause_in_game
 		fingers.clear()
 		return
-	if event is InputEventJoypadButton and event.pressed and menu:
+	if event is InputEventJoypadButton and event.pressed and menu_visible:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
 			activate_menu(menu_index)
 		elif event.button_index == JOY_BUTTON_DPAD_UP:
@@ -1103,7 +1110,8 @@ func _input(event: InputEvent) -> void:
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		if menu or finished or pause_in_game or not dialogue_lines.is_empty():
+		# Touch presses already reach this scene as InputEventScreenTouch.
+		if event.device != InputEvent.DEVICE_ID_EMULATION and (menu_visible or pause_in_game or not dialogue_lines.is_empty()):
 			ui_click(event.position)
 
 func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:

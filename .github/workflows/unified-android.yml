@@ -6,6 +6,7 @@ on:
       - "pixel/**"
       - "android-nes/**"
       - "addons/classic_android/**"
+      - "tests/pixel_input.gd"
       - "project.godot"
       - "export_presets.cfg"
       - ".github/workflows/unified-android.yml"
@@ -83,6 +84,8 @@ jobs:
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/unified-import.log; then exit 1; fi
           timeout 90s godot --headless --path . --script res://tests/pixel_campaign.gd 2>&1 | tee /tmp/unified-tests.log
           grep -q 'PIXEL CAMPAIGN TESTS PASSED' /tmp/unified-tests.log
+          timeout 90s godot --headless --path . --script res://tests/pixel_input.gd 2>&1 | tee /tmp/unified-input.log
+          grep -q 'PIXEL INPUT TESTS PASSED' /tmp/unified-input.log
       - name: Build unified Android APK
         run: |
           set -o pipefail
