@@ -3,6 +3,8 @@ extends Node2D
 # rendering is 2x nearest-neighbour; no emulator or ROM runs in the app.
 const Data = preload("res://pixel/campaign_data.gd")
 const OriginalHero = preload("res://pixel/original_hero.gd")
+const Dialogue = preload("res://pixel/dialogue_ru.gd")
+const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sewer_exit",4:"station_exit",5:"zipper_rescue",6:"scrapyard_exit",7:"assembly_exit",8:"robot_defeated",9:"tower_exit",10:"airship_exit",11:"finale"}
 const ROOM_ART = [
 	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
 	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
@@ -77,6 +79,11 @@ var has_save = false
 var checkpoint_flash = 0.0
 var message = ""
 var message_time = 0.0
+var dialogue_lines: Array = []
+var dialogue_index = 0
+var dialogue_next = false
+var dialogue_pressed = false
+var shown_final_intro = false
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -116,6 +123,8 @@ func start_campaign(resume: bool) -> void:
 	main_snapshot.clear()
 	load_stage(saved_stage if resume and has_save else 0)
 	save_progress()
+	if not resume:
+		begin_dialogue("intro",false)
 
 func art_offset(index: int) -> int:
 	var result = 0
@@ -127,6 +136,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	stage_index = clampi(index,0,11)
 	level = data["levels"][stage_index]
 	bonus_id = optional_id
+	shown_final_intro = false
 	rooms = []
 	blocks = []
 	ledges = []
@@ -423,6 +433,10 @@ func tick_boss(dt: float) -> void:
 	var arena = float(boss["arena"])
 	if pos.x < arena-20:
 		return
+	if stage_index==11 and not shown_final_intro:
+		shown_final_intro = true
+		begin_dialogue("final_boss_intro",false)
+		return
 	boss["active"] = true
 	boss["timer"] = float(boss["timer"])+dt
 	boss["stun"] = maxf(0,float(boss["stun"])-dt)
@@ -535,6 +549,35 @@ func enter_door() -> void:
 				return
 
 func next_stage() -> void:
+	if EXIT_DIALOGUE.has(stage_index):
+		begin_dialogue(str(EXIT_DIALOGUE[stage_index]),true)
+	else:
+		advance_stage()
+
+func begin_dialogue(id: String, advance: bool) -> void:
+	for scene in Dialogue.scenes():
+		if scene["id"]==id:
+			dialogue_lines = scene["lines"]
+			dialogue_index = 0
+			dialogue_next = advance
+			dialogue_pressed = true
+			fingers.clear()
+			return
+	if advance:
+		advance_stage()
+
+func advance_dialogue() -> void:
+	if dialogue_lines.is_empty():
+		return
+	dialogue_index += 1
+	if dialogue_index >= dialogue_lines.size():
+		dialogue_lines = []
+		var go = dialogue_next
+		dialogue_next = false
+		if go:
+			advance_stage()
+
+func advance_stage() -> void:
 	if stage_index==11:
 		finished = true
 		score += 1000
@@ -560,6 +603,7 @@ func tick_markers(up_edge: bool) -> bool:
 		var old_bonus = bonus_id
 		enter_door()
 		if old_bonus != bonus_id:
+			prev_up = true
 			return true
 	if bonus_id.is_empty() and (boss.is_empty() or int(boss["hp"])<=0):
 		for p in exits:
@@ -606,6 +650,12 @@ func read_input() -> Array:
 # Separable deterministic gameplay step used by controller-driven CI tests.
 func tick(dt: float, controls: Array) -> void:
 	if menu or editing or finished:
+		return
+	if not dialogue_lines.is_empty():
+		var pressed_now = bool(controls[2]) or bool(controls[3]) or bool(controls[4])
+		if pressed_now and not dialogue_pressed:
+			advance_dialogue()
+		dialogue_pressed = pressed_now
 		return
 	elapsed += dt
 	immunity = maxf(0,immunity-dt)
@@ -692,6 +742,9 @@ func _notification(what: int) -> void:
 		prev_up = false
 
 func ui_click(p: Vector2) -> bool:
+	if not dialogue_lines.is_empty():
+		advance_dialogue()
+		return true
 	if menu or finished:
 		if Rect2(300,215,360,56).has_point(p):
 			start_campaign(false)
@@ -727,6 +780,9 @@ func ui_click(p: Vector2) -> bool:
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if not dialogue_lines.is_empty() and event.keycode == KEY_ENTER:
+			advance_dialogue()
+			return
 		if event.keycode == KEY_ESCAPE:
 			menu = not menu
 			fingers.clear()
@@ -979,6 +1035,17 @@ func _draw() -> void:
 		draw_controls()
 	if menu or finished:
 		draw_menu()
+	if not dialogue_lines.is_empty():
+		draw_dialogue()
+
+func draw_dialogue() -> void:
+	var line: Array = dialogue_lines[dialogue_index]
+	px(Rect2(80,370,800,132),"#251f2b")
+	px(Rect2(80,370,800,4),"#d0a36d")
+	px(Rect2(80,498,800,4),"#d0a36d")
+	text_at(Vector2(102,400),str(line[0]),23,Color("#efbd7c"))
+	text_at(Vector2(102,443),str(line[1]),26,Color("#fff0cc"))
+	text_at(Vector2(605,483),"Далее ▶  %d/%d"%[dialogue_index+1,dialogue_lines.size()],17,Color("#cdb69a"))
 
 func draw_hud() -> void:
 	px(Rect2(0,0,960,60),"#262331")
