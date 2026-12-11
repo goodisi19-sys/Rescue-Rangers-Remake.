@@ -63,7 +63,8 @@ SCENES={
 'B01':[(shelf,2,1,1),(shelf,2,6,1),(shelf,2,11,1),(counter,2,1,5),(flour,2,13,8),(door,3,1,10)]}
 
 
-def build(source,blueprint,names,*,objects=True,art=True):
+def build(source,blueprint,names,*,objects=True,art=True,scene_map=None):
+    scene_map=SCENES if scene_map is None else scene_map
     if sha256(source).hexdigest()!=PAL_SHA or blueprint['stage']!='1-1':raise ValueError('Wrong source')
     if not 1<=len(names)<=8 or len(set(names))!=len(names) or set(names)-SCENES.keys():raise ValueError('Expected 1–8 distinct rooms')
     out=bytearray(source);base=CHR+PAGE*4096;stock=CHR+15*4096
@@ -106,7 +107,7 @@ def build(source,blueprint,names,*,objects=True,art=True):
         grid=[0x93]*240
         if art:
             grid[:16]=[top]*16
-            for draw,pal,x,y in SCENES[name]:
+            for draw,pal,x,y in scene_map[name]:
                 im=draw();w,h=im.width//16,im.height//16
                 if x+w>16 or y+h>15 or any(rows[gy][gx] in '#=~' for gy in range(y,y+h) for gx in range(x,x+w)):raise ValueError(f'{name}: decor {draw.__name__} intersects terrain')
                 for dy in range(h):
