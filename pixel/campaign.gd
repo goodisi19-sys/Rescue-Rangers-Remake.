@@ -2,6 +2,7 @@ extends Node2D
 # Native pixel campaign. Gameplay coordinates are authored 16-pixel cells,
 # rendering is 2x nearest-neighbour; no emulator or ROM runs in the app.
 const Data = preload("res://pixel/campaign_data.gd")
+const EnvironmentBackdrop = preload("res://pixel/environment_backdrop.gd")
 const OriginalHero = preload("res://pixel/original_hero.gd")
 const Dialogue = preload("res://pixel/dialogue_ru.gd")
 const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sewer_exit",4:"station_exit",5:"zipper_rescue",6:"scrapyard_exit",7:"assembly_exit",8:"robot_defeated",9:"tower_exit",10:"airship_exit",11:"finale"}
@@ -1301,6 +1302,7 @@ func _draw() -> void:
 		return
 	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
 	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+	EnvironmentBackdrop.draw(self,stage_index,camera_x,minf(VIEW_W,world_width))
 	for room in rooms:
 		var x = float(room["offset"])
 		if x+256>=camera_x-2 and x<=camera_x+VIEW_W+2:
