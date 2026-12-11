@@ -158,3 +158,12 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
 - IMPLEMENTED: stock music binding — `audio/pal_stock_profile.json`, `design/stock_music_bytes.json`, `tools/stock_music.py` map the 12 authored cues to the nine verified PAL area music bytes; config byte 19 is asserted per stage. No new compositions, no driver changes.
 - IMPLEMENTED: exit scenes are now played at level transitions via a pending-target handshake; the Mole boss is on 2-1 (matching the authored catalogue and design), Mepps 3-2, Robo-Cat 5-1, Fat Cat 6-2. `design/LEVEL_READINESS.md` is generated from independent checks.
 - BLOCKED: real PAL graphics, native stream/sprite readers, real boss hits and full playthrough remain pending the exact cartridge; no APK is claimed.
+
+## DeepSeek continuation from 7e9d170
+
+- Current scope is the twelve approved levels with stock PAL soundtrack. This supersedes older stretch-count and new-composition notes above.
+- VERIFIED: the private native repacker maps logical screen names to one-based PAL IDs, packs matched layout/scroll rows, derives spawn coordinates from the compiled player marker, and replaces stock object/prize records with a guarded relocation. In the 3-screen fixture, readback found 3 objects and 8 prizes and the engine rendered different frames than the empty-stream control.
+- VERIFIED: the original PAL decimal 33 object (`$21`) is a native passive exit. A controller test advances from isolated stock terminal geometry and loads its successor. No-object, hexadecimal `$33`, and no-input controls do not advance. See `tools/verify_pal_native_exit.py`. Doors still require their own verified binding.
+- VERIFIED: PR #21's 8 KiB volatile WRAM probe survives four PRG bank changes and matches the original path across 17 video checkpoints and 1250 CPU-RAM frames. IMPLEMENTED: actor/dialogue state now occupies `$6000–$607F` in the installer and synthetic engine. Real actor/dialogue execution remains open.
+- IMPLEMENTED: integrated stock cue lookup from PR #17 and preserved the authored dialogue compiler from PR #18. The PR #20 CHR guard rejects installing the dialogue font over occupied stock graphics. A safe font allocation is still required.
+- VERIFIED: four ROM-free CI jobs passed in run 48701134414. The ARM64 frontend has stable personal signing support and independently built in the pinned SDK/NDK stack. No complete campaign or Android device run has passed yet.
