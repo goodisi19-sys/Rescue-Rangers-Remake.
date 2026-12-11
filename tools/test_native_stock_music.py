@@ -43,6 +43,12 @@ class NativeStockMusicTest(unittest.TestCase):
         output,_=install(source,image,engine,check_rom=False)
         start=16+14*0x4000+0x3000
         self.assertEqual(output[start:start+len(image["configs"])],image["configs"])
+    def test_private_install_rejects_unexpected_dispatcher(self):
+        source = _synthetic_source()
+        with patch("native_campaign_build.enable_wram", return_value=b"synthetic"):
+            with self.assertRaisesRegex(InstallError, "Unexpected stock sound-command routine"):
+                install(source, {}, {})
+
     def test_no_private_numeric_override(self):
         with self.assertRaises(InstallError):
             build_campaign(self.blueprints,self.bindings,self.ids,self.template,{"1-1":0},source_rom=b"synthetic")

@@ -42,6 +42,7 @@ from engine_pack import CODE_BASE, build as pack_campaign
 from expand_prg import BANK, HEADER, expand
 from pal_campaign_layout import bind_campaign_layout
 from inspect_pal_music import CONFIG_SIZE
+from music_native_events import verify_dispatcher
 from music_stock_rooms import resolve_room_cues
 from pal_campaign_data import build_stage_music
 from pal_memory_safety import enable_wram
@@ -199,6 +200,10 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
         cartridge = bytearray(enable_wram(source))
+        try:
+            verify_dispatcher(source)
+        except ValueError as error:
+            raise InstallError(str(error)) from error
     else:
         # The synthetic fixture has the same geometry and an empty PRG RAM declaration.
         cartridge = bytearray(expand(source))

@@ -22,12 +22,17 @@ QUEUE=0xF0
 CASES=((3,0x44,3),(3,0x44,7),(0x0F,0x44,0x0F),(3,0x44,0x79),(3,0x44,0x7F))
 EXPECTED=bytes((3,0x44,7,7,0x0F,0x0F,3,0x79,3,0x7F))
 
+def verify_dispatcher(source):
+    """Check the stock sound routine used by native actor transitions."""
+    offset = HEADER + 7 * BANK + COMMAND - 0xC000
+    if hashlib.sha256(source[offset:offset + 17]).hexdigest() != COMMAND_SHA256:
+        raise ValueError("Unexpected stock sound-command routine")
+
+
 def diagnostic(source):
     validate_rom(source)
+    verify_dispatcher(source)
     fixed=HEADER+7*BANK
-    off=fixed+COMMAND-0xC000
-    if hashlib.sha256(source[off:off+17]).hexdigest()!=COMMAND_SHA256:
-        raise ValueError("Unexpected stock command dispatcher")
     image=bytearray(source)
     code=bytearray.fromhex("78 d8 a2 ff 9a a9 00 8d 00 20 8d 01 20")
     for i,(latch,queue,command) in enumerate(CASES):
