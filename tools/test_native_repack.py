@@ -17,6 +17,28 @@ class NativeRepackTest(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 page_for(image, value)
 
+    def test_native_prize_record_packs_type_above_y(self):
+        # PAL runtime probe: 04 4C is a floor crate at x=4, y=12.
+        bundle = {"screens": [{"id": "test", "markers": [
+            {"x": 4, "y": 12, "kind": "b"},
+            {"x": 10, "y": 9, "kind": "*"},
+        ]}]}
+        bindings = {"b": ("prizes", 4), "*": ("prizes", 9)}
+        self.assertEqual(
+            encode_screens(bundle, {"test": (0, 2, 0)}, bindings)["prizes"],
+            [(0x04, 0x4C), (0x0A, 0x99)],
+        )
+        self.assertEqual(
+            encode_screens(bundle, {"test": (3, 5, 2)}, bindings)["prizes"],
+            [(0x24, 0x4C), (0x2A, 0x99)],
+        )
+        # Asymmetric second record catches swapped nibbles.
+        bundle["screens"][0]["markers"][1]["y"] = 3
+        self.assertEqual(
+            encode_screens(bundle, {"test": (0, 2, 0)}, bindings)["prizes"],
+            [(0x04, 0x4C), (0x0A, 0x93)],
+        )
+
     def test_only_explicit_event_objects_enter_the_native_stream(self):
         bundle = {"screens": [{"id": "test", "markers": [
             {"x": 4, "y": 2, "kind": "D"},
