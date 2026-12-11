@@ -67,10 +67,13 @@ SCENES={
 'B01':[(shelf,2,1,1),(shelf,2,6,1),(shelf,2,11,1),(counter,2,1,5),(flour,2,13,8),(door,3,1,10)]}
 
 
-def build(source,blueprint,names,*,objects=True,art=True,scene_map=None,collectibles=False):
+def build(source,blueprint,names,*,objects=True,art=True,scene_map=None,collectibles=False,extra_art=()):
     scene_map=SCENES if scene_map is None else scene_map
     if sha256(source).hexdigest()!=PAL_SHA or blueprint['stage']!='1-1':raise ValueError('Wrong source')
     if not 1<=len(names)<=8 or len(set(names))!=len(names) or set(names)-SCENES.keys():raise ValueError('Expected 1–8 distinct rooms')
+    if len(extra_art) > 2 or set(extra_art) & set(names) or set(extra_art) - SCENES.keys() or len(set(extra_art)) != len(extra_art):
+        raise ValueError("Invalid supplemental display pages")
+    all_names = (*names, *extra_art)
     out=bytearray(source);base=CHR+PAGE*4096;stock=CHR+15*4096
     reserved={source[BLOCK+p*256+m] for p in range(4) for m in range(0xf0,0x100)}
     free=iter(i for i in range(32,256) if i not in reserved)
@@ -101,11 +104,11 @@ def build(source,blueprint,names,*,objects=True,art=True,scene_map=None,collecti
         # S08 carts match all six authored solid cells exactly.
         cart_ids=(0xd1,0xd2,0xd4,0xd5,0xd6,0xd7)
         im=cart()
-        if 'S08' in names:
+        if 'S08' in all_names:
             for k,mid in enumerate(cart_ids):
                 x,y=k%3*16,k//3*16;register(im.crop((x,y,x+16,y+16)),3,mid)
     rooms={s['id']:s['rows'] for s in blueprint['screens']};layout=bytearray(64);scroll=bytearray(64);pages=[]
-    for i,name in enumerate(names):
+    for i,name in enumerate(all_names):
         rows=rooms[name]
         if len(rows)!=15 or any(len(row)!=16 for row in rows):raise ValueError('Bad geometry')
         grid=[0x93]*240
@@ -129,7 +132,11 @@ def build(source,blueprint,names,*,objects=True,art=True,scene_map=None,collecti
         if any((v in solid)!=(ch=='#') or (v==0xc0)!=(ch=='=') for v,ch in zip(grid,''.join(rows))):raise ValueError('Changed terrain')
         n=5+i;hi=source[0x110+n-1];lo=source[0x10+n-1];p=16+(hi>>6)*16384+((hi&63)<<8)+lo
         if any(abs(p-q)<240 for q in pages):raise ValueError('Screen page overlap')
-        pages.append(p);out[p:p+240]=bytes(grid);layout[16+i]=n;scroll[16+i]=0x80 if i+1<len(names) else 0
+        pages.append(p)
+        out[p:p+240]=bytes(grid)
+        if i < len(names):
+            layout[16+i]=n
+            scroll[16+i]=0x80 if i+1<len(names) else 0
     if art:
         assert all(out[base+16*t:base+16*t+16]==source[stock+16*t:stock+16*t+16] for t in reserved)
         assert all(out[BLOCK+p*256+0xf0:BLOCK+p*256+0x100]==source[BLOCK+p*256+0xf0:BLOCK+p*256+0x100] for p in range(4))

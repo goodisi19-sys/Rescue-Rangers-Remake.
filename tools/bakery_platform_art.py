@@ -28,11 +28,12 @@ def shape(mid):
         for x in (2,10):d.point((x,7),fill=3)
     return im
 
-def decorate(source,blueprint,names,*,objects=True,collectibles=False):
-    original,stats=build_route(source,blueprint,names,objects=objects,collectibles=collectibles)
+def decorate(source,blueprint,names,*,objects=True,collectibles=False,extra_art=()):
+    original,stats=build_route(source,blueprint,names,objects=objects,collectibles=collectibles,extra_art=extra_art)
     out=bytearray(original);base=CHR+PAGE*4096
     offsets=[]
-    for i in range(len(names)):
+    all_names = (*names, *extra_art)
+    for i in range(len(all_names)):
         n=5+i;hi=source[0x110+n-1];lo=source[0x10+n-1]
         offsets.append(16+(hi>>6)*16384+((hi&63)<<8)+lo)
     active={m for p in offsets for m in out[p:p+240]}|set(range(0xf0,0x100))|{0x93,0xd3,0xc0}
@@ -51,7 +52,7 @@ def decorate(source,blueprint,names,*,objects=True,collectibles=False):
             out[BLOCK+k*256+mid]=known[b]
         a=BLOCK+0x400+mid//4;s=(mid%4)*2;out[a]=(out[a]&~(3<<s))|(3<<s)
     changed=0
-    for name,p in zip(names,offsets):
+    for name,p in zip(all_names,offsets):
         page=bytes(out[p:p+240])
         for i,v in enumerate(page):
             if v!=0xc0:continue

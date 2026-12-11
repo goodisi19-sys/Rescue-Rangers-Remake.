@@ -12,5 +12,5 @@ SCENES={
 'S09':[(arch,2,1,1),(shelf,2,6,1),(flour,2,1,6),(door,3,12,10)],
 'B01':[(shelf,2,1,1),(shelf,2,6,1),(shelf,2,11,1),(counter,2,1,5),(flour,2,13,8),(door,3,1,10)]}
 
-def build(source,blueprint,names,*,objects=True,art=True,collectibles=False):
-    return build_base(source,blueprint,names,objects=objects,art=art,scene_map=SCENES,collectibles=collectibles)
+def build(source,blueprint,names,*,objects=True,art=True,collectibles=False,extra_art=()):
+    return build_base(source,blueprint,names,objects=objects,art=art,scene_map=SCENES,collectibles=collectibles,extra_art=extra_art)

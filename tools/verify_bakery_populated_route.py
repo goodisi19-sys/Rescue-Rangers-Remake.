@@ -18,7 +18,7 @@ CELLAR = next((ROOT / "design/blueprints").glob("1-2-*.json"))
 
 def verify(core, source, bakery, cellar, *, boundary=True, exit_object=33):
     def first_row(rom, blueprint, screens):
-        return decorate(rom, blueprint, screens, objects=True, collectibles=True)[0]
+        return decorate(rom, blueprint, screens, objects=True, collectibles=True, extra_art=("S09",))[0]
 
     image, _, cellar_spawn = build_geometry_route(
         source, bakery, cellar, hazard_tile=EMPTY, boundary=boundary,
@@ -59,24 +59,25 @@ def verify(core, source, bakery, cellar, *, boundary=True, exit_object=33):
     return {"rooms": frames, "carried_native_crate": held}
 
 
+def upper_controller(frame, climb=True):
+    if 120 <= frame <= 640 and frame % 90 < 12:
+        return {3}
+    if 750 <= frame < 760:
+        return {7}
+    if 766 <= frame < 794:
+        return {8}
+    if climb and 830 <= frame < 886:
+        return {7, 8}
+    return ()
+
+
 def verify_upper_prize(core, source, bakery):
     image, _ = decorate(source, bakery, ("S01",), objects=True, collectibles=True)
 
     def replay(climb):
         history = []
 
-        def controller(frame):
-            if 120 <= frame <= 640 and frame % 90 < 12:
-                return {3}
-            if 750 <= frame < 760:
-                return {7}
-            if 766 <= frame < 794:
-                return {8}
-            if climb and 830 <= frame < 886:
-                return {7, 8}
-            return ()
-
-        run(core, image, 900, False, input_schedule=controller,
+        run(core, image, 900, False, input_schedule=lambda f: upper_controller(f, climb),
             observe_ram=lambda _, ram: history.append(ram))
         return history
 
@@ -92,6 +93,58 @@ def verify_upper_prize(core, source, bakery):
     return {"upper_prize_collected_frame": picked_frame, "upper_platform_y": 112}
 
 
+def verify_warm_crate(core, source, bakery):
+    image, _ = decorate(source, bakery, ("S01",), objects=True, collectibles=True)
+
+    def replay(pick, throw):
+        history = []
+
+        def controller(frame):
+            if 120 <= frame <= 640 and frame % 90 < 12:
+                return {3}
+            if 750 <= frame < 810:
+                return {7, 0} if pick and 770 <= frame < 775 else {7}
+            return {0} if throw and 815 <= frame < 820 else ()
+
+        run(core, image, 880, False, input_schedule=controller,
+            observe_ram=lambda _, ram: history.append(ram))
+        return history
+
+    walk, carry, throw = replay(False, False), replay(True, False), replay(True, True)
+    cell = 0x4FD
+    held = 0x347
+    if not (walk[810][cell] == 0xF4 and walk[810][0xC0] == 42
+            and carry[810][cell] == 0x93 and carry[810][0xC0] > 42
+            and carry[820][held] == 12 and throw[810][held] == 12 and throw[820][held] == 0):
+        raise RuntimeError("The PAL warm-art crate did not distinguish pickup and throw controls")
+    return {"foreground_after_pickup": carry[810][cell], "held_before_throw": throw[810][held],
+            "held_after_throw": throw[820][held]}
+
+
+def verify_fall_and_respawn(core, source, bakery):
+    image, stats = decorate(source, bakery, ("S04",), objects=False)
+    history = []
+
+    def controller(frame):
+        if 120 <= frame <= 640 and frame % 90 < 12:
+            return {3}
+        if 750 <= frame < 850:
+            return {7, 8} if 770 <= frame < 782 else {7}
+        return ()
+
+    run(core, image, 1030, False, input_schedule=controller,
+        observe_ram=lambda _, ram: history.append(ram))
+    fall = next((f for f, r in enumerate(history) if f >= 750 and r[GAME_STATE] == 4 and r[0xC2] > 224), None)
+    if fall is None:
+        raise RuntimeError("The PAL S04 control did not fall into the authored pit")
+    respawn = next((f for f in range(fall + 1, len(history))
+                    if history[f][GAME_STATE] == 4
+                    and (history[f][0xC0], history[f][0xC2]) == stats["spawn"]), None)
+    if respawn is None:
+        raise RuntimeError("The PAL S04 control did not respawn")
+    return {"fall_frame": fall, "respawn_frame": respawn}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("rom", type=Path)
@@ -102,6 +155,8 @@ def main():
     with redirect_stdout(sys.stderr):
         result = verify(args.core, source, bakery, cellar)
         result["upper_route"] = verify_upper_prize(args.core, source, bakery)
+        result["crate_test"] = verify_warm_crate(args.core, source, bakery)
+        result["pit_control"] = verify_fall_and_respawn(args.core, source, bakery)
         for label, kwargs in {
             "no_boundary": {"boundary": False},
             "no_native_exit": {"exit_object": None},

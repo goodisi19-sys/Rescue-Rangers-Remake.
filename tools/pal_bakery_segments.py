@@ -82,7 +82,12 @@ def build_geometry_route(source, bakery, cellar, *, hazard_tile, boundary=True,
         screen_ids = {screen_id: next_id + index}
         row = build_horizontal_row([screen_id], screen_ids, origin)
         for offset, page in build_native_pages(source, bundle, screen_ids).items():
-            _apply_checked(cartridge, offset, source[offset:offset + PAGE_SIZE], page)
+            original = source[offset:offset + PAGE_SIZE]
+            if index == 0 and first_row is not None:
+                if cartridge[offset:offset + PAGE_SIZE] == original:
+                    raise ValueError("The decorated row did not provide its S09 page")
+            else:
+                _apply_checked(cartridge, offset, original, page)
         row_offset = origin[1] * ROW_WIDTH
         layout_offset = stage["pointers"]["layout"] + row_offset
         _apply_checked(cartridge, layout_offset, bytes(ROW_WIDTH), row.layout[row_offset:row_offset + ROW_WIDTH])
@@ -105,12 +110,25 @@ def build_geometry_route(source, bakery, cellar, *, hazard_tile, boundary=True,
     empty_pointer = (empty_offset - BANK_BIAS).to_bytes(2, "little")
     for config in configs[1:]:
         config[13:17] = empty_pointer * 2
-    if exit_object is not None:
-        exit_offset = empty_offset + 1
-        if exit_offset + 4 > 0xFFF0:
-            raise ValueError("The diagnostic streams leave no room for the authored exit")
-        _write_reserved(cartridge, exit_offset, bytes(exit_records[0]) + b"\xff")
-        configs[1][15:17] = (exit_offset - BANK_BIAS).to_bytes(2, "little")
+    cursor = empty_offset + 1
+    tail_objects = exit_records if exit_object is not None else []
+    tail_prizes = []
+    if first_row is not None:
+        actors = encode_screens(
+            {"screens": [tail]}, {tail["id"]: (*CONTINUATION_ORIGIN, 0)},
+            {"b": ("prizes", 4), "e": ("objects", 39), "*": ("prizes", 9)},
+        )
+        tail_objects = sorted(tail_objects + actors["objects"])
+        tail_prizes = actors["prizes"]
+    for field, records in ((15, tail_objects), (13, tail_prizes)):
+        if not records:
+            continue
+        data = b"".join(bytes(record) for record in records) + b"\xff"
+        if cursor + len(data) > 0xFFF0:
+            raise ValueError("The diagnostic streams leave no room for the continuation records")
+        _write_reserved(cartridge, cursor, data)
+        configs[1][field:field + 2] = (cursor - BANK_BIAS).to_bytes(2, "little")
+        cursor += len(data)
     image = build_entry(source, [bytes(config) for config in configs], cartridge=expand(cartridge))
     if boundary:
         image = install_exit(
