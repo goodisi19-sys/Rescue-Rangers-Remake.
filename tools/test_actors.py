@@ -24,7 +24,7 @@ class ActorRuntimeTest(unittest.TestCase):
         cases = (("steam_valve",[64,24,32],0x24,0,180),
                  ("moving_platform",[0,1,31],0x32,0,180),
                  ("rising_water",[200,1],0x24,120,190),
-                 ("conveyor",[0,2],0x32,136,198),
+                 ("conveyor",[0,2],0x32,136,192),
                  ("press",[64,24],0x2d,0,180),
                  ("electric_trap",[64,24],0x32,0,180),
                  ("gear",[1,31],0x2d,0,180),

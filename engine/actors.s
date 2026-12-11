@@ -675,14 +675,23 @@ mech_water:
         lda #0
 .positive:
         sta S_WATER
+        ; Warn one tile before water contact, before damage can take priority.
+        lda PLAYER_FOOT_Y
+        clc
+        adc #16
+        bcs .water_near
+        cmp S_WATER
+        bcc .damage_check
+.water_near:
+        lda #MECH_SWISH
+        jsr mech_sound_mark
+.damage_check:
         lda PLAYER_FOOT_Y
         cmp S_WATER
         bcc .done
         lda S_EFFECT
         ora #2
         sta S_EFFECT
-        lda #MECH_SWISH
-        jsr mech_sound_mark
         lda PLAYER_X
         sta S_BX
         lda S_WATER
@@ -701,7 +710,9 @@ mech_conveyor:
         sec
         sbc #8
         cmp PLAYER_FOOT_Y
+        beq .on_surface
         bcs .done
+.on_surface:
         lda S_BY
         clc
         adc #2
@@ -835,7 +846,9 @@ mech_crane:
         sec
         sbc #8
         cmp PLAYER_FOOT_Y
+        beq .on_surface
         bcs .done
+.on_surface:
         lda S_BY
         clc
         adc #2
