@@ -134,6 +134,11 @@ func run() -> void:
 	g.tick_crates(1.0/60.0)
 	check(g.enemies.is_empty() and g.enemy_defeats.size()==1,
 		"thrown crate removes enemy collision and starts defeat animation")
+	# A small overlap with a solid floor must never trigger a chain of horizontal pushes.
+	g.load_stage(1)
+	g.pos = Vector2(651.5,208.25)
+	g.move_h(-1.6)
+	check(absf(g.pos.x-651.5)<=1.6, "overlap recovery keeps lateral movement local")
 	# Fixture at authored exit tests transition itself; not a whole-stage replay.
 	g.load_stage(0)
 	g.pos = g.exits[0]

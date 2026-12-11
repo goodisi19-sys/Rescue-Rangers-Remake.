@@ -351,11 +351,20 @@ func body(p: Vector2) -> Rect2:
 func move_h(amount: float) -> void:
 	if absf(amount) < 0.0001:
 		return
-	pos.x += amount
+	var start = body(pos)
+	var target_x = pos.x+amount
+	# Resolve against the closest face on the swept path. Mutating pos while
+	# scanning adjacent blocks can turn a local overlap into a room-wide push.
 	for b in blocks:
-		if body(pos).intersects(b):
-			pos.x = b.position.x-6 if amount > 0 else b.end.x+6
-			velocity.x = 0
+		if start.end.y<=b.position.y or start.position.y>=b.end.y:
+			continue
+		if amount>0 and start.end.x<=b.position.x:
+			target_x = minf(target_x,b.position.x-6)
+		elif amount<0 and start.position.x>=b.end.x:
+			target_x = maxf(target_x,b.end.x+6)
+	if not is_equal_approx(target_x,pos.x+amount):
+		velocity.x = 0
+	pos.x = target_x
 	var right_bound = world_width-7
 	if not boss.is_empty() and int(boss["hp"])>0:
 		right_bound = minf(right_bound,gate_x-7)
