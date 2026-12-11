@@ -144,6 +144,7 @@ def verify_slots(core, cartridge, manifest, slots):
         expected = (4, 0, *segment["start"], segment["stock_entrance_music"])
         native_pointers = bytes.fromhex(segment["native_table_pointers"])
         first = None
+        pcm = []
 
         def observe(frame, ram):
             nonlocal first
@@ -158,9 +159,12 @@ def verify_slots(core, cartridge, manifest, slots):
             return {3} if 120 <= frame <= 640 and frame % 90 < 12 else ()
 
         probe = cartridge if slot == 0 else _select_for_probe(cartridge, manifest, slot)
-        run(core, probe, 800, False, input_schedule=controller, observe_ram=observe)
+        run(core, probe, 850, False, input_schedule=controller, observe_ram=observe,
+            observe_audio=lambda frame,data: pcm.append(any(data)))
         if first is None:
             raise RuntimeError(f"Native campaign selector did not load slot {slot} at its configured spawn")
+        if len(pcm) != 850 or not any(pcm[first:]):
+            raise RuntimeError(f"Native campaign slot {slot} produced no audible PCM")
         result[slot] = first
     return result
 

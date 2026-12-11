@@ -26,3 +26,9 @@ Synthetic mechanism tests cover all nine classes and cooldown; dialogue tests co
 ### Real-core mechanism audio replay
 
 The active actor tick hook was exercised in a private PAL diagnostic with authored campaign geometry and isolated mechanism fixtures. Nine of nine mechanism types issued their expected SFX with stable stage music latch $03; the no-actor control issued none of those commands. The tests exposed and corrected an inclusive conveyor/crane foot-boundary bug and water warning priority (the warning is now one tile before contact). Water issued $24 at frame 722, then damage $25 at 754; conveyor issued $32 at 711. No proprietary ROM/PCM was exported. These are isolated runtime fixtures, not a complete playthrough or a visual/collision certification. See tools/verify_pal_expansion_mechanism_audio.py.
+
+### Audio regression results (exact PAL ROM, pinned Nestopia)
+
+- All 46 native config slots tested independently: expected spawn and music command observed at frame 692; nonzero PCM in all 158 remaining frames of each 850-frame replay. This checks slot entry, not continuous transitions.
+- Active expansion dialogue hook: boot scene requested $0F at frame 711; confirmations $32 at frames 740 and 790; restored stage music $03 at frame 840. Subsequent stage-entry dialogue confirmations at 890 and 940. No-confirmation control held the story theme, and no-dialogue control did not issue those cues. The font was deliberately not installed in this audio-only diagnostic; visual correctness, final story playback and actual campaign-wide integration remain unverified.
+- All nine real PAL mechanism fixtures, seven actor tests and seven dialogue tests passed with the exact engine blob `f91aaadcf115359ecb2c3f70aea5fc83cade426c`. Original menu, bonus, enemy impact, pickup, throw, jump and original room music checks also passed. Music differential: 562 differing PCM frames, 17 identical video checkpoints, no cumulative sample drift.
