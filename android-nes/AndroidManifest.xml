@@ -2,6 +2,7 @@
     <application>
         <activity android:name="org.rescuerangers.expansion.MainActivity"
             android:exported="false"
+            android:process=":classic"
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
