@@ -65,9 +65,14 @@ def verify(core,source):
     modified[start]=alternate
     traces=[]
     checkpoints=[]
+    pcm_traces=[]
     for image in (source,bytes(modified)):
         trace=[]
-        result=run(core,image,1250,False,True,observe_ram=lambda frame,ram: trace.append((frame,ram[0x40],ram[0x72],ram[0x73],ram[LATCH],ram[QUEUE])))
+        pcm=[]
+        result=run(core,image,1250,False,True,
+            observe_ram=lambda frame,ram: trace.append((frame,ram[0x40],ram[0x72],ram[0x73],ram[LATCH],ram[QUEUE])),
+            observe_audio=lambda frame,data: pcm.append((len(data), hashlib.sha256(data).hexdigest(), any(data))))
+        pcm_traces.append(pcm)
         traces.append(trace)
         checkpoints.append(result["frames"])
     if checkpoints[0]!=checkpoints[1]:
@@ -84,18 +89,38 @@ def verify(core,source):
         raise RuntimeError("Cue assignment changed stage timing")
     if [r[:4] for r in traces[0]]!=[r[:4] for r in traces[1]]:
         raise RuntimeError("Cue assignment changed observed game state")
+    # Queue changes alone cannot prove audible output. Compare the actual PCM.
+    if any(len(pcm)!=1250 for pcm in pcm_traces):
+        raise RuntimeError("Incomplete audio capture")
+    start=max(changes[0]["stage_entry_frame"], changes[1]["stage_entry_frame"])+2
+    for pcm in pcm_traces:
+        if not any(row[2] for row in pcm[start:]):
+            raise RuntimeError("Stage playback is silent")
+    changed_pcm=[i for i in range(start,1250) if pcm_traces[0][i][1]!=pcm_traces[1][i][1]]
+    if not changed_pcm:
+        raise RuntimeError("Distinct native music commands produced identical PCM")
+    if [row[0] for row in pcm_traces[0]] != [row[0] for row in pcm_traces[1]]:
+        raise RuntimeError("Music assignment changed audio sample pacing")
     opening=[]
+    opening_pcm=[]
     def slow(frame):
         return {3} if 120<=frame<=550 and frame%90<12 else ()
     def observe(frame,ram):
         event=(ram[0x40],ram[LATCH])
         if not opening or opening[-1][1:]!=event:
             opening.append((frame,*event))
-    run(core,source,1800,False,input_schedule=slow,observe_ram=observe)
+    run(core,source,1800,False,input_schedule=slow,observe_ram=observe,
+        observe_audio=lambda frame,data: opening_pcm.append(any(data)))
     if not all(any(row[1:]==event for row in opening) for event in ((2,1),(3,15),(3,2))):
         raise RuntimeError("Expected native menu/opening transitions missing")
+    for state,cue in ((2,1),(3,15),(3,2)):
+        frame=next(row[0] for row in opening if row[1:]==(state,cue))
+        if not any(opening_pcm[frame+2:frame+100]):
+            raise RuntimeError(f"Native scene {state}/{cue:02x} remained silent")
     return {"dispatcher_contract":"verified","stage_commands":changes,"opening":opening,
-            "matching_video_checkpoints":len(checkpoints[0]),"scope":"native cue latch and short original gameplay only"}
+            "changed_pcm_frames":len(changed_pcm),"first_changed_pcm_frame":changed_pcm[0],
+            "matching_video_checkpoints":len(checkpoints[0]),
+            "scope":"original menu/opening and short original gameplay; not isolated SFX or expansion scenes"}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
