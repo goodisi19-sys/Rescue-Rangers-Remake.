@@ -2,6 +2,7 @@ extends SceneTree
 # Visual fixtures: use the actual campaign renderer, not a mockup or playthrough.
 const GAME = preload("res://pixel/campaign.tscn")
 const ART = preload("res://pixel/art/actors_pixel_v2.svg")
+const PAL_HERO = preload("res://pixel/pal_hero.gd")
 const OUT = "res://build/actor-visual/"
 var g
 
@@ -18,6 +19,42 @@ func capture(path: String) -> bool:
 func run() -> void:
 	root.size = Vector2i(960,540)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var original_png = Marshalls.base64_to_raw(PAL_HERO.PNG)
+	var sha = HashingContext.new()
+	sha.start(HashingContext.HASH_SHA256)
+	sha.update(original_png)
+	if sha.finish().hex_encode()!=PAL_HERO.ATLAS_SHA256:
+		push_error("Original PAL atlas hash mismatch")
+		quit(1)
+		return
+	var hero_tex = PAL_HERO.texture()
+	var box_tex = PAL_HERO.box_texture()
+	if hero_tex==null or hero_tex.get_size()!=Vector2(480,80) or box_tex==null or box_tex.get_size()!=Vector2(16,16):
+		push_error("Original sprite dimensions mismatch")
+		quit(1)
+		return
+	var hero_image = hero_tex.get_image()
+	for row in range(2):
+		var seen = {}
+		for pose in range(12):
+			var region = hero_image.get_region(Rect2i(pose*40,row*40,40,40))
+			if region.get_used_rect().size.x<10 or region.get_used_rect().size.y<10:
+				push_error("Empty original hero pose")
+				quit(1)
+				return
+			seen[hash(region.get_data())] = true
+		if seen.size()!=12:
+			push_error("Duplicate original hero pose")
+			quit(1)
+			return
+	for tick_no in range(160):
+		var seconds = tick_no/50.0
+		var expected = [0,1,2,1][floori(tick_no/8.0)%4]
+		if PAL_HERO.walk_pose(seconds,false)!=1+expected or PAL_HERO.walk_pose(seconds,true)!=7+expected:
+			push_error("PAL gait cadence mismatch")
+			quit(1)
+			return
+	print("PAL HERO VISUAL QA: 24 exact poses, crate, 160 sampled gait ticks")
 	var im = ART.get_image()
 	if im==null or im.get_size()!=Vector2i(384,576):
 		push_error("Unexpected actor texture dimensions")
