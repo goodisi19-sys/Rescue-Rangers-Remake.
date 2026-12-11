@@ -8,6 +8,7 @@ public final class ClassicLaunch {
     private ClassicLaunch() {}
     public static void open(Activity host) {
         if (host == null || host.isFinishing()) return;
+        MusicSession.stop();
         host.runOnUiThread(() -> host.startActivity(new Intent(host, MainActivity.class)));
     }
 }
