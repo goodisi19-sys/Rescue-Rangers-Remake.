@@ -73,6 +73,12 @@ reset:
         sta PLAYER_FOOT_Y
         lda #4
         sta GAME_STATE
+        ; A stock title config remains in bank 2 even when AREA is zero.
+        lda #$B9
+        sta CFG_HI
+        jsr fx_config_bank
+        lda BANK_SHADOW
+        sta $0649
         ; decode the eight engine screen-slot addresses once
         lda #13
         jsr $C2C5

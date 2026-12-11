@@ -181,6 +181,8 @@ def verify(image, engine, scenario, *, verbose=False):
     machine, executed = run(rom, scenario=scenario)
     route = expected_route(image, scenario)
     ram = machine.bus.ram
+    if ram[0x0649] != 2:
+        raise SimulationError("Area-zero stock config was routed to an expansion bank")
     slots = [ram[0x0620 + index] for index in range(8)]
     if slots != list(range(8)):
         raise SimulationError(f"scenario {scenario}: screen slot decode {slots}")
