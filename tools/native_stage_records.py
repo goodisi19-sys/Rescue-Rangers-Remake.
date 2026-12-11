@@ -63,6 +63,66 @@ def encode_screens(bundle, slots, bindings, *, include_events=False):
     return {"objects": sorted(objects), "prizes": sorted(prizes)}
 
 
+def stock_stream_regions(source):
+    """Return original stream spans that can be reused in the private image."""
+    from inspect_pal_music import CONFIG_SIZE, TABLE_ENTRIES
+    from restaurant_layout import BANK_BIAS, TABLE, word
+
+    validate_rom(source)
+    configs = {word(source, TABLE + 2 * slot) for slot in range(TABLE_ENTRIES)}
+    configs = {address + 16 for address in configs if 0x8000 <= address <= 0xC000 - CONFIG_SIZE}
+    regions = {}
+    for stream, field, stride in (("objects", 15, 3), ("prizes", 13, 2)):
+        offsets = {word(source, config + field) + BANK_BIAS for config in configs}
+        merged = []
+        for start in sorted(offsets):
+            end = start + stride * len(records(source, start, stride)) + 1
+            if not 0xC010 <= start < end <= 0x10010:
+                raise ValueError(f"{stream}: stock stream crosses its PAL PRG window")
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+            else:
+                merged.append((start, end))
+        regions[stream] = merged
+    for start, end in regions["objects"]:
+        if any(start < other_end and other_start < end for other_start, other_end in regions["prizes"]):
+            raise ValueError("Native object and prize pools overlap")
+    return regions
+
+
+def allocate_segment_streams(source, segments):
+    """Allocate native object/prize streams and return file pointers and patches.
+
+    Each mapping key identifies a segment. Empty streams of the same kind
+    share one terminator. All spans come from independently bounded stock
+    streams, and should be installed only in the private expansion image.
+    """
+    regions = stock_stream_regions(source)
+    pointers = {segment: {} for segment in segments}
+    patches = {}
+    for stream, stride in (("objects", 3), ("prizes", 2)):
+        payloads = {}
+        for segment, tables in segments.items():
+            rows = tables[stream]
+            if len(rows) >= 256 or any(len(row) != stride or row[0] == 255 for row in rows):
+                raise ValueError(f"{segment}: invalid native {stream} records")
+            payload = b"".join(bytes(row) for row in rows) + b"\xff"
+            payloads.setdefault(payload, []).append(segment)
+        available = list(regions[stream])
+        for payload, owners in sorted(payloads.items(), key=lambda item: (-len(item[0]), item[0])):
+            fits = [(end - start, index) for index, (start, end) in enumerate(available)
+                    if len(payload) <= end - start]
+            if not fits:
+                raise ValueError(f"{stream}: no contiguous native space for {owners}")
+            _, index = min(fits)
+            offset, end = available[index]
+            patches[offset] = payload
+            available[index] = (offset + len(payload), end)
+            for segment in owners:
+                pointers[segment][stream] = offset
+    return pointers, patches
+
+
 def replace_first_stage_slot(source, bundle, screen_id, bindings, cartridge=None):
     """Patch one slot in a temporary cartridge, bounded by the original streams."""
     validate_rom(source)

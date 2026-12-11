@@ -1,8 +1,9 @@
 """Regression coverage for native screen-ID and event records."""
 import unittest
+from unittest.mock import patch
 
 from native_repack import page_for
-from native_stage_records import encode_screens
+from native_stage_records import allocate_segment_streams, encode_screens
 
 
 class NativeRepackTest(unittest.TestCase):
@@ -30,6 +31,21 @@ class NativeRepackTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "requires a native object"):
             encode_screens(bundle, slots, {"X": ("prizes", 1)}, include_events=True)
+
+    @patch("native_stage_records.stock_stream_regions")
+    def test_native_stream_allocator_shares_identical_payloads_and_guards_capacity(self, regions):
+        regions.return_value = {"objects": [(10, 15)], "prizes": [(20, 21)]}
+        source = b""
+        exit_streams = {"objects": [(1, 2, 33)], "prizes": []}
+        blank_streams = {"objects": [], "prizes": []}
+        segments = {"a": exit_streams, "b": exit_streams, "c": blank_streams}
+        pointers, patches = allocate_segment_streams(source, segments)
+        self.assertEqual(pointers["a"], pointers["b"])
+        self.assertEqual(pointers["a"]["prizes"], pointers["c"]["prizes"])
+        self.assertEqual(patches, {10: b"\x01\x02\x21\xff", 14: b"\xff", 20: b"\xff"})
+        segments["d"] = {"objects": [(4, 5, 33)], "prizes": []}
+        with self.assertRaisesRegex(ValueError, "no contiguous native space"):
+            allocate_segment_streams(source, segments)
 
 
 if __name__ == "__main__":
