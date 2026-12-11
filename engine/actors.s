@@ -1106,7 +1106,7 @@ eng_oam_post:
 .spr:
         lda $6071
         sta $0600,x
-        lda #$97
+        lda #$80
         sta $0601,x
         lda #0
         sta $0602,x
@@ -1137,13 +1137,35 @@ eng_oam_post:
         clc
         adc #8
         tax
+        ; warning uses the small puff, active alternates the cloud pair
+        lda #1
+        sta $607C
+        lda S_EFFECT
+        and #1
+        beq .haz_active
+        lda #$9A
+        sta $607A
+        lda #2
+        sta $607C
+        jmp .haz_go
+.haz_active:
+        lda S_FRAME
+        and #2
+        beq .haz_cloud0
+        lda #$8A
+        bne .haz_tile
+.haz_cloud0:
+        lda #$89
+.haz_tile:
+        sta $607A
+.haz_go:
         ldy #0
 .haz_spr:
         lda $6071
         sta $0600,x
-        lda #$97
+        lda $607A
         sta $0601,x
-        lda #1
+        lda $607C
         sta $0602,x
         lda $6070
         sta $0603,x

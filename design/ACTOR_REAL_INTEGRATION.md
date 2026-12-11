@@ -126,3 +126,10 @@ The OAM group now holds two platform sprites (16x8) and two hazard sprites
 and the native HP check uses the same 16x8 footprint, so the visible jet and
 the damage area agree. A PAL capture shows the red platform, the blue hazard
 pair and the reduced heart count; the steam GIF is local.
+
+## Original sprite tiles for mechanisms
+
+The adapter now uses stock sprite tiles instead of the solid `$97`:
+`$80` is the horizontal beam/platform, `$89/$8A` are steam clouds alternating
+by frame, `$9A` is the small warning puff (palette 2). Damage still uses the
+visible 16x8 hazard footprint and the stock HP byte.
