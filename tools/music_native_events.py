@@ -111,8 +111,16 @@ def verify(core,source):
     changed_pcm=[i for i in range(start,1250) if pcm_traces[0][i][1]!=pcm_traces[1][i][1]]
     if not changed_pcm:
         raise RuntimeError("Distinct native music commands produced identical PCM")
-    if [row[0] for row in pcm_traces[0]] != [row[0] for row in pcm_traces[1]]:
-        raise RuntimeError("Music assignment changed audio sample pacing")
+    # APU timing can shift a single stereo sample across a PAL frame boundary.
+    # Reject malformed samples, large boundary differences and cumulative drift.
+    drift=0
+    for a,b in zip(*pcm_traces):
+        if a[0]<=0 or b[0]<=0 or a[0]%4 or b[0]%4:
+            raise RuntimeError("Invalid PCM sample alignment")
+        delta=a[0]-b[0]
+        drift+=delta
+        if abs(delta)>4 or abs(drift)>4:
+            raise RuntimeError("Music assignment changed audio sample pacing")
     opening=[]
     opening_pcm=[]
     def slow(frame):
