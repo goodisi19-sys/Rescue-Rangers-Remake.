@@ -653,7 +653,11 @@ func tick_enemies(dt: float) -> void:
 		var cooldown = float(profile[5])
 		var ready_floor = warning_time if not in_attack_range else 0.0
 		e["fire"] = maxf(ready_floor,float(e.get("fire",1.0))-dt)
-		e["attack_time"] = maxf(0.0,float(e.get("attack_time",0.0))-dt)
+		var old_attack = float(e.get("attack_time",0.0))
+		e["attack_time"] = maxf(0.0,old_attack-dt)
+		e["recovery_time"] = maxf(0.0,float(e.get("recovery_time",0.0))-dt)
+		if old_attack>0.0 and float(e["attack_time"])<=0.0:
+			e["recovery_time"] = 6.0/50.0
 		e["warning"] = false
 		var speed = float(profile[0])
 		# Contact enemies now announce a short rush; other actors use a
@@ -664,6 +668,7 @@ func tick_enemies(dt: float) -> void:
 			if cd<=0.0:
 				e["dir"] = 1 if target.x>=p.x else -1
 				e["attack_time"] = 0.42 if kind==0 else 0.22
+				e["recovery_time"] = 0.0
 				e["fire"] = cooldown
 				if kind!=0:
 					var v = EnemyProfiles.projectile(effect,kind,float(profile[1]),float(e["dir"]))
@@ -676,6 +681,7 @@ func tick_enemies(dt: float) -> void:
 			speed = float(profile[1])
 		elif bool(e["warning"]) or (kind!=0 and float(e["attack_time"])>0.0):
 			speed *= 0.45
+		var old_x = p.x
 		var nx = p.x+float(e["dir"])*speed*dt
 		if absf(nx-home.x)>float(profile[6]) or (kind!=3 and not support_near(Vector2(nx,p.y))):
 			e["dir"] = -int(e["dir"])
@@ -683,6 +689,11 @@ func tick_enemies(dt: float) -> void:
 			p.x = nx
 		if kind==3:
 			p.y = home.y+sin(elapsed*float(profile[8])+float(e["phase"]))*float(profile[7])
+		e["moving"] = absf(p.x-old_x)>0.001 or kind==3
+		if bool(e["moving"]):
+			e["anim_clock"] = float(e.get("anim_clock",0.0))+dt
+		else:
+			e["anim_clock"] = 0.0
 		e["p"] = p
 		for runner in runners():
 			if body(runner.pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
@@ -1709,12 +1720,7 @@ func _draw() -> void:
 	for e in enemies:
 		var p: Vector2 = e["p"]
 		var kind = int(e["kind"])
-		var cadence = 4.0 if kind==3 else 8.0
-		var frame = floori((PalHero.pal_time(elapsed)*50.0+float(e["phase"])*cadence)/cadence)%2
-		if bool(e.get("warning",false)):
-			frame = 2
-		elif float(e.get("attack_time",0.0))>0.0:
-			frame = 3
+		var frame = ThemedEnemies.pose(stage_index,kind,float(e.get("anim_clock",0.0)),bool(e.get("warning",false)),float(e.get("attack_time",0.0)),float(e.get("recovery_time",0.0)),bool(e.get("moving",true)))
 		ThemedEnemies.draw(self,stage_index,kind,Rect2(p.round()-Vector2(16,26),Vector2(32,28)),frame,int(e["dir"]))
 		if bool(e.get("warning",false)):
 			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
