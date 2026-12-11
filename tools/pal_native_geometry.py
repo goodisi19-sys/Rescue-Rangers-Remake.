@@ -165,19 +165,19 @@ def probe_rows(core, source, geometry, route_ids=None):
     for route_id in selected:
         config = geometry.configs[route_id]
         cart = build_entry(source, [config], cartridge=expanded)
-        expected = (4, 0, 0, *config[2:6])
+        expected = (4, 0, 0, *config[2:6], config[MUSIC_INDEX])
         first = None
 
         def observe(frame, ram):
             nonlocal first
             if first is None and frame >= 650 and tuple(ram[address] for address in (
-                GAME_STATE, AREA, STEP, CAMERA_X, CAMERA_Y, PLAYER_X, PLAYER_FOOT_Y,
+                GAME_STATE, AREA, STEP, CAMERA_X, CAMERA_Y, PLAYER_X, PLAYER_FOOT_Y, 0xB6,
             )) == expected:
                 first = frame
 
         run(core, cart, 800, False, input_schedule=_start_only, observe_ram=observe)
         if first is None:
-            raise RuntimeError(f"{route_id}: authored start cell and spawn were not reached")
+            raise RuntimeError(f"{route_id}: authored spawn and stock music cue were not observed")
         frames[route_id] = first
     return frames
 
