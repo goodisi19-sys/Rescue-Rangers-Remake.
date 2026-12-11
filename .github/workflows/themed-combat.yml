@@ -5,6 +5,8 @@ on:
     paths:
       - "pixel/**"
       - "tests/pixel_themed*.gd"
+      - "tests/pixel_themed_verified_inputs.json"
+      - "tests/pixel_verified_solo_replay.gd"
       - ".github/workflows/themed-combat.yml"
   workflow_dispatch:
 permissions:
@@ -50,6 +52,12 @@ jobs:
           timeout 780s godot --headless --path . --script res://tests/pixel_themed_combat_replay.gd 2>&1 | tee build/themed-replay.log
           grep -q 'THEMED SOLO REPLAY PASSED: 12 stages' build/themed-replay.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' build/themed-replay.log; then exit 1; fi
+      - name: Replay verified solo campaign after animation changes
+        if: github.ref == 'refs/heads/remake/themed-animation'
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/pixel_verified_solo_replay.gd 2>&1 | tee build/themed-fixed-replay.log
+          grep -q 'FIXED SOLO REPLAY PASSED: 12 stages, 109 main rooms, 19994 frames, 4 bosses' build/themed-fixed-replay.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
