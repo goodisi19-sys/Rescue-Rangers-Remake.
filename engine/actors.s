@@ -982,9 +982,9 @@ eng_boss_attack:
         rts
 
 ; ---------------------------------------------------------------------------
-; eng_oam_post - publish mechanism rects into free OAM slots and carry the
-; player on the first platform rect. Runs from the OAM DMA hook after the
-; stock sprite builder. Only slots owned on the previous frame are released.
+; eng_oam_post - draw the first mechanism rect in one free four-sprite group
+; (16 bytes) and carry the player when standing on it. Only the group owned on
+; the previous frame is released, so stock sprites are preserved.
 ; ---------------------------------------------------------------------------
 eng_oam_post:
         php
@@ -993,7 +993,7 @@ eng_oam_post:
         pha
         tya
         pha
-        lda $6075               ; previous owned range + 1
+        lda $6075               ; previous group offset + 1
         beq .find
         sec
         sbc #1
@@ -1004,8 +1004,11 @@ eng_oam_post:
         lda #$F0
         sta $0600,x
         inx
+        inx
+        inx
+        inx
         iny
-        cpy #16
+        cpy #4
         bcc .release
 .find:
         lda #0
@@ -1016,17 +1019,20 @@ eng_oam_post:
 .check:
         lda $0600,x
         cmp #$F0
-        bcc .next_range
+        bcc .next_group
+        inx
+        inx
+        inx
         inx
         iny
-        cpy #16
+        cpy #4
         bcc .check
         lda $607F
         clc
         adc #1
         sta $6075
         jmp .draw
-.next_range:
+.next_group:
         lda $607F
         clc
         adc #16
@@ -1037,69 +1043,47 @@ eng_oam_post:
         sta $6075
         jmp .done
 .draw:
+        lda S_RECT_COUNT
+        beq .carry
         lda $6075
         sec
         sbc #1
-        sta $607E               ; OAM base offset
-        lda S_RECT_COUNT
-        beq .carry
-        cmp #4
-        bcc .count_ok
-        lda #4
-.count_ok:
-        sta $6072
-        lda #0
-        sta $6073
-.rect:
-        ldx $6073
-        txa
-        asl a
-        asl a
-        tay
-        lda S_RECTS + 1,y
+        sta $607E
+        lda S_RECTS + 1
         sta $6071
-        lda S_RECTS + 0,y
+        lda S_RECTS + 0
         sta $6070
-        txa
-        asl a
-        asl a
-        asl a
-        asl a
-        clc
-        adc $607E
-        tay
-        ldx #0
+        ldx $607E
+        ldy #0
 .spr:
         lda $6071
-        sta $0600,y
+        sta $0600,x
         lda #$97
-        sta $0601,y
+        sta $0601,x
         lda #0
-        sta $0602,y
+        sta $0602,x
         lda $6070
-        sta $0603,y
+        sta $0603,x
         clc
         adc #8
         sta $6070
-        iny
-        iny
-        iny
-        iny
         inx
-        cpx #4
+        inx
+        inx
+        inx
+        iny
+        cpy #4
         bcc .spr
-        inc $6073
-        lda $6073
-        cmp $6072
-        bcc .rect
 .carry:
+        lda S_RECT_COUNT
+        beq .done
         lda S_RECTS + 2
         cmp #2
         bne .done
         lda S_RECTS + 1
         sec
         sbc #8
-        sta $6077               ; platform surface
+        sta $6077
         lda $02FC
         sec
         sbc $6077
@@ -1108,7 +1092,7 @@ eng_oam_post:
         clc
         adc #1
 .absolute:
-        cmp #3
+        cmp #9
         bcs .done
         lda $0314
         sec
@@ -1121,7 +1105,7 @@ eng_oam_post:
         lda S_RECTS + 0
         sec
         sbc $6076
-        sta $6078               ; platform delta
+        sta $6078
         beq .set_foot
         bmi .negative_delta
         clc
@@ -1131,10 +1115,6 @@ eng_oam_post:
         lda $0320
         adc #0
         sta $0320
-        lda $C0
-        clc
-        adc $6078
-        sta $C0
         jmp .set_foot
 .negative_delta:
         clc
@@ -1144,10 +1124,10 @@ eng_oam_post:
         lda $0320
         adc #$FF
         sta $0320
+        jmp .set_foot
 .first_carry:
         lda #1
         sta $6079
-        jmp .set_foot
 .set_foot:
         lda S_RECTS + 0
         sta $6076

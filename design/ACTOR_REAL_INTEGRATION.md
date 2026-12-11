@@ -94,3 +94,18 @@ the scroll delta `$9F/$A0` rather than `$0314`.
 Authoring note: the bakery conveyor/moving-platform cells at y=13 put the
 sprite rows at y=216, below the floor and HUD; move them to y=12 (rect y=200,
 surface 192) for visible platforms and jump-on tests.
+
+## Working moving platform
+
+The broken scan was checking all OAM bytes instead of sprite Y bytes. The
+adapter now allocates one free four-sprite group (Y bytes only), releases only
+that group, and draws rect0. The bakery moving platform was moved to cell
+[4,12] (rect y=200, surface 192).
+
+Verified on PAL with controller input: the player jumps onto the platform,
+lands at Y=192, rides it while X changes 72->79, and reverses with the
+platform (X 78->72). Horizontal carry uses the rect delta and foot snap; the
+platform is drawn only by the DMA hook, physics is separate.
+
+Video: `/sdcard/Download/DSH-Go/rr2-mechanics/moving_platform.gif`.
+Still open: vertical carry, steam damage, background PPU animation, bosses.
