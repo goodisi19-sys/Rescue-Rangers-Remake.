@@ -1363,34 +1363,125 @@ func fan_anim(center: Vector2, radius: float, seed: int) -> void:
 	px(Rect2(center-Vector2(3,3),Vector2(7,7)),"#493c40")
 	px(Rect2(center-Vector2(2,2),Vector2(3,3)),"#d1ae77")
 
+# Decorative animations are clipped against authored solid/hazard tiles.
+# Physics stays at 60 Hz. Visual phases are sampled on the original PAL clock.
+func decor_px(room: Dictionary, r: Rect2, color: String) -> void:
+	if r.position.x<0 or r.end.x>256 or r.position.y<0 or r.end.y>208:
+		return
+	var rows: Array = room["screen"]["rows"]
+	for yy in range(floori(r.position.y/16.0),floori((r.end.y-0.01)/16.0)+1):
+		for xx in range(floori(r.position.x/16.0),floori((r.end.x-0.01)/16.0)+1):
+			if str(rows[yy]).substr(xx,1) in ["#","=","~"]:
+				return
+	px(Rect2(r.position+Vector2(float(room["offset"]),0),r.size),color)
+
+func decor_flames(room: Dictionary, x: int, y: int, width: int, tick_no: int) -> void:
+	for j in range(0,width-3,8):
+		var h = [2,4,3,5][posmod(floori(tick_no/5.0)+j/8,4)]
+		decor_px(room,Rect2(x+j,y-h,4,h),"#b53120")
+		decor_px(room,Rect2(x+j+1,y-h+1,2,h-1),"#ffb65c")
+		if h>=4:
+			decor_px(room,Rect2(x+j+1,y-2,2,2),"#ffe4a0")
+
+func decor_rotor(room: Dictionary, x: int, y: int, radius: int, tick_no: int, light: String) -> void:
+	var phase = floori(tick_no/5.0)%8
+	for spoke in range(4):
+		var angle = (phase+spoke*4)*PI/8.0
+		for n in range(4,radius-3,3):
+			var q = (Vector2(x,y)+Vector2.from_angle(angle)*n).round()
+			decor_px(room,Rect2(q-Vector2(2,2),Vector2(4,4)),light)
+	decor_px(room,Rect2(x-2,y-2,5,5),"#382337")
+	decor_px(room,Rect2(x-1,y-1,2,2),light)
+
 func draw_decor(room: Dictionary) -> void:
-	var x = float(room["offset"])
 	var i = int(room["original_index"])
-	EnvironmentMotion.draw(self, stage_index, x, i, PalHero.pal_time(elapsed))
-	if stage_index == 0:
-		match i:
-			3:
-				flame(Vector2(x+31,160),70,0)
-				flame(Vector2(x+154,160),70,4)
-			4: flame(Vector2(x+103,159),42,7)
-			5:
-				for mx in [19.0,164.0]:
-					var swing = roundf(sin(elapsed*6)*4)
-					px(Rect2(x+mx+32+swing,110,3,25),"#b9a284")
-					px(Rect2(x+mx+25+swing,132,17,3),"#b9a284")
-					px(Rect2(x+mx+22,144,26,2),"#c9ac75")
-			6:
-				fan_anim(Vector2(x+63,80),30,0)
-				fan_anim(Vector2(x+192,80),30,3)
-	# The new artwork owns the room silhouettes; avoid unrelated fans floating in front of windows.
-	if stage_index == 8:
-		for j in range(3):
-			var yy = 75+int(fposmod(elapsed*25+j*9,28))
-			px(Rect2(x+27+j*84,yy,5,3),"#73c6bb")
-	if stage_index == 11:
-		flame(Vector2(x+25,166),34,i)
+	var t = floori(PalHero.pal_time(elapsed)*50.0+0.00001)
+	var phase = floori(t/8.0)%4
+	match stage_index:
+		0:
+			match i:
+				3:
+					decor_flames(room,24,162,84,t)
+					decor_flames(room,148,162,84,t+4)
+				4:
+					decor_flames(room,97,162,62,t+2)
+				5:
+					for x in [18,157]:
+						var swing = [-3,0,3,0][phase]
+						decor_px(room,Rect2(x+52+swing,110,3,35),"#a8c4c6")
+						decor_px(room,Rect2(x+42+swing,138,20,3),"#ffe7b5")
+				6:
+					decor_rotor(room,63,80,24,t,"#ffcaac")
+					decor_rotor(room,193,80,24,t+5,"#ffcaac")
+		1:
+			for x in [43,220]:
+				var cycle = posmod(t+x,85)
+				if cycle<28:
+					decor_px(room,Rect2(x,40+floori(cycle*1.8),1,3),"#c5e1c3")
+		2:
+			if phase==0 or phase==2:
+				decor_px(room,Rect2(34+(i*19)%120,37,2,2),"#c0dfff")
+		3:
+			for x in [41,220]:
+				var cycle = posmod(t+x,60)
+				if cycle<24:
+					decor_px(room,Rect2(x,90+cycle*2,2,3),"#b5f0d7")
+		4:
+			if i in [1,8]:
+				for x in [28,152]:
+					decor_px(room,Rect2(x+phase*8,125,4,6),"#eef5d5")
+			elif phase%2==0:
+				decor_px(room,Rect2(32,136,7,3),"#ff8170")
+		5:
+			# Short, discrete reflections within carriage windows, not floating ribbons.
+			if i not in [7,8]:
+				for x in [24,151]:
+					var xx = x+posmod(phase*15+i*3,62)
+					decor_px(room,Rect2(xx,85,11,2),"#c0dfff")
+		6:
+			if i in [2,5]:
+				decor_px(room,Rect2(123,37,3,48),"#f7d8a5")
+				decor_px(room,Rect2(125,87,6,6),"#95553d")
+			elif i!=4:
+				decor_rotor(room,54,130,24,t,"#f7d8a5")
+				decor_rotor(room,207,122,28,t+10,"#dc9261")
+		7:
+			if i in [2,3]:
+				for x in [35,173]:
+					decor_px(room,Rect2(x,36,7,7),"#ff8170" if phase<2 else "#b53120")
+			elif i not in [4,8]:
+				decor_rotor(room,65,95,11,t,"#8db4c4")
+				decor_rotor(room,191,95,11,t+3,"#8db4c4")
+		8:
+			for x in [25,151]:
+				var yy = 133+phase*2
+				decor_px(room,Rect2(x+8,yy,5,3),"#e8efa0")
+		9:
+			if i in [4,7]:
+				var angle = floori(t/25.0)%60*TAU/60.0
+				for n in range(5,45,2):
+					var q = (Vector2(128,96)+Vector2.from_angle(angle)*n).round()
+					decor_px(room,Rect2(q,Vector2(2,2)),"#915d36")
+			elif i in [2,5]:
+				decor_rotor(room,51,87,25,t,"#d9a64e")
+				decor_rotor(room,206,87,25,t+3,"#d9a64e")
+			else:
+				decor_rotor(room,57,95,32,t,"#d9a64e")
+				decor_rotor(room,184,75,25,t+3,"#d9a64e")
+		10:
+			for x in [65,192]:
+				decor_px(room,Rect2(x-10+phase*4,89,6,2),"#ffffff")
+		11:
+			if i in [4,5]:
+				decor_flames(room,37,143,49,t)
+				decor_flames(room,165,143,49,t+3)
+			elif i in [7,8]:
+				decor_rotor(room,128,99,17,t,"#d99b58")
+				for x in [24,154]:
+					decor_px(room,Rect2(x+phase*7,135,4,5),"#b8e3d6")
 
 func draw_mechanism(m: Dictionary) -> void:
+	var vt = PalHero.pal_time(elapsed)
 	var r: Rect2 = m["rect"]
 	var p = r.position.round()
 	var kind = str(m["kind"])
@@ -1399,13 +1490,13 @@ func draw_mechanism(m: Dictionary) -> void:
 			px(Rect2(p,r.size),"#302b39")
 			px(Rect2(p+Vector2(0,1),Vector2(r.size.x,2)),"#dbaf71")
 			px(Rect2(p+Vector2(1,3),Vector2(r.size.x-2,2)),"#8a6c58")
-			var shift = int(elapsed*18)%8 if kind=="conveyor" else 0
+			var shift = int(vt*18)%8 if kind=="conveyor" else 0
 			for i in range(2,int(r.size.x)-2,8):
 				px(Rect2(p+Vector2((i+shift)%int(r.size.x),3),Vector2(3,2)),"#f4d5a0")
 		"steam_valve":
 			px(Rect2(p+Vector2(2,12),Vector2(12,4)),"#926247")
 			if bool(m["active"]):
-				var frame = int(elapsed*12)%2
+				var frame = int(vt*12)%2
 				px(Rect2(p+Vector2(2,3+frame),Vector2(12,11-frame)),"#8faeb6")
 				px(Rect2(p+Vector2(5,0),Vector2(8,14)),"#d5e0d3")
 				px(Rect2(p+Vector2(0,7),Vector2(16,5)),"#c0d2d2")
@@ -1416,7 +1507,7 @@ func draw_mechanism(m: Dictionary) -> void:
 		"electric_trap":
 			px(Rect2(p+Vector2(0,12),Vector2(16,4)),"#6d717b")
 			if bool(m["active"]):
-				var dx = int(elapsed*16)%3
+				var dx = int(vt*16)%3
 				for i in range(0,12,3):
 					px(Rect2(p+Vector2(2+(i*3+dx)%10,i),Vector2(6,3)),"#79e5dc")
 				px(Rect2(p+Vector2(6,1),Vector2(3,12)),"#f3e99e")
@@ -1440,11 +1531,11 @@ func draw_mechanism(m: Dictionary) -> void:
 		"rising_water":
 			px(Rect2(p,r.size),"#397789")
 			for i in range(0,48,8):
-				px(Rect2(p+Vector2(i,1+int(absf(sin(elapsed*6+i)))*2),Vector2(6,2)),"#a4d5cd")
+				px(Rect2(p+Vector2(i,1+int(absf(sin(vt*6+i)))*2),Vector2(6,2)),"#a4d5cd")
 		"wind_gust":
 			if bool(m["active"]) or bool(m["warning"]):
 				for j in range(4):
-					var xx = fposmod(elapsed*50+j*13,36)
+					var xx = fposmod(vt*50+j*13,36)
 					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
 
 func draw_room(room: Dictionary) -> void:
@@ -1480,10 +1571,10 @@ func draw_boss() -> void:
 	else:
 		var tint = Color.WHITE
 		if float(boss["stun"])>0.0:
-			tint = Color("#fff3c9") if int(elapsed*24)%2==0 else Color("#dc845f")
-		elif bool(boss["vulnerable"]) and int(elapsed*12)%2==0:
+			tint = Color("#fff3c9") if floori(PalHero.pal_time(elapsed)*50.0/2.0)%2==0 else Color("#dc845f")
+		elif bool(boss["vulnerable"]) and floori(PalHero.pal_time(elapsed)*50.0/4.0)%2==0:
 			tint = Color("#fff1c0")
-		var frame = floori(PalHero.pal_time(elapsed)*50.0/8.0)%2
+		var frame = floori(PalHero.pal_time(float(boss["timer"]))*50.0/8.0)%2
 		if bool(boss["attack"]):
 			frame = 3
 		elif bool(boss["active"]) and not bool(boss["vulnerable"]):
@@ -1552,7 +1643,7 @@ func _draw() -> void:
 			draw_room(room)
 	for p in pits:
 		if p.position.x>=camera_x-16 and p.position.x<camera_x+VIEW_W:
-			var x = p.position.x+int(fposmod(elapsed*22,8))
+			var x = p.position.x+int(fposmod(PalHero.pal_time(elapsed)*22,8))
 			px(Rect2(x,p.position.y+2,7,2),"#80b8b2" if stage_index==3 else "#cf8753")
 	for m in mechanisms:
 		var r: Rect2 = m["rect"]
@@ -1569,11 +1660,14 @@ func _draw() -> void:
 		for y in range(72,208,12):
 			px(Rect2(gate_x,y,5,11),"#9d7160")
 	for p in bonuses:
-		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(elapsed*4+p.x)*2)),Vector2(20,20)))
+		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(PalHero.pal_time(elapsed)*4+p.x)*2)),Vector2(20,20)))
 	for e in enemies:
 		var p: Vector2 = e["p"]
 		var kind = int(e["kind"])
-		var frame = floori((PalHero.pal_time(elapsed)*50.0+float(e["phase"])*8.0)/8.0)%2
+		var cadence = 4.0 if kind==3 else 8.0
+		var frame = floori((PalHero.pal_time(elapsed)*50.0+float(e["phase"])*cadence)/cadence)%2
+		if kind==0 and absf(p.x-nearest_runner(p).pos.x)<68 and absf(p.y-nearest_runner(p).pos.y)<24:
+			frame = 3
 		if bool(e.get("warning",false)):
 			frame = 2
 		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
