@@ -993,6 +993,52 @@ eng_oam_post:
         pha
         tya
         pha
+        ; Native hazard damage: $03D4 is the stock P1 hit-point byte.
+        lda $607B
+        beq .hazard
+        dec $607B
+        jmp .hazard_done
+.hazard:
+        lda S_RECT_COUNT
+        beq .hazard_done
+        cmp #4
+        bcc .haz_count
+        lda #4
+.haz_count:
+        sta $6072
+        lda #0
+        sta $6073
+.haz_loop:
+        ldx $6073
+        txa
+        asl a
+        asl a
+        tay
+        lda S_RECTS + 2,y
+        cmp #3
+        bne .haz_next
+        lda $C0
+        sec
+        sbc S_RECTS + 0,y
+        bcc .haz_next
+        cmp #33
+        bcs .haz_next
+        lda $02FC
+        sec
+        sbc S_RECTS + 1,y
+        bcc .haz_next
+        cmp #25
+        bcs .haz_next
+        dec $03D4
+        lda #90
+        sta $607B
+        jmp .hazard_done
+.haz_next:
+        inc $6073
+        lda $6073
+        cmp $6072
+        bcc .haz_loop
+.hazard_done:
         lda $6075               ; previous group offset + 1
         beq .find
         sec

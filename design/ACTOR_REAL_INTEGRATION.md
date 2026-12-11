@@ -109,3 +109,12 @@ platform is drawn only by the DMA hook, physics is separate.
 
 Video: `/sdcard/Download/DSH-Go/rr2-mechanics/moving_platform.gif`.
 Still open: vertical carry, steam damage, background PPU animation, bosses.
+
+## Native damage and death
+
+`$03D4` is the stock P1 hit-point byte (ROM Detectives: P1 HP, `$00A7` lives).
+`eng_oam_post` now checks published hazard rects against the player and
+decrements `$03D4` with a 90-frame guard. Real PAL run: HP fell 3 -> 0, lives
+3 -> 2 and the player entered the native death/respawn path (Y=232). The steam
+was moved to cell [7,12] for the next visual test. This uses the game's own HP
+and lives, not a custom counter.
