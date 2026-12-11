@@ -2,7 +2,9 @@
 """Encode records for a verified forward-scrolling PAL sublevel.
 
 Object coordinates use layout cells. Prize coordinates use the ordinal
-along the scrolling path. These address spaces are supplied separately.
+along the scrolling path. The second prize byte packs type in the high
+nibble and vertical cell in the low nibble, verified on the exact Europe ROM.
+These address spaces are supplied separately.
 """
 import argparse
 import json
@@ -57,7 +59,7 @@ def encode_screens(bundle, slots, bindings, *, include_events=False):
                 address = 16 * ordinal + x
                 if address == 255:
                     raise ValueError("Prize position collides with stream terminator")
-                prizes.append((address, 16 * y + native_id))
+                prizes.append((address, 16 * native_id + y))
             else:
                 raise ValueError(f"{screen_id}: invalid native binding for {kind}")
     return {"objects": sorted(objects), "prizes": sorted(prizes)}
