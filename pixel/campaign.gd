@@ -874,7 +874,7 @@ func desired_music_cue() -> int:
 		if bool(boss["active"]):
 			return int(FIGHT_CUES.get(stage_index,0x1e)) if float(boss["timer"])>=0.5 else 0x0d
 	if stage_index==0 and not dialogue_lines.is_empty() and not dialogue_next:
-		return 0x0f
+		return 0x02
 	return int(STAGE_CUES[stage_index])
 
 func stop_music() -> void:
