@@ -442,7 +442,7 @@ function art(){
     accessory(acc,c,h,a,f);
    }else if(kind==="robot"||kind==="sentry"){
     const turret=kind==="sentry";
-    if(turret){rect(7,24,20,6,c,h);for(let x of [9,15,21])disc(x,27,3,shadow,h)}
+    if(turret){rect(7,24,20,6,c,h);for(let x of [9,15,21]){disc(x,27,3,shadow,h);R(x-1+(f%4===2?2:0),26,1,2,h)}R(8+f%4*4,24,3,1,h)}
     else{leg(7,23,-step,c,h);leg(18,23,step,c,h)}
     shell([[7,13],[11,9],[23,9],[27,13],[26,23],[22,26],[10,26],[6,22]],c);R(10,13,12,7,shadow);R(11,14,9,1,h);bolt(9,21);bolt(23,21);
     rect(13,4,15,10,c,h);R(16,7,10,4,shadow);R(17,8,2,2,warn?"#ffd076":a);R(23,8,2,2,warn?"#ffd076":a);R(18,2,3,2,a);
