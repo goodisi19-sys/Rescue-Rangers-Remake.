@@ -1,9 +1,9 @@
 package org.rescuerangers.expansion;
 
 public final class PhysicalInputTest {
-    private static void expect(PhysicalInput input, int mask) {
-        if (input.mask() != mask) {
-            throw new AssertionError("Expected input mask " + mask + ", got " + input.mask());
+    private static void expect(PhysicalInput input, int port, int mask) {
+        if (input.mask(port) != mask) {
+            throw new AssertionError("Expected input mask " + mask + ", got " + input.mask(port));
         }
     }
 
@@ -15,19 +15,26 @@ public final class PhysicalInputTest {
         input.press(1, 96, a);
         input.press(2, 96, a);
         input.release(1, 96);
-        expect(input, a);
+        expect(input, 0, 0);
+        expect(input, 1, a);
 
         input.axes(1, left);
         input.axes(2, up);
-        input.axes(1, 0);
-        expect(input, a | up);
-        input.axes(1, left);
-        input.remove(2);
-        expect(input, left);
+        input.press(3, 96, a);
+        expect(input, 0, left);
+        expect(input, 1, a | up);
+
+        input.remove(1);
+        input.press(3, 96, a);
+        expect(input, 0, a);
+        expect(input, 1, a | up);
 
         input.clear();
-        input.release(1, 96);
-        expect(input, 0);
+        input.press(2, 96, a);
+        expect(input, 0, 0);
+        expect(input, 1, a);
+        input.remove(2);
+        expect(input, 1, 0);
         System.out.println("PASS: physical input isolation, device removal, and clear");
     }
 }

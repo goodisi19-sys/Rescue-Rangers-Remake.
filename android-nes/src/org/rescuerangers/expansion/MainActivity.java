@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private static native boolean loadCore(byte[] rom,String dir);
     private static native int rate();
     private static native double fps();
-    private static native int step(int keys,int[] pixels,short[] sound);
+    private static native int step(int keys,int secondKeys,int[] pixels,short[] sound);
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
     private static native void close();
@@ -64,8 +64,8 @@ public final class MainActivity extends Activity {
             if(nextFrame==0||t-nextFrame>4*frameIntervalNs)nextFrame=t;
             int n=0;
             while(t>=nextFrame&&n++<3){
-                int keys=touch|physical.mask();
-                int count=step(keys,pixels,sound);
+                int keys=touch|physical.mask(0);
+                int count=step(keys,physical.mask(1),pixels,sound);
                 if(audio!=null&&count>0)audio.write(sound,0,count,AudioTrack.WRITE_NON_BLOCKING);
                 nextFrame+=frameIntervalNs;
             }
