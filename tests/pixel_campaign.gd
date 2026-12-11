@@ -33,7 +33,8 @@ func run() -> void:
 	var right = [false,true,false,false,false,false]
 	var jump = [false,false,true,false,false,false]
 	check(g.data["levels"].size()==12,"12 levels")
-	check(g.hero_texture!=null and g.hero_texture.get_size()==Vector2(160,64),"actual PAL hero atlas loaded")
+	check(g.hero_texture!=null and g.hero_texture.get_size()==Vector2(480,80),"24 actual PAL hero poses loaded")
+	check(g.box_texture!=null and g.box_texture.get_size()==Vector2(16,16),"actual PAL crate loaded")
 	var total = 0
 	var bosses = 0
 	var secrets = 0
