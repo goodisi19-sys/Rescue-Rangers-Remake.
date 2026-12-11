@@ -9,7 +9,8 @@ CURRENT_SURFACE = NATIVE_STATE + 7
 PLATFORM_DX = NATIVE_STATE + 8
 PLATFORM_TRACKED = NATIVE_STATE + 9
 PLATFORM_STEP = NATIVE_STATE + 5
-PREVIOUS_FOOT = NATIVE_STATE + 13
+PREVIOUS_FOOT = NATIVE_STATE + 16
+HURT_TIMER = NATIVE_STATE + 18
 
 eng_oam_post:
         lda GAME_STATE
@@ -28,22 +29,36 @@ native_gameplay_post:
         lda AREA
         bne .inactive
         jsr native_platform_physics
+        lda $03D4
+        beq .damage
         lda S_FORCE_X
         beq .damage
+        ldx #0
         jsr native_push_x
 .damage:
+        lda $03D5
+        beq .check_hazards
+        lda SECOND_FORCE_X
+        beq .check_hazards
+        ldx #1
+        jsr native_push_x
+.check_hazards:
+        ldx #0
+        jsr native_hazard_damage
+        ldx #1
         jmp native_hazard_damage
 .inactive:
         lda #0
         sta PLATFORM_TRACKED
-        sta NATIVE_STATE + 11
+        sta HURT_TIMER
+        sta HURT_TIMER + 1
         rts
 
 native_hazard_damage:
-        ; Native hazard damage: $03D4 is the stock P1 hit-point byte.
-        lda NATIVE_STATE + 11
+        ; Per-player native HP and cooldown.
+        lda HURT_TIMER,x
         beq .hazard
-        dec NATIVE_STATE + 11
+        dec HURT_TIMER,x
         jmp .hazard_done
 .hazard:
         lda S_RECT_COUNT
@@ -56,8 +71,7 @@ native_hazard_damage:
         lda #0
         sta NATIVE_STATE + 3
 .haz_loop:
-        ldx NATIVE_STATE + 3
-        txa
+        lda NATIVE_STATE + 3
         asl a
         asl a
         tay
@@ -67,23 +81,23 @@ native_hazard_damage:
         lda S_RECTS + 3,y
         cmp #3
         bne .haz_next
-        lda $C0
+        lda $C0,x
         sec
         sbc S_RECTS + 0,y
         bcc .haz_next
-        cmp #17
+        cmp #16
         bcs .haz_next
-        lda $02FC
+        lda $02FC,x
         sec
         sbc S_RECTS + 1,y
         bcc .haz_next
         cmp #9
         bcs .haz_next
-        lda $03D4
+        lda $03D4,x
         beq .hazard_done
-        dec $03D4
+        dec $03D4,x
         lda #90
-        sta NATIVE_STATE + 11
+        sta HURT_TIMER,x
         jmp .hazard_done
 .haz_next:
         inc NATIVE_STATE + 3
@@ -99,6 +113,8 @@ native_render_mechanisms:
         asl a
         asl a
         sta NATIVE_STATE + 2
+        lda #$F0
+        sta NATIVE_STATE + 15
         lda #0
         sta NATIVE_STATE + 3
 .next:
@@ -175,6 +191,7 @@ native_draw_rect:
         sta $0603,x
         clc
         adc #8
+        bcs .done
         sta NATIVE_STATE + 0
         inx
         inx
@@ -185,17 +202,17 @@ native_draw_rect:
 .done:
         rts
 
-; Inspect only the current native OAM buffer. Never erase an occupied sprite
-; based on an allocation from a previous frame. Four entries per group.
+; Allocate from the OAM tail and stop at the first occupied native group.
+; Native lower-numbered sprites keep their priority under scanline pressure.
 native_find_oam_group:
-        ldx #0
-.try:
-        stx NATIVE_STATE + 15
+        ldx NATIVE_STATE + 15
+        cpx #$FF
+        beq .full
         ldy #4
 .check:
         lda $0600,x
         cmp #$F0
-        bcc .next_group
+        bcc .full
         inx
         inx
         inx
@@ -203,14 +220,16 @@ native_find_oam_group:
         dey
         bne .check
         ldx NATIVE_STATE + 15
+        txa
+        sec
+        sbc #16
+        bcs .save
+        lda #$FF
+.save:
+        sta NATIVE_STATE + 15
         sec
         rts
-.next_group:
-        lda NATIVE_STATE + 15
-        clc
-        adc #16
-        tax
-        bcc .try
+.full:
         clc
         rts
 
@@ -227,10 +246,19 @@ native_platform_physics:
         sec
         sbc #8
         sta CURRENT_SURFACE
+        ldx #0
+.player:
+        lda $03D4,x
+        beq .sample_foot
         jsr native_platform_contact
-        bcc .sample
+        bcc .sample_foot
         jsr native_platform_support
-.sample:
+.sample_foot:
+        lda NATIVE_FOOT_Y,x
+        sta PREVIOUS_FOOT,x
+        inx
+        cpx #2
+        bcc .player
         lda #1
         sta PLATFORM_TRACKED
         lda STEP
@@ -239,8 +267,6 @@ native_platform_physics:
         sta PREVIOUS_PLATFORM_X
         lda CURRENT_SURFACE
         sta PREVIOUS_SURFACE
-        lda NATIVE_FOOT_Y
-        sta PREVIOUS_FOOT
         rts
 .missing:
         lda #0
@@ -253,14 +279,14 @@ native_platform_contact:
         lda STEP
         cmp PLATFORM_STEP
         bne .miss
-        lda NATIVE_PLAYER_X
+        lda NATIVE_PLAYER_X,x
         sec
         sbc PREVIOUS_PLATFORM_X
         bcc .miss
         cmp #32
         bcs .miss
-        lda NATIVE_FOOT_Y
-        cmp PREVIOUS_FOOT
+        lda NATIVE_FOOT_Y,x
+        cmp PREVIOUS_FOOT,x
         bcc .miss
         sec
         sbc PREVIOUS_SURFACE
@@ -274,26 +300,26 @@ native_platform_contact:
         rts
 
 native_platform_support:
-        lda PREVIOUS_FOOT
+        lda PREVIOUS_FOOT,x
         cmp PREVIOUS_SURFACE
         bne .settle
-        lda $3C                 ; P1 newly pressed buttons
+        lda $3C,x                 ; P1 newly pressed buttons
         and #1                  ; A
         beq .settle
         ; Stock bank-2 jump initialization at $AB82.
         lda #$92
-        sta $035C
+        sta $035C,x
         lda #$08
-        sta $B8
+        sta $B8,x
         lda #$14
-        sta $C6
+        sta $C6,x
         rts
 .settle:
         jsr native_carry_x
         lda CURRENT_SURFACE
-        sta NATIVE_FOOT_Y
+        sta NATIVE_FOOT_Y,x
         lda #0
-        sta $035C
+        sta $035C,x
         rts
 
 native_carry_x:
@@ -309,11 +335,11 @@ native_push_x:
         lda #$FF
 .apply:
         tay
-        lda NATIVE_PLAYER_X
+        lda NATIVE_PLAYER_X,x
         clc
         adc PLATFORM_DX
-        sta NATIVE_PLAYER_X
+        sta NATIVE_PLAYER_X,x
         tya
-        adc NATIVE_PLAYER_X_HI
-        sta NATIVE_PLAYER_X_HI
+        adc NATIVE_PLAYER_X_HI,x
+        sta NATIVE_PLAYER_X_HI,x
         rts

@@ -53,13 +53,14 @@ def fixture():
     return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
-        input_schedule=None, observe_ram=None, observe_wram=None, observe_state=None, capture_frames=()):
+        input_schedule=None, observe_ram=None, observe_wram=None, observe_state=None, capture_frames=(), second_input_schedule=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
     def bind(name,restype,*args):
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
     state={"video":0,"audio":0,"last":None,"pressed":False,"format":0,"keys":set()}
+    second_keys = set()
     checkpoints={}
     captures = {}
     capture_frames = frozenset(capture_frames)
@@ -103,6 +104,8 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
         def poll(): pass
         @INPUT
         def inp(port,device,index,button):
+            if port == 1:
+                return int(device == 1 and index == 0 and button in second_keys)
             return int(port==0 and device==1 and index==0 and (button in state["keys"] or (button==8 and state["pressed"])))
         for name,callback,typ in (("environment",env,ENV),("video_refresh",video,VIDEO),("audio_sample",audio,AUDIO),("audio_sample_batch",batch,BATCH),("input_poll",poll,POLL),("input_state",inp,INPUT)):
             bind("retro_set_"+name,None,typ)(callback)
@@ -114,7 +117,10 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
         try:
             loaded=bind("retro_load_game",C.c_bool,C.POINTER(Game))(C.byref(game))
             if not loaded: raise RuntimeError("Core rejected ROM")
-            bind("retro_set_controller_port_device",None,C.c_uint,C.c_uint)(0,1)
+            set_port = bind("retro_set_controller_port_device", None, C.c_uint, C.c_uint)
+            set_port(0, 1)
+            if second_input_schedule is not None:
+                set_port(1, 1)
             av=AV()
             bind("retro_get_system_av_info",None,C.POINTER(AV))(C.byref(av))
             region=bind("retro_get_region",C.c_uint)()
@@ -138,6 +144,8 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 serialize = bind("retro_serialize", C.c_bool, C.c_void_p, C.c_size_t)
             for i in range(frames):
                 frame_index = i
+                if second_input_schedule is not None:
+                    second_keys = set(second_input_schedule(i))
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
                 elif input_schedule is not None:

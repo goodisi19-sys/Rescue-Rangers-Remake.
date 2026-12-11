@@ -57,7 +57,7 @@ def verify(core, source):
                    ROOT, fixed_name="fixed_actors.s")
     allocator = engine["bank"].symbols["native_find_oam_group"]
     offset = HEADER + 13 * BANK + allocator - 0x8000
-    if vertical[offset:offset + 2] != b"\xa2\x00":
+    if vertical[offset:offset + 3] != b"\xae\x7f\x60":
         raise RuntimeError("The PAL OAM allocator entry changed")
     exhausted = bytearray(vertical)
     exhausted[offset:offset + 2] = b"\x18\x60"  # CLC/RTS: no sprite group available.
@@ -82,10 +82,11 @@ def verify(core, source):
     effects = verify_effects(core, conveyor, steam, without_actors)
     palette, _ = image(0, only="background_palette")
     verify_background_palette(core, palette, without_actors)
+    player_two = verify_second_player(core, vertical, conveyor, steam)
     return {"horizontal_pixels": [min(horizontal_x), max(horizontal_x)],
             "vertical_pixels": [min(y_samples), max(y_samples)],
             "matched_intro_frames": intro, "oam_failure_trajectory_equal": True,
-            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects}
+            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects, **player_two}
 
 
 def verify_effects(core, conveyor, steam, control):
@@ -129,6 +130,47 @@ def verify_background_palette(core, image, control):
     original, control_colors = replay(control)
     if set(colors) != {0x16, 0x27} or colors == control_colors or frames == original:
         raise RuntimeError("The native VBlank palette upload did not render the configured cycle")
+
+
+def verify_second_player(core, image, conveyor, steam):
+    samples = []
+
+    def first_controller(frame):
+        if frame == 405:
+            return {5}  # Select 2 players in the stock title menu.
+        return {3} if 120 <= frame <= 550 and frame % 90 < 12 else ()
+
+    def second_controller(frame):
+        if 750 <= frame < 771:
+            return {7, 8}
+        return {8} if 950 <= frame < 975 else ()
+
+    run(core, image, 1000, False, input_schedule=first_controller,
+        second_input_schedule=second_controller, observe_ram=lambda _, r:
+        samples.append((r[0xC0], r[0xC1], r[0xC3], r[0x03D5])))
+    carried = [y for _, _, y, _ in samples[805:940]]
+    if (samples[745] != (24, 48, 208, 3) or samples[805][1] <= 48
+            or max(carried) - min(carried) < 6 or max(carried) > 200
+            or min(y for _, _, y, _ in samples[950:980]) >= 168
+            or any(x != 24 for x, _, _, _ in samples[805:980])):
+        raise RuntimeError(f"Second-controller platform replay failed: {samples[745:980:30]}")
+    def effects(cart, release, frames):
+        history = []
+        run(core, cart, frames, False, input_schedule=first_controller,
+            second_input_schedule=lambda f: {7} if 750 <= f < release else (),
+            observe_ram=lambda _, r: history.append((r[0xC0], r[0xC1], r[0x03D4], r[0x03D5])))
+        return history
+
+    belt = effects(conveyor, 774, 850)
+    hazard = effects(steam, 785, 1200)
+    if belt[-1][1] <= belt[774][1] or any(hp1 != 3 for _, _, hp1, _ in hazard[750:]):
+        raise RuntimeError("The PAL second-player belt or independent HP guard failed")
+    if min(hp2 for _, _, _, hp2 in hazard[750:]) != 0 or hazard[-1][3] != 3:
+        raise RuntimeError("Expected the second player to take steam damage and respawn")
+    return {"second_player_vertical_pixels": [min(carried), max(carried)],
+            "second_player_jump_off_verified": True,
+            "second_player_conveyor_idle_x": [belt[774][1], belt[-1][1]],
+            "second_player_steam_respawn_verified": True}
 
 
 def main():

@@ -122,6 +122,7 @@ eng_actors_segment:
         lda #0
         sta S_EXIT
         sta S_FORCE_X
+        sta SECOND_FORCE_X
         sta S_FORCE_Y
         sta S_RECT_COUNT
         sta S_BOSS_FLAGS
@@ -226,6 +227,7 @@ eng_actors_update:
         lda #0
         sta S_HIT
         sta S_FORCE_X
+        sta SECOND_FORCE_X
         sta S_FORCE_Y
         sta S_EFFECT
         sta S_RECT_COUNT
@@ -617,39 +619,53 @@ mech_conveyor:
         jsr mech_load
         lda #1
         jsr act_platform
-        ; player standing on the belt (foot within 8 px above it)
+        ldx #0
+        jsr conveyor_player_force
+        beq .second
+        sta S_FORCE_X
+.second:
+        ldx #1
+        jsr conveyor_player_force
+        beq .done
+        sta SECOND_FORCE_X
+.done:
+        rts
+
+conveyor_player_force:
         lda S_BY
         sec
         sbc #8
-        cmp PLAYER_FOOT_Y
+        cmp PLAYER_FOOT_Y,x
         beq .check_top
-        bcs .done
+        bcs .miss
 .check_top:
         lda S_BY
         clc
         adc #2
-        cmp PLAYER_FOOT_Y
-        bcc .done
+        cmp PLAYER_FOOT_Y,x
+        bcc .miss
         lda S_BX
         sec
         sbc #16
-        cmp PLAYER_X
-        bcs .done
+        cmp PLAYER_X,x
+        bcs .miss
         lda S_BX
         clc
         adc #32
-        cmp PLAYER_X
-        bcc .done
+        cmp PLAYER_X,x
+        bcc .miss
+        lda S_P0
+        bne .left
         lda S_P1
-        ldx S_P0
-        cpx #0
-        beq .right
+        rts
+.left:
+        lda S_P1
         eor #$FF
         clc
         adc #1
-.right:
-        sta S_FORCE_X
-.done:
+        rts
+.miss:
+        lda #0
         rts
 
 mech_press:

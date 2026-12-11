@@ -180,3 +180,16 @@ The separate stock nametable uploader at `$C34F` consumes records in
 `$053B` as address-high, address-low, length and payload, with a zero
 address-high terminator. It clears the queue cursor at `$053A` and sets
 `$60` after consumption. That queue has not been modified.
+
+The two-controller revision extends adapter WRAM through `$608F`: per-player
+foot samples start at `$6080`, per-player cooldowns at `$6082`, and the
+second conveyor force at `$6084`. Campaign reset clears the full 144-byte
+reservation. The fixed variant remains 247 bytes and bank 13 uses 3,905
+of 4,096 executable bytes. OAM allocation now proceeds from the trailing
+empty groups for native sprite priority and declines rendering when a
+trailing group is occupied.
+
+The exact PAL verification selects two players in the stock menu, drives
+controller 2 independently and checks vertical carry, jump-off, conveyor
+movement and steam HP/respawn while player 1 stays safe. These are isolated
+Bakery gameplay scenarios with one supported platform rectangle.

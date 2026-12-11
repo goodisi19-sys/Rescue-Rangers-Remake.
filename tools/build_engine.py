@@ -82,6 +82,7 @@ def constants(campaign: dict) -> str:
         "ACT_STATE": ACTOR_STATE,
         "CAMPAIGN_WRAM_SIZE": CAMPAIGN_STATE_END - ACTOR_STATE,
         "NATIVE_STATE": NATIVE_STATE,
+        "SECOND_FORCE_X": NATIVE_STATE + 20,
         "ACT_TABLE": 0x9300,
         "ACT_POOL": 0x9340,
         "ACT_BOSS": 0x9B00,

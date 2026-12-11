@@ -180,3 +180,17 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
 - VERIFIED on the same art: the S01 upper prize clears on frame 879, while the control without the second jump keeps it. The S01 crate restores metatile `$93` after pickup and the held flag clears on throw. The S04 control falls through an authored pit and respawns.
 - Use `tools/capture_bakery_pal.py` for local actual emulator captures of the ten Bakery rooms and an upper-route clip. Secret entry/return, thematic steam and other custom mechanisms, global CHR allocation, the remaining eleven levels and a finished Android APK are open.
 - VERIFIED in a separate authored-room PAL replay: the player climbs to the S03 door, opens it with Up, enters B01 by the native stage-loading routine and returns by the B01 door. Controls without Up stop on their respective sides. The isolated door hook still needs to be connected to the uninterrupted S01–S09 route.
+
+## PAL mechanics integration from 8700079
+
+- VERIFIED on the exact Europe cartridge and pinned Nestopia with controller
+  input: horizontal and vertical P1 carry, jump-off, vertical P2 carry and
+  jump-off, conveyor forces for each player, and separate native steam HP
+  and respawn for each player. Forced OAM allocation failure preserves the
+  full replay trajectory. Six original intro checkpoints match.
+- IMPLEMENTED: bank-13 gameplay post-processing runs after the stock tick.
+  The guarded NMI adapter draws only in trailing empty OAM groups. The
+  stock VBlank palette uploader was verified on real frames with a
+  row-configurable two-color animation.
+- IN_PROGRESS: integration with the full author route, multiple simultaneous
+  platforms, tile animations, four real boss fights and the release APK.

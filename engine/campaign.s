@@ -36,7 +36,8 @@ eng_tick:
 .clear_wram:
         sta ACT_STATE,x
         dex
-        bpl .clear_wram
+        cpx #$FF
+        bne .clear_wram
         lda #$FF
 .return_hit:
         sec
