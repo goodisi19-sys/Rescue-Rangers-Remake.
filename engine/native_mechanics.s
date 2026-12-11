@@ -12,12 +12,16 @@ PLATFORM_STEP = NATIVE_STATE + 5
 PREVIOUS_FOOT = NATIVE_STATE + 13
 
 eng_oam_post:
-        php
-        pha
-        txa
-        pha
-        tya
-        pha
+        lda GAME_STATE
+        cmp #4
+        bne .done
+        lda AREA
+        bne .done
+        jmp native_render_mechanisms
+.done:
+        rts
+
+native_gameplay_post:
         lda GAME_STATE
         cmp #4
         bne .inactive
@@ -28,20 +32,11 @@ eng_oam_post:
         beq .damage
         jsr native_push_x
 .damage:
-        jsr native_hazard_damage
-        jsr native_render_mechanisms
-        jmp .done
+        jmp native_hazard_damage
 .inactive:
         lda #0
         sta PLATFORM_TRACKED
         sta NATIVE_STATE + 11
-.done:
-        pla
-        tay
-        pla
-        tax
-        pla
-        plp
         rts
 
 native_hazard_damage:

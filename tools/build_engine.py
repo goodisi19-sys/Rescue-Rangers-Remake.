@@ -137,6 +137,7 @@ def build(campaign: dict, root: Path, fixed_name: str = "fixed.s"):
         "ENG_DIALOGUE_UPDATE": bank.symbols.get("dlg_update"),
         "ENG_DIALOGUE_TRIGGER": bank.symbols.get("dlg_before_transition"),
         "ENG_OAM_POST": bank.symbols.get("eng_oam_post"),
+        "ENG_GAMEPLAY_POST": bank.symbols.get("native_gameplay_post"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")

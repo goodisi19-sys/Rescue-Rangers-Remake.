@@ -118,7 +118,8 @@ fx_tick:
         tax
         pla
         plp
-        jmp ORIGINAL_TICK
+        jsr ORIGINAL_TICK
+        jmp fx_gameplay_post
 .paused:
         tsx
         lda $0101,x
@@ -179,4 +180,30 @@ fx_dma:
         plp
         lda #$06
         sta $4014
+        rts
+
+
+; Run after the original update, outside the OAM routine.
+fx_gameplay_post:
+        php
+        pha
+        txa
+        pha
+        tya
+        pha
+        lda BANK_SHADOW
+        pha
+        inc MAPPER_LOCK
+        lda #ENGINE_BANK
+        jsr BANK_SELECT
+        jsr ENG_GAMEPLAY_POST
+        pla
+        jsr BANK_SELECT
+        dec MAPPER_LOCK
+        pla
+        tay
+        pla
+        tax
+        pla
+        plp
         rts

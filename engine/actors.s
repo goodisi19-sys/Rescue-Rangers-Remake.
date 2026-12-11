@@ -286,7 +286,7 @@ eng_actors_walk:
 .done:
         rts
 
-; A = behaviour 1..9, S_PTR = record
+; A = behaviour ID, S_ACTOR_X = record
 eng_mechanism:
         cmp #1
         bne .m2
@@ -321,9 +321,29 @@ eng_mechanism:
         jmp mech_crane
 .m9:
         cmp #9
-        bne .mend
+        bne .m10
         jmp mech_wind
+.m10:
+        cmp #10
+        bne .mend
+        jmp mech_background_palette
 .mend:
+        rts
+
+; The stock VBlank routine at $C521 uploads this palette shadow.
+; Address/scroll registers and PPU write scheduling stay with the native NMI.
+mech_background_palette:
+        jsr mech_load
+        ldx S_P0
+        lda S_FRAME
+        and #16
+        bne .second
+        lda S_P1
+        jmp .store
+.second:
+        lda S_P2
+.store:
+        sta $058E,x
         rts
 
 ; load x,y and p0..p2 from the record at S_PTR into S_BX/S_BY/S_P0..S_P2

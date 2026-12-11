@@ -57,6 +57,7 @@ MECHANISMS = {
     "gear": 7,
     "magnetic_crane": 8,
     "wind_gust": 9,
+    "background_palette": 10,
 }
 BOSSES = {"mole": 1, "mepps": 2, "robo_cat": 3, "fat_cat": 4}
 BOSS_ATTACKS = {"emerge": 1, "jump": 2, "dash": 3, "slam": 4}
@@ -125,6 +126,11 @@ def encode_mechanism(entry, name):
         raise ActorError(f"{name}: conveyor direction is 0 or 1")
     if behavior == 9 and params[2] > 1:
         raise ActorError(f"{name}: wind direction is 0 or 1")
+    if behavior == 10:
+        if params[0] not in (9, 10, 11, 13, 14, 15):
+            raise ActorError(f"{name}: background cycle must use a color in palette 2 or 3")
+        for index in (1, 2):
+            _byte(params[index], f"{name}.params[{index}]", high=0x3F)
     return bytes((kind, behavior, x * 16 + 8, y * 16 + 8, *params, row, 0))
 
 

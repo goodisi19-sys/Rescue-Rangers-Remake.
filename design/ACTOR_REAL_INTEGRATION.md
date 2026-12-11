@@ -163,3 +163,20 @@ failure, and six matching stock intro checkpoints. The isolated conveyor
 moves from X100 to X140 after input stops. Steam reduces native HP in three
 cooldown-separated hits, then native gameplay respawns the player with HP3.
 P2 and VBlank queue integration require separate traces and tests.
+
+The second adapter revision runs native support, conveyor forces and hazard
+damage after the original gameplay tick. The NMI hook now renders only.
+This revision uses 3,812 bytes of the bank-13 code window and 247 guarded
+fixed-bank bytes. The PAL proof observed the conveyor move X102→138 after
+release and steam hits at frames 795, 886 and 1038 before the native respawn.
+
+A row-scoped `background_palette` record accepts one nontransparent
+background color slot from palette 2 or 3 and two NES colors. Game update
+alternates the shadow byte at `$058E + slot`; the original VBlank routine
+`$C521` transfers it to the PPU. Real PAL replay confirms both shadow
+values and changed frames against the no-cycle control. This proof applies
+to palette animation. Tile and nametable animation integration remains open.
+The separate stock nametable uploader at `$C34F` consumes records in
+`$053B` as address-high, address-low, length and payload, with a zero
+address-high terminator. It clears the queue cursor at `$053A` and sets
+`$60` after consumption. That queue has not been modified.

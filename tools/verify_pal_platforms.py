@@ -30,6 +30,9 @@ def verify(core, source):
             actors["stages"]["1-1"] = [
                 actor for actor in actors["stages"]["1-1"] if actor["behavior"] == only
             ]
+        if only == "background_palette":
+            actors["stages"]["1-1"] = [{"type": "mechanism", "behavior": only,
+                                       "row": 0, "cell": [2, 4], "params": [15, 0x16, 0x27]}]
         return build_private_image(source, maps, diagnostic_pits=True, actors=actors, tick_hook=True)
 
     def replay(cart):
@@ -77,10 +80,12 @@ def verify(core, source):
     steam, _ = image(0, only="steam_valve")
     without_actors, _ = image(0, only="")
     effects = verify_effects(core, conveyor, steam, without_actors)
+    palette, _ = image(0, only="background_palette")
+    verify_background_palette(core, palette, without_actors)
     return {"horizontal_pixels": [min(horizontal_x), max(horizontal_x)],
             "vertical_pixels": [min(y_samples), max(y_samples)],
             "matched_intro_frames": intro, "oam_failure_trajectory_equal": True,
-            "jump_off_verified": True, **effects}
+            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects}
 
 
 def verify_effects(core, conveyor, steam, control):
@@ -109,6 +114,21 @@ def verify_effects(core, conveyor, steam, control):
         raise RuntimeError("Expected native HP loss, cooldown, death and respawn from PAL steam")
     return {"conveyor_idle_x": [conveyor_states[786][0], conveyor_states[-1][0]],
             "steam_hit_frames": hits, "steam_native_respawn_verified": True}
+
+
+def verify_background_palette(core, image, control):
+    def replay(cart):
+        colors = []
+        frames = run(core, cart, 785, False,
+                     input_schedule=lambda f: {3} if 120 <= f <= 640 and f % 90 < 12 else (),
+                     observe_ram=lambda f, r: colors.append(r[0x59D]) if f >= 720 else None,
+                     capture_frames={740, 756})
+        return frames, colors
+
+    frames, colors = replay(image)
+    original, control_colors = replay(control)
+    if set(colors) != {0x16, 0x27} or colors == control_colors or frames == original:
+        raise RuntimeError("The native VBlank palette upload did not render the configured cycle")
 
 
 def main():
