@@ -5,9 +5,10 @@ const Data = preload("res://pixel/campaign_data.gd")
 const OriginalHero = preload("res://pixel/original_hero.gd")
 const Dialogue = preload("res://pixel/dialogue_ru.gd")
 const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sewer_exit",4:"station_exit",5:"zipper_rescue",6:"scrapyard_exit",7:"assembly_exit",8:"robot_defeated",9:"tower_exit",10:"airship_exit",11:"finale"}
-const ROOM_ART = [
-	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
-	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
+# Stage-local artwork; only the active atlas is retained by the scene.
+const STAGE_ART_PATHS = ["res://pixel/art/deluxe_1-1.svg","res://pixel/art/cellar_deluxe.svg","res://pixel/art/deluxe_2-1.svg","res://pixel/art/deluxe_2-2.svg","res://pixel/art/deluxe_3-1.svg","res://pixel/art/deluxe_3-2.svg","res://pixel/art/deluxe_4-1.svg","res://pixel/art/deluxe_4-2.svg","res://pixel/art/deluxe_5-1.svg","res://pixel/art/deluxe_5-2.svg","res://pixel/art/deluxe_6-1.svg","res://pixel/art/deluxe_6-2.svg"]
+var stage_art: Texture2D
+var loaded_art_stage = -1
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 # 2x texture atlas, independent of the NES CHR budget. Map collision remains unchanged.
 const CELLAR_ART = preload("res://pixel/art/cellar_deluxe.svg")
@@ -152,6 +153,10 @@ func art_offset(index: int) -> int:
 
 func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
 	stage_index = clampi(index,0,11)
+	if loaded_art_stage != stage_index or stage_art == null:
+		stage_art = CELLAR_ART if stage_index == 1 else load(STAGE_ART_PATHS[stage_index]) as Texture2D
+		loaded_art_stage = stage_index
+		assert(stage_art != null and stage_art.get_size() == Vector2(2048,1440), "Stage atlas missing or wrong size")
 	reset_requested = false
 	shots.clear()
 	used_checkpoints.clear()
@@ -1113,29 +1118,23 @@ func draw_decor(room: Dictionary) -> void:
 	if stage_index == 0:
 		match i:
 			3:
-				flame(Vector2(x+31,160),70,0)
-				flame(Vector2(x+154,160),70,4)
-			4: flame(Vector2(x+103,159),42,7)
-			5:
-				for mx in [19.0,164.0]:
-					var swing = roundf(sin(elapsed*6)*4)
-					px(Rect2(x+mx+32+swing,110,3,25),"#b9a284")
-					px(Rect2(x+mx+25+swing,132,17,3),"#b9a284")
-					px(Rect2(x+mx+22,144,26,2),"#c9ac75")
+				flame(Vector2(x+25,121),76,0)
+				flame(Vector2(x+155,121),76,4)
 			6:
-				fan_anim(Vector2(x+63,80),30,0)
-				fan_anim(Vector2(x+192,80),30,3)
-	# Moving set dressing for the other environments, away from collision surfaces.
-	if stage_index in [6,7,9]:
-		fan_anim(Vector2(x+44,100),19,i)
-	if stage_index in [3,10]:
-		fan_anim(Vector2(x+42,108 if stage_index==3 else 126),21,i)
-	if stage_index == 8:
+				fan_anim(Vector2(x+63,79),24,0)
+				fan_anim(Vector2(x+190,79),24,3)
+	if stage_index == 2 and i == 6:
+		fan_anim(Vector2(x+66,108),24,i)
+		fan_anim(Vector2(x+211,121),18,i+1)
+	if stage_index == 4 and i == 3:
+		fan_anim(Vector2(x+65,95),26,i)
+	if stage_index == 8 and i in [1,3,7]:
 		for j in range(3):
-			var yy = 75+int(fposmod(elapsed*25+j*9,28))
-			px(Rect2(x+27+j*84,yy,5,3),"#73c6bb")
-	if stage_index == 11:
-		flame(Vector2(x+25,166),34,i)
+			var yy = 47+int(fposmod(elapsed*25+j*9,28))
+			px(Rect2(x+38+j*84,yy,3,2),"#9ed0c0")
+	if stage_index == 10 and i in [2,5]:
+		fan_anim(Vector2(x+(208 if i==2 else 200),92 if i==2 else 107),29,i)
+
 
 func draw_mechanism(m: Dictionary) -> void:
 	var r: Rect2 = m["rect"]
@@ -1196,16 +1195,12 @@ func draw_mechanism(m: Dictionary) -> void:
 
 func draw_room(room: Dictionary) -> void:
 	var target = Rect2(float(room["offset"]),0,256,240)
-	if stage_index == 1:
-		var index = int(room["original_index"])
-		var source = Rect2((index%4)*512, floori(index/4.0)*480,512,480)
-		draw_texture_rect_region(CELLAR_ART,target,source)
-	else:
-		var id = int(room["art"])
-		var local = id%32
-		var source = Rect2((local%8)*256, int(local/8)*240,256,240)
-		draw_texture_rect_region(ROOM_ART[int(id/32)],target,source)
+	var index = int(room["original_index"])
+	var source = Rect2((index%4)*512, floori(index/4.0)*480,512,480)
+	if stage_art != null:
+		draw_texture_rect_region(stage_art,target,source)
 	draw_decor(room)
+
 
 func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
 	draw_string(font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)

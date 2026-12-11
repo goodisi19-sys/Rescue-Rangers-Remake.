@@ -38,6 +38,7 @@ func run() -> void:
 	var secrets = 0
 	for i in range(12):
 		g.load_stage(i)
+		check(g.stage_art != null and g.stage_art.get_size() == Vector2(2048,1440) and g.loaded_art_stage == i, "full-resolution stage atlas "+str(i+1))
 		g.hp = 3
 		g.lives = 3
 		check(not g.rooms.is_empty() and not g.exits.is_empty() and not g.blocks.is_empty(),"stage "+str(i+1)+" has authored geometry and exit")
