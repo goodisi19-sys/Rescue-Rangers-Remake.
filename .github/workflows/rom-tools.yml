@@ -67,6 +67,7 @@ jobs:
       - run: python tools/test_pal_memory_safety.py
       - run: python tools/test_native_stock_music.py
       - run: python tools/test_pal_jump_audio.py --self-test
+      - run: python tools/test_pal_crate_audio.py --self-test
       - run: python tools/test_build_campaign_dialogue.py
       - run: python tools/test_dialogue_events.py
       - run: python tools/test_full_dialogue.py
