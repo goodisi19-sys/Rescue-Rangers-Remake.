@@ -2,10 +2,9 @@ extends SceneTree
 # Fixed input regression: from title screen through all twelve levels and
 # four boss fights. No snapshots, search, direct position changes or cheats.
 const GAME = preload("res://pixel/campaign.tscn")
-const OPENING = ["res://tests/pixel_bakery_inputs.json","res://tests/pixel_cellar_inputs.json"]
 const SAVE_PATH = "user://golden_move_verified_replay.cfg"
 const DT = 1.0/60.0
-const EXPECTED_FRAMES = [1375,1219,2041,1400,1313,2030,1402,1553,2133,1416,1820,2723]
+const EXPECTED_FRAMES = [1459,1247,2020,1400,1275,2161,1426,1410,2131,1431,1424,2610]
 var keys: Array = []
 var g
 
@@ -84,8 +83,8 @@ func replay(cmds: Array, ticks: int, expected_stage: int) -> Dictionary:
 
 func run() -> void:
 	DirAccess.remove_absolute(SAVE_PATH)
-	var fixture = JSON.parse_string(FileAccess.get_file_as_string("res://tests/pixel_verified_solo_inputs.json"))
-	if not fixture is Dictionary or fixture.routes.size()!=10:
+	var fixture = JSON.parse_string(FileAccess.get_file_as_string("res://tests/pixel_themed_verified_inputs.json"))
+	if not fixture is Dictionary or fixture.routes.size()!=12:
 		push_error("Missing verified controller inputs")
 		quit(1)
 		return
@@ -103,7 +102,7 @@ func run() -> void:
 	var total = 0
 	var rooms = 0
 	for i in range(12):
-		var route = JSON.parse_string(FileAccess.get_file_as_string(OPENING[i])) if i<2 else fixture.routes[i-2]
+		var route = fixture.routes[i]
 		var result = replay(route.commands,int(route.ticks_per_command),i)
 		print("FIXED REPLAY stage=",i+1," ",JSON.stringify(result))
 		if not result.ok:
@@ -112,7 +111,9 @@ func run() -> void:
 		total += int(result.frames)
 		rooms += result.rooms.size()
 		if int(result.frames)!=EXPECTED_FRAMES[i]:
-			print("Timing drift stage ",i+1,": ",result.frames," vs ",EXPECTED_FRAMES[i])
+			push_error("Unexpected timing drift stage "+str(i+1))
+			quit(1)
+			return
 	if not g.finished or g.lives!=3:
 		push_error("Final story or lives mismatch")
 		quit(1)
