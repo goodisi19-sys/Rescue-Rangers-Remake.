@@ -24,6 +24,8 @@ def compile_overlay(blueprint, decor, bindings):
             if motif not in bindings:
                 raise ValueError("Unbound motif: " + motif)
             binding = bindings[motif]
+            if "variants" in binding:
+                binding = binding["variants"].get(f"{w}x{h}", {})
             if binding.get("collision") != "verified_empty":
                 raise ValueError("Unverified collision: " + motif)
             tiles = binding["tiles"]
