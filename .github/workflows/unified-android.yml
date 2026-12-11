@@ -65,6 +65,13 @@ jobs:
           curl -fL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o /tmp/templates.zip
           unzip -q /tmp/templates.zip -d /tmp/godot-templates
           mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+      - name: Test independent classic controller ports
+        run: |
+          mkdir -p /tmp/classic-input-tests
+          javac --release 8 -d /tmp/classic-input-tests \
+            android-nes/src/org/rescuerangers/expansion/PhysicalInput.java \
+            android-nes/tests/org/rescuerangers/expansion/PhysicalInputTest.java
+          java -cp /tmp/classic-input-tests org.rescuerangers.expansion.PhysicalInputTest
       - name: Build ARM64 classic library from source
         run: bash android-nes/build_aar.sh .core-src addons/classic_android/classic.aar
       - name: Configure unified export
