@@ -155,13 +155,28 @@ fx_write_bank:
 ; after the stock sprite builder, restores the caller bank, then copies OAM.
 ; ---------------------------------------------------------------------------
 fx_dma:
+        php
+        lda MAPPER_LOCK
+        bne .native
+        txa
+        pha
+        tya
+        pha
         lda BANK_SHADOW
         pha
+        inc MAPPER_LOCK
         lda #ENGINE_BANK
         jsr BANK_SELECT
         jsr ENG_OAM_POST
         pla
         jsr BANK_SELECT
+        dec MAPPER_LOCK
+        pla
+        tay
+        pla
+        tax
+.native:
+        plp
         lda #$06
         sta $4014
         rts

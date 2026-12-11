@@ -17,7 +17,9 @@ WRAM_BASE = 0x6000
 WRAM_END = 0x8000
 ACTOR_STATE = WRAM_BASE
 DIALOGUE_STATE = 0x6040
-DIALOGUE_STATE_END = 0x6080
+NATIVE_STATE = 0x6070
+DIALOGUE_STATE_END = NATIVE_STATE
+CAMPAIGN_STATE_END = 0x6080
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,7 @@ RAM = {
     "scratch.test": Region("scratch.test", 0, 0x0600, 0x0680, "ram"),
     "actors.state": Region("actors.state", 0, ACTOR_STATE, DIALOGUE_STATE, "wram"),
     "dialogue.state": Region("dialogue.state", 0, DIALOGUE_STATE, DIALOGUE_STATE_END, "wram"),
+    "native.state": Region("native.state", 0, NATIVE_STATE, CAMPAIGN_STATE_END, "wram"),
 }
 
 # CHR banks 8 KiB each; the dialogue font uses one reserved bank.

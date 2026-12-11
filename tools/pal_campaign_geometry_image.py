@@ -113,7 +113,7 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False, actors=Non
         "fixed_stubs": engine["manifest"]["fixedStubs"],
         "tick_hook": installer["tickHook"],
         "screen_hook": installer["screenHook"],
-        "actor_tables_installed": False,
+        "actor_tables_installed": actors is not None,
         "dialogue_and_font_installed": False,
         "object_and_prize_streams": "empty",
         "diagnostic_pits": diagnostic_pits,

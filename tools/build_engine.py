@@ -19,7 +19,7 @@ import json
 from pathlib import Path
 
 from asm6502 import AssemblyError, assemble
-from campaign_memory import ACTOR_STATE, DIALOGUE_STATE, DIALOGUE_STATE_END
+from campaign_memory import ACTOR_STATE, CAMPAIGN_STATE_END, DIALOGUE_STATE, NATIVE_STATE
 from engine_pack import CODE_BASE, CONFIG_BASE, screen_address
 
 FIXED_BASE = 0xFEDF
@@ -80,7 +80,8 @@ def constants(campaign: dict) -> str:
         "ENGINE_BANK": ENGINE_BANK,
         "CODE_BASE": CODE_BASE,
         "ACT_STATE": ACTOR_STATE,
-        "CAMPAIGN_WRAM_SIZE": DIALOGUE_STATE_END - ACTOR_STATE,
+        "CAMPAIGN_WRAM_SIZE": CAMPAIGN_STATE_END - ACTOR_STATE,
+        "NATIVE_STATE": NATIVE_STATE,
         "ACT_TABLE": 0x9300,
         "ACT_POOL": 0x9340,
         "ACT_BOSS": 0x9B00,
@@ -113,6 +114,7 @@ def build(campaign: dict, root: Path, fixed_name: str = "fixed.s"):
     prefix = constants(campaign)
     bank_source = ((root / "engine/campaign.s").read_text(encoding="utf-8")
                    + "\n" + (root / "engine/actors.s").read_text(encoding="utf-8")
+                   + "\n" + (root / "engine/native_mechanics.s").read_text(encoding="utf-8")
                    + "\n" + (root / "engine/dialogue.s").read_text(encoding="utf-8"))
     fixed_source = (root / "engine" / fixed_name).read_text(encoding="utf-8")
     try:

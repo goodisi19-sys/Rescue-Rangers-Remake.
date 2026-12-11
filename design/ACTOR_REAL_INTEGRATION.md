@@ -133,3 +133,33 @@ The adapter now uses stock sprite tiles instead of the solid `$97`:
 `$80` is the horizontal beam/platform, `$89/$8A` are steam clouds alternating
 by frame, `$9A` is the small warning puff (palette 2). Damage still uses the
 visible 16x8 hazard footprint and the stock HP byte.
+
+## PAL two-axis platform adapter
+
+Bank 13 publishes actor rectangles, applies player support and hazard effects in
+separate routines, and renders from the current native OAM buffer. Rendering
+scans all aligned groups and writes only to offscreen entries. The fixed DMA
+wrapper preserves X/Y and the incoming flags before reproducing the stock
+`LDA #$06 / STA $4014`. When the mapper lock is set it takes the stock DMA
+path directly.
+
+| Range | Purpose |
+| --- | --- |
+| `$6000–$603F` | Actor state and published rectangles |
+| `$6040–$606F` | Dialogue state |
+| `$6070–$607F` | Native adapter scratch, previous surface, foot sample, step and damage cooldown |
+| CPU RAM `$0600–$06FF` | Stock OAM DMA buffer, offscreen groups only |
+| CPU RAM `$0314/$0320`, `$02FC`, `$035C` | P1 horizontal position, foot and vertical velocity |
+| CPU RAM `$B8/$C6`, `$3C`, `$03D4` | Native movement/animation state, pressed input and HP |
+
+Bank 13 code uses 3,783 of the 4,096 bytes at `$A000–$AFFF`. The active fixed
+bank variant uses 212 of 257 guarded bytes at `$FEDF–$FFDF`. The bank-13
+dialogue payload starts at `$B000`.
+
+`python tools/verify_pal_platforms.py ROM CORE` verifies P1 horizontal
+carry (X 85–93), vertical carry (foot Y 185–193), jump from the platform,
+the no-platform control, identical movement with forced OAM allocation
+failure, and six matching stock intro checkpoints. The isolated conveyor
+moves from X100 to X140 after input stops. Steam reduces native HP in three
+cooldown-separated hits, then native gameplay respawns the player with HP3.
+P2 and VBlank queue integration require separate traces and tests.
