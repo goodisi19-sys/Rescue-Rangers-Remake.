@@ -39,8 +39,16 @@ def compare(no_pick, carry, thrown, repeat):
         pairs = list(zip(a[start:end], b[start:end]))
         if any(x[0] != 4 or y[0] != 4 or x[4] != y[4] or x[4] != a[start-1][4] for x,y in pairs):
             raise ValueError(f"{name}: game state or music changed")
-        if any(x[6] != y[6] or x[6] % 4 for x,y in pairs):
+        # Nestopia may shift one stereo sample across a frame boundary.
+        # Reject malformed samples, large per-frame differences or cumulative drift.
+        if any(x[6] <= 0 or y[6] <= 0 or x[6] % 4 or y[6] % 4 for x,y in pairs):
             raise ValueError(f"{name}: PCM pacing or alignment changed")
+        drift = 0
+        for x,y in pairs:
+            delta = x[6] - y[6]
+            drift += delta
+            if abs(delta) > 4 or abs(drift) > 4:
+                raise ValueError(f"{name}: PCM pacing or alignment changed")
         if not any(x[8] for x,y in pairs) or not any(y[8] for x,y in pairs):
             raise ValueError(f"{name}: silent PCM")
         changed = [start+i for i,(x,y) in enumerate(pairs) if x[7] != y[7]]
@@ -118,7 +126,16 @@ class ComparisonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"silent PCM"):
             self.check()
     def test_pacing(self):
+        self.thrown[820] = self.thrown[820][:6]+(3848,)+self.thrown[820][7:]
+        with self.assertRaisesRegex(ValueError,"pacing"):
+            self.check()
+    def test_one_sample_boundary_jitter(self):
         self.thrown[820] = self.thrown[820][:6]+(3844,)+self.thrown[820][7:]
+        self.thrown[821] = self.thrown[821][:6]+(3836,)+self.thrown[821][7:]
+        self.assertIn("throw", self.check())
+    def test_cumulative_drift(self):
+        for i in (820,821):
+            self.thrown[i] = self.thrown[i][:6]+(3844,)+self.thrown[i][7:]
         with self.assertRaisesRegex(ValueError,"pacing"):
             self.check()
     def test_repeat(self):
