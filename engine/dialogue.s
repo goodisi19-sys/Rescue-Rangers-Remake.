@@ -11,7 +11,7 @@
 ; the font CHR bank, draws up to four rows of Cyrillic tiles, waits for A/START
 ; and restores PPU, CHR and the game's zero-page screen pointer on completion.
 
-; --- state block ($06C0-$06FF) --------------------------------------------
+; --- state block ($6040-$607F) --------------------------------------------
 D_MAGIC0   = DLG_STATE + 0
 D_MAGIC1   = DLG_STATE + 1
 D_FLAGS    = DLG_STATE + 2

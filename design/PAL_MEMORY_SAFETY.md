@@ -17,7 +17,7 @@ Actual local tests:
 - A guarded reset-only diagnostic in the actual fixed bank calls original mapper routine $C2C5 and writes distinct bytes to $6000, $60FF, $7FFF. Reads after switching banks 0,8,14,2: all four triples exactly 39 A7 5C. Identical control without WRAM returned 60 60 7F repeated (not stored data).
 - Real core, no proprietary ROM, CHR, save state or audio distributed.
 
-Recommended integration: reserve $6000-$603F for actor state and $6040-$607F for dialogue state, subject to tracing native accesses to WRAM and testing persistence across death/reload, mapper changes and save/restore. Change all assembly, constants, synthetic fixtures, assertions and save paths consistently. Ensure PRG register bit 4 does not disable WRAM during execution. Do not enable the unsafe current internal-RAM runtime just because a diagnostic passes. Actor/dialogue relocation, real campaign load, actual Cyrillic placement and save-state WRAM persistence not yet verified.
+The installer now enables this WRAM declaration before changing cartridge banks or hooks. The authored runtime reserves $6000-$603F for actor state and $6040-$607F for dialogue state. The updated synthetic simulation exercises those ranges and checks that dialogue avoids the former internal RAM block. Stock-engine WRAM accesses across the full route, mapper register bit 4 under all gameplay scenarios, persistence across death/reload and save/restore, and real actor/dialogue rendering still require verification. The installer continues to reject occupied font CHR.
 
 ## Reproduction
 ```bash
@@ -26,4 +26,4 @@ python tools/pal_memory_safety.py CORE ROM --rooms
 python tools/test_pal_memory_safety.py
 ```
 
-Local standalone equivalent used full frame/audio comparisons. Repository helper adds shared harness save-state observation (every 10 frames), checks all internal-RAM frames and 17 video checkpoints, and repeats the mapper diagnostic; independent exact-wrapper reproduction pending. ROM-free CI tests cover header-only patch, rejection of modified graphics/PRG and snapshot parsing. This branch is isolated from DeepSeek's working branch; do not merge without integration review.
+Local standalone equivalent used full frame/audio comparisons. Repository helper adds shared harness save-state observation (every 10 frames), checks all internal-RAM frames and 17 video checkpoints, and repeats the mapper diagnostic; the exact wrapper passed independently on the pinned core. ROM-free CI tests cover header-only patch, rejection of modified graphics/PRG and snapshot parsing. This branch is isolated from DeepSeek's working branch; do not merge without integration review.

@@ -20,12 +20,12 @@ from actor_pack import (ACT_BOSS, ACT_POOL, ACT_ROWS, ACT_TABLE, ACTOR_RECORD,
                         build as build_actors)
 from asm6502 import assemble
 from build_engine import FIXED_BASE, constants
+from campaign_memory import ACTOR_STATE as ACT_STATE, WRAM_BASE
 from engine_pack import CODE_BASE, ENGINE_BANK, TABLE_BASE
 from nes_cpu import Machine
+from sim_engine import HEADER
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADER = b"NES\x1a" + bytes([16, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
-ACT_STATE = 0x0680
 ACT = {
     "magic": ACT_STATE,
     "frame": ACT_STATE + 2,
@@ -145,7 +145,7 @@ class Harness:
         ram[0x0702] = 0
         ram[0x0703] = 0
         ram[0x0013] = camera
-        ram[ACT["exit"]] = exit_open
+        self.machine.bus.write(ACT["exit"], exit_open)
         self.frame(player_x=player_x, player_y=player_y)
         ram[0x0701] = 0
         return ram[0x0702], ram[0x0703] & 1
@@ -154,7 +154,7 @@ class Harness:
         ram = self.machine.bus.ram
         ram[0x00C0] = player_x & 0xFF
         ram[0x00C2] = player_y & 0xFF
-        ram[ACT["input"]] = hit
+        self.machine.bus.write(ACT["input"], hit)
         ram[SERVICE] = 0
         limit = 200_000
         for _ in range(limit):
@@ -164,17 +164,17 @@ class Harness:
         raise ActorSimError("actor frame did not complete")
 
     def state(self):
-        ram = self.machine.bus.ram
+        wram = self.machine.bus.prg_ram
         values = []
-        for name in ACT:
+        for name, address in ACT.items():
+            offset = address - WRAM_BASE
             if name == "rects":
-                count = ram[ACT["count"]]
-                rects = [tuple(ram[ACT["rects"] + index * 4:
-                                      ACT["rects"] + index * 4 + 4])
+                count = wram[ACT["count"] - WRAM_BASE]
+                rects = [tuple(wram[offset + index * 4:offset + index * 4 + 4])
                          for index in range(min(count, 4))]
                 values.append(rects)
             else:
-                values.append(ram[ACT[name]])
+                values.append(wram[offset])
         return values
 
 

@@ -27,6 +27,7 @@ import stock_music
 from asm6502 import AssemblyError, assemble
 from bind_level_metatiles import bind_metatiles
 from build_engine import FIXED_BASE, build as build_engine
+from campaign_memory import ACTOR_STATE
 from compile_campaign import build as build_catalog
 from compile_level_blueprint import compile_blueprint
 import engine_pack
@@ -43,7 +44,7 @@ PROFILE = {
     "=": (0xC0, "platform"),
     "~": (0xA7, "hazard"),
 }
-HEADER = b"NES\x1a" + bytes([16, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+HEADER = b"NES\x1a" + bytes([16, 0, 0x10, 0x08, 0, 0, 7, 0, 0, 0, 0, 0])
 LOG = {"step": 0x0400, "flags": 0x0440, "screens": 0x0480,
        "sum_lo": 0x04C0, "sum_hi": 0x0520}
 DONE = 0x0501
@@ -89,6 +90,7 @@ def load_campaign():
 
 def assemble_driver(engine_manifest):
     values = {
+        "ACT_STATE": ACTOR_STATE,
         "ENG_SCREEN_PAGE": engine_manifest["entryPoints"]["ENG_SCREEN_PAGE"],
         "ENG_SCREEN_SLOT": engine_manifest["entryPoints"]["ENG_SCREEN_SLOT"],
         "fx_selector": engine_manifest["fixedStubs"]["fx_selector"],

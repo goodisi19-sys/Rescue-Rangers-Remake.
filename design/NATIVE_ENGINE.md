@@ -135,7 +135,7 @@ installed yet.
 
 The actor runtime (`engine/actors.s`, `tools/actor_pack.py`) extends the engine
 with nine mechanisms and four boss fights.  It is table-driven, bound to native
-rows, keeps a guarded state block at `$0680-$06BF`, publishes collision rects
+rows, keeps a guarded state block at `$6000-$603F`, publishes collision rects
 and forces for the native adapter and opens boss exits through trigger kind 4.
 See `design/ACTORS_AND_BOSSES.md` for the data format, behaviours and the
 adapter contract.
@@ -155,7 +155,7 @@ adapter contract.
 `engine/dialogue.s` runs from `fx_tick` before the actors and pauses gameplay
 while a Russian scene is displayed.  Dialogue payload, event/story tables and
 boss flags live in bank 13 (`$B000-$B80F`), the font in CHR bank 15, state in
-`$06C0-$06FF`.  `tools/campaign_memory.py` is the shared allocator that rejects
+`$6040-$607F`.  `tools/campaign_memory.py` is the shared allocator that rejects
 overlaps.  See `design/DIALOGUE_RUNTIME.md` and `design/CODEX_HANDOFF_PROMPT.md`.
 
 The fixed-bank stubs now start at `$FEC0` (the installer verifies every byte is

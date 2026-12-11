@@ -44,6 +44,7 @@ from pal_campaign_layout import bind_campaign_layout
 from inspect_pal_music import CONFIG_SIZE
 from music_stock_rooms import resolve_room_cues
 from pal_campaign_data import build_stage_music
+from pal_memory_safety import enable_wram
 from restaurant_layout import FIRST_CONFIG, read_range
 from rom_patch import digest, validate_rom
 
@@ -159,6 +160,10 @@ def plan(image, engine):
         "configBank": CONFIG_BANK,
         "configAddress": CONFIG_ADDRESS,
         "configBytes": len(image["configs"]),
+        "workRam": {"start": campaign_memory.WRAM_BASE,
+                    "bytes": campaign_memory.WRAM_END - campaign_memory.WRAM_BASE,
+                    "actors": campaign_memory.ACTOR_STATE,
+                    "dialogue": campaign_memory.DIALOGUE_STATE},
         "engineCode": engine["manifest"]["bankCode"],
         "fixedCode": engine["manifest"]["fixedCode"],
         "patches": [
@@ -193,11 +198,13 @@ def write_configs(cartridge, configs):
 def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
-        validate_rom(source)
+        cartridge = bytearray(enable_wram(source))
     else:
-        if len(source) != HEADER + 8 * BANK + 16 * 0x2000:
-            raise InstallError("Unexpected source geometry")
-    cartridge = bytearray(expand(source))
+        # The synthetic fixture has the same geometry and an empty PRG RAM declaration.
+        cartridge = bytearray(expand(source))
+        if cartridge[10] != 0:
+            raise InstallError("Synthetic cartridge already declares PRG RAM")
+        cartridge[10] = 7
 
     # Campaign data banks.
     for bank, data in image["banks"].items():
@@ -293,6 +300,12 @@ def self_test():
     image, engine, _ = build_campaign(blueprints, profile, ids, bytes(25), actors=actors)
     output, manifest = install(source, image, engine, check_rom=False)
     assert len(output) == HEADER + 16 * BANK + 16 * 0x2000, len(output)
+    header = bytearray(source[:HEADER])
+    header[4] = 16
+    header[10] = 7  # 8 KiB volatile WRAM, no battery or NVRAM.
+    assert output[:HEADER] == header
+    assert manifest["workRam"]["actors"] == 0x6000
+    assert manifest["workRam"]["dialogue"] == 0x6040
     assert manifest["patches"][0]["address"] == SELECTOR_SITE
     assert output[_cpu_offset(TICK_SITE):_cpu_offset(TICK_SITE) + 3] == _call(
         engine["manifest"]["fixedStubs"]["fx_tick"])

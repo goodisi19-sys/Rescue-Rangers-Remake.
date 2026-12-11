@@ -19,6 +19,7 @@ import json
 from pathlib import Path
 
 from asm6502 import AssemblyError, assemble
+from campaign_memory import ACTOR_STATE, DIALOGUE_STATE
 from engine_pack import CODE_BASE, screen_address
 
 FIXED_BASE = 0xFEDF
@@ -78,7 +79,7 @@ def constants(campaign: dict) -> str:
         "STAGE_TABLE_SIZE": len(campaign["stages"]) * 8,
         "ENGINE_BANK": ENGINE_BANK,
         "CODE_BASE": CODE_BASE,
-        "ACT_STATE": 0x0680,
+        "ACT_STATE": ACTOR_STATE,
         "ACT_TABLE": 0x9300,
         "ACT_POOL": 0x9340,
         "ACT_BOSS": 0x9B00,
@@ -88,7 +89,7 @@ def constants(campaign: dict) -> str:
         "PLAYER_X": 0x00C0,
         "PLAYER_FOOT_Y": 0x00C2,
         "KIND_BOSS_EXIT": 4,
-        "DLG_STATE": 0x06C0,
+        "DLG_STATE": DIALOGUE_STATE,
         "DIALOG_PAYLOAD": 0xB000,
         "DIALOG_EVENTS": 0xB600,
         "DIALOG_STORY": 0xB700,

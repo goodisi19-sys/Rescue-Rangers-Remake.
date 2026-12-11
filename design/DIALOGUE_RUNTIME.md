@@ -33,8 +33,8 @@ still required.  Host pipeline unchanged.
 | screens | 8-10 | 192 pages |
 | layouts | 11 | `$8000-$90FF` |
 | font CHR | CHR 15 | tiles 0-39 (640 bytes) |
-| actor state | RAM | `$0680-$06BF` |
-| dialogue state | RAM | `$06C0-$06FF` |
+| actor state | volatile WRAM | `$6000-$603F` |
+| dialogue state | volatile WRAM | `$6040-$607F` |
 
 Overlaps, out-of-bank ranges and RAM collisions fail the build.  The dialogue
 payload shares bank 13 with the code, so scene reads never switch PRG.
@@ -85,7 +85,7 @@ payload shares bank 13 with the code, so scene reads never switch PRG.
 * the finale starts only with `fatcat_defeated` and `zipper_free`;
 * `fx_tick` pauses gameplay, keeps A/X/Y and the PRG bank and does not run the
   original tick;
-* dialogue writes stay inside `$06C0-$06FF` and never touch actor state.
+* dialogue writes stay inside `$6040-$607F` and never touch actor state.
 
 ### Real PAL integration points (not verified)
 

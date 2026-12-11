@@ -235,17 +235,17 @@ play:
         cmp #4
         bne .notboss0
         lda STEP
-        sta $068F
+        sta ACT_STATE + 15
         lda #1
-        sta $068D
+        sta ACT_STATE + 13
 .notboss0:
         lda TRIGGER1_KIND,x
         cmp #4
         bne .notboss1
         lda STEP
-        sta $068F
+        sta ACT_STATE + 15
         lda #1
-        sta $068D
+        sta ACT_STATE + 13
 .notboss1:
         lda SCENARIO
         beq .boundary

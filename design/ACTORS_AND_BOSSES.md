@@ -20,7 +20,7 @@ not replace the original physics.
 
 `engine/actors.s` runs in the engine bank and is called from `fx_tick` before
 `eng_tick` on every active gameplay frame.  A guarded state block at
-`$0680-$06BF` (magic `DS`, configurable at build time) holds:
+`$6000-$603F` (magic `DS`, configurable at build time) holds:
 
 * frame counter, player HP, invulnerability timer, hit flags, effect flags;
 * boss HP, phase, timer, state, flags, exit latch, ammo;

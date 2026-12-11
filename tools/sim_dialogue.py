@@ -20,12 +20,13 @@ import dialogue_assets
 import engine_pack
 import sim_engine
 from build_engine import FIXED_BASE
+from campaign_memory import ACTOR_STATE, DIALOGUE_STATE, DIALOGUE_STATE_END, WRAM_BASE
 from nes_cpu import Machine
 
 ROOT = Path(__file__).resolve().parents[1]
-HEADER = b"NES\x1a" + bytes([16, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+HEADER = sim_engine.HEADER
 SERVICE = 0x0700
-DLG = 0x06C0
+DLG = DIALOGUE_STATE - WRAM_BASE
 D_FLAGS = DLG + 2
 D_SEEN = DLG + 3
 D_ACTIVE = DLG + 5
@@ -33,7 +34,7 @@ D_SCENE = DLG + 6
 D_STATUS = DLG + 15
 D_PAGE = DLG + 19
 D_DELAY = DLG + 20
-ACT_EXIT = 0x0680 + 13
+ACT_EXIT = ACTOR_STATE - WRAM_BASE + 13
 
 
 class DialogueSimError(RuntimeError):
@@ -145,11 +146,15 @@ class Harness:
         ram[0x72] = 0
         ram[0x40] = 4
         ram[0x73] = 0
-        ram[ACT_EXIT] = 0
+        self.wram[ACT_EXIT] = 0
 
     @property
     def ram(self):
         return self.machine.bus.ram
+
+    @property
+    def wram(self):
+        return self.machine.bus.prg_ram
 
     def frame(self, controller=0):
         ram = self.ram
@@ -180,11 +185,11 @@ class Harness:
                 "p": ram[0x0713], "bank": ram[0x0714], "tick": ram[0x0647]}
 
     def state(self):
-        ram = self.ram
+        wram = self.wram
         return {
-            "flags": ram[D_FLAGS], "seen": ram[D_SEEN] | (ram[D_SEEN + 1] << 8),
-            "active": ram[D_ACTIVE], "scene": ram[D_SCENE],
-            "status": ram[D_STATUS], "page": ram[D_PAGE], "delay": ram[D_DELAY],
+            "flags": wram[D_FLAGS], "seen": wram[D_SEEN] | (wram[D_SEEN + 1] << 8),
+            "active": wram[D_ACTIVE], "scene": wram[D_SCENE],
+            "status": wram[D_STATUS], "page": wram[D_PAGE], "delay": wram[D_DELAY],
         }
 
     def run_to_completion(self):
@@ -278,9 +283,9 @@ def test_stage_entry_and_one_shot(harness):
 
 
 def test_mepps_rescue(harness):
-    ram = harness.ram
+    ram, wram = harness.ram, harness.wram
     ram[0x73] = 21                     # 3-2 boss segment
-    ram[ACT_EXIT] = 1
+    wram[ACT_EXIT] = 1
     harness.frame(0)
     state = harness.state()
     if not state["active"] or state["scene"] != scene_index(harness.assets, "zipper_rescue"):
@@ -294,21 +299,21 @@ def test_mepps_rescue(harness):
 
 
 def test_finale_gate(harness):
-    ram = harness.ram
+    ram, wram = harness.ram, harness.wram
     # Premature finale: Fat Cat flag set, Zipper not free.
     ram[0x73] = 45
-    ram[ACT_EXIT] = 1
-    ram[DLG + 2] = 1
-    ram[DLG + 5] = 0
-    ram[DLG + 16] = 45                 # pretend this step's entry was handled
-    ram[DLG + 24] = 1                  # D_ENTRY treated as handled
+    wram[ACT_EXIT] = 1
+    wram[DLG + 2] = 1
+    wram[DLG + 5] = 0
+    wram[DLG + 16] = 45                 # pretend this step's entry was handled
+    wram[DLG + 24] = 1                  # D_ENTRY treated as handled
     harness.frame(0)
     state = harness.state()
     if state["active"]:
         raise DialogueSimError(f"premature finale started: {state}")
     # With both conditions the finale must start; re-arm the boss edge.
-    ram[DLG + 2] = 1 | 4
-    ram[DLG + 17] = 0xFF
+    wram[DLG + 2] = 1 | 4
+    wram[DLG + 17] = 0xFF
     harness.frame(0)
     state = harness.state()
     if not state["active"] or state["scene"] != scene_index(harness.assets, "finale"):
@@ -318,24 +323,28 @@ def test_finale_gate(harness):
 
 
 def test_pause_and_bounds(harness):
-    ram = harness.ram
+    ram, wram = harness.ram, harness.wram
     ram[0x73] = 42
-    ram[ACT_EXIT] = 0
-    ram[DLG + 5] = 0
-    ram[DLG + 23] = 0                  # boot already consumed
-    ram[DLG + 24] = 0
-    ram[0x06BE] = 0xA5
-    ram[0x06BF] = 0x5A
+    wram[ACT_EXIT] = 0
+    wram[DLG + 5] = 0
+    wram[DLG + 23] = 0                  # boot already consumed
+    wram[DLG + 24] = 0
+    boundary = DIALOGUE_STATE_END - WRAM_BASE
+    wram[DLG - 2:DLG] = b"\xa5\x5a"
+    wram[boundary:boundary + 2] = b"\x5a\xa5"
+    ram[0x06C0:0x0700] = b"\x6b" * 64
     harness.frame(0)
     active = harness.state()["active"]
     if not active:
         raise DialogueSimError("pause scenario did not start a scene")
     if not harness.frame(0):
         raise DialogueSimError("dialogue did not report a pause")
-    if ram[0x06BE] != 0xA5 or ram[0x06BF] != 0x5A:
+    if wram[DLG - 2:DLG] != b"\xa5\x5a" or wram[boundary:boundary + 2] != b"\x5a\xa5":
         raise DialogueSimError("dialogue wrote outside its state block")
-    if ram[0x0680] or ram[0x0681]:
+    if any(wram[:2]):
         raise DialogueSimError("actor state was clobbered by dialogue")
+    if ram[0x06C0:0x0700] != b"\x6b" * 64:
+        raise DialogueSimError("dialogue wrote to its former internal RAM block")
     harness.run_to_completion()
     if harness.frame(0):
         raise DialogueSimError("dialogue still paused after completion")
@@ -344,11 +353,11 @@ def test_pause_and_bounds(harness):
 
 def test_fx_tick_pause(harness):
     # Start the 1-2 entry scene (not yet seen) and call fx_tick while it is active.
-    harness.ram[DLG + 3] = 0
-    harness.ram[DLG + 4] = 0
+    harness.wram[DLG + 3] = 0
+    harness.wram[DLG + 4] = 0
     harness.ram[0x73] = 42
-    harness.ram[DLG + 23] = 0
-    harness.ram[DLG + 24] = 0
+    harness.wram[DLG + 23] = 0
+    harness.wram[DLG + 24] = 0
     harness.frame(0)
     if not harness.state()["active"]:
         raise DialogueSimError("no active scene for the pause test")
@@ -365,12 +374,12 @@ def test_fx_tick_pause(harness):
 
 def test_exit_scene_and_transition(harness):
     # 1-2 exit scene must play before the step advances to 2-1.
-    ram = harness.ram
+    ram, wram = harness.ram, harness.wram
     ram[0x73] = 6
-    ram[DLG + 3] = 0
-    ram[DLG + 4] = 0
-    ram[DLG + 23] = 0
-    ram[DLG + 24] = 1
+    wram[DLG + 3] = 0
+    wram[DLG + 4] = 0
+    wram[DLG + 23] = 0
+    wram[DLG + 24] = 1
     started = harness.transition(7)
     if not started or not harness.state()["active"]:
         raise DialogueSimError("exit scene did not start at the level transition")
