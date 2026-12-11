@@ -15,7 +15,7 @@ func check(condition: bool, label: String) -> void:
 func _initialize() -> void:
 	call_deferred("run")
 
-func frames(g: Node, n: int, controls: Array) -> void:
+func frames(g, n: int, controls: Array) -> void:
 	for i in range(n):
 		g.tick(1.0/60.0,controls)
 
@@ -113,10 +113,14 @@ func run() -> void:
 	g.load_stage(0)
 	g.pos = g.exits[0]
 	g.grounded = true
-	check(g.tick_markers(true) and g.stage_index==1,"bakery exit loads cellar")
+	check(g.tick_markers(true) and not g.dialogue_lines.is_empty(),"bakery exit opens story scene")
+	while not g.dialogue_lines.is_empty():
+		g.advance_dialogue()
+	check(g.stage_index==1,"bakery story exit loads cellar")
 	# Boss fixture: live game collision and phase logic, not a full boss fight.
 	g.load_stage(2)
 	g.pos = Vector2(float(g.boss["arena"])+30,208)
+	g.enemies.clear()
 	g.boss["active"] = true
 	g.boss["vulnerable"] = true
 	g.boss["stun"] = 0.0
