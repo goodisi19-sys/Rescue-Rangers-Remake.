@@ -1,4 +1,4 @@
-name: Android prototype
+name: Android campaign build
 on:
   push:
     branches: [main, "prototype/**", "remake/**"]
@@ -80,6 +80,28 @@ jobs:
           name: rescue-runtime-screenshots
           path: build/visual/*.png
           if-no-files-found: error
+      - name: Native pixel campaign gameplay tests
+        if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign')
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/pixel_campaign.gd 2>&1 | tee /tmp/pixel-tests.log
+          grep -q 'PIXEL CAMPAIGN TESTS PASSED' /tmp/pixel-tests.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/pixel-tests.log; then exit 1; fi
+      - name: Capture all authored campaign rooms
+        if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign')
+        run: |
+          set -o pipefail
+          mkdir -p build/pixel-visual
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/pixel_visual_capture.gd 2>&1 | tee /tmp/pixel-visual.log
+          grep -q 'PIXEL VISUAL CAPTURE: 121' /tmp/pixel-visual.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/pixel-visual.log; then exit 1; fi
+          test "$(find build/pixel-visual -name '*.png' | wc -l)" -eq 121
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign')
+        with:
+          name: golden-move-all-121-runtime-rooms
+          path: build/pixel-visual/*.png
+          if-no-files-found: error
       - name: Export ARM64 debug APK
         run: |
           mkdir -p build
@@ -91,7 +113,7 @@ jobs:
           sha256sum build/rescue-prototype.apk > build/rescue-prototype.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: rescue-android-prototype
+          name: golden-move-android-arm64
           path: |
             build/rescue-prototype.apk
             build/rescue-prototype.sha256
