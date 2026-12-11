@@ -1,0 +1,305 @@
+{
+  "schema": 1,
+  "stage": "1-1",
+  "status": "authoring_only",
+  "grid": [
+    16,
+    15
+  ],
+  "palette_intent": {
+    "wall": "#75452d",
+    "shadow": "#472b23",
+    "wood": "#a66b36",
+    "light": "#edb969",
+    "night_window": "#343044"
+  },
+  "constraints": [
+    "Decoration only; no collision or marker changes",
+    "Use verified original PAL tiles and compatible NES attribute palettes; RGB values are art targets only",
+    "No foreground occlusion of player or door; clip decorations against solid terrain and hazards",
+    "Animations require verified native CHR or nametable update budget; static fallback"
+  ],
+  "screens": {
+    "S01": [
+      {
+        "motif": "window",
+        "x": 1,
+        "y": 2,
+        "w": 4,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "bread_shelf",
+        "x": 6,
+        "y": 3,
+        "w": 5,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "display_case",
+        "x": 12,
+        "y": 7,
+        "w": 3,
+        "h": 5,
+        "layer": "background"
+      }
+    ],
+    "S02": [
+      {
+        "motif": "utensil_rack",
+        "x": 2,
+        "y": 2,
+        "w": 5,
+        "h": 3,
+        "layer": "background"
+      },
+      {
+        "motif": "flour_shelf",
+        "x": 9,
+        "y": 3,
+        "w": 6,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "workbench_back",
+        "x": 3,
+        "y": 7,
+        "w": 8,
+        "h": 3,
+        "layer": "background"
+      }
+    ],
+    "S03": [
+      {
+        "motif": "flour_sacks",
+        "x": 1,
+        "y": 8,
+        "w": 4,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "bread_shelf",
+        "x": 5,
+        "y": 2,
+        "w": 6,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "wall_lamp",
+        "x": 13,
+        "y": 2,
+        "w": 2,
+        "h": 2,
+        "layer": "background"
+      }
+    ],
+    "S04": [
+      {
+        "motif": "oven",
+        "x": 5,
+        "y": 4,
+        "w": 6,
+        "h": 8,
+        "layer": "background"
+      },
+      {
+        "motif": "chimney",
+        "x": 7,
+        "y": 0,
+        "w": 2,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "fire_glow",
+        "x": 6,
+        "y": 8,
+        "w": 4,
+        "h": 2,
+        "layer": "background"
+      }
+    ],
+    "S05": [
+      {
+        "motif": "tray_rack",
+        "x": 1,
+        "y": 2,
+        "w": 5,
+        "h": 7,
+        "layer": "background"
+      },
+      {
+        "motif": "oven",
+        "x": 9,
+        "y": 3,
+        "w": 6,
+        "h": 8,
+        "layer": "background"
+      }
+    ],
+    "S06": [
+      {
+        "motif": "mixing_bowl",
+        "x": 5,
+        "y": 7,
+        "w": 5,
+        "h": 3,
+        "layer": "background"
+      },
+      {
+        "motif": "utensil_rack",
+        "x": 2,
+        "y": 2,
+        "w": 6,
+        "h": 3,
+        "layer": "background"
+      },
+      {
+        "motif": "flour_shelf",
+        "x": 10,
+        "y": 2,
+        "w": 5,
+        "h": 5,
+        "layer": "background"
+      }
+    ],
+    "S07": [
+      {
+        "motif": "vent_pipe",
+        "x": 1,
+        "y": 2,
+        "w": 14,
+        "h": 2,
+        "layer": "background"
+      },
+      {
+        "motif": "vent_grille",
+        "x": 5,
+        "y": 5,
+        "w": 4,
+        "h": 3,
+        "layer": "background"
+      },
+      {
+        "motif": "wall_lamp",
+        "x": 12,
+        "y": 5,
+        "w": 2,
+        "h": 2,
+        "layer": "background"
+      }
+    ],
+    "S08": [
+      {
+        "motif": "tray_rack",
+        "x": 1,
+        "y": 2,
+        "w": 5,
+        "h": 6,
+        "layer": "background"
+      },
+      {
+        "motif": "bread_shelf",
+        "x": 9,
+        "y": 2,
+        "w": 6,
+        "h": 5,
+        "layer": "background"
+      },
+      {
+        "motif": "cart_storage",
+        "x": 6,
+        "y": 8,
+        "w": 4,
+        "h": 3,
+        "layer": "background"
+      }
+    ],
+    "S09": [
+      {
+        "motif": "brick_arch",
+        "x": 9,
+        "y": 3,
+        "w": 6,
+        "h": 8,
+        "layer": "background"
+      },
+      {
+        "motif": "wall_lamp",
+        "x": 2,
+        "y": 4,
+        "w": 2,
+        "h": 2,
+        "layer": "background"
+      },
+      {
+        "motif": "flour_sacks",
+        "x": 1,
+        "y": 8,
+        "w": 3,
+        "h": 4,
+        "layer": "background"
+      }
+    ],
+    "B01": [
+      {
+        "motif": "bread_shelf",
+        "x": 3,
+        "y": 2,
+        "w": 10,
+        "h": 4,
+        "layer": "background"
+      },
+      {
+        "motif": "flour_sacks",
+        "x": 11,
+        "y": 9,
+        "w": 4,
+        "h": 3,
+        "layer": "background"
+      },
+      {
+        "motif": "wall_lamp",
+        "x": 1,
+        "y": 3,
+        "w": 2,
+        "h": 2,
+        "layer": "background"
+      }
+    ]
+  },
+  "animations": [
+    {
+      "motif": "fire_glow",
+      "screens": [
+        "S04",
+        "S05"
+      ],
+      "period_frames": 12,
+      "mode": "native_binding_pending"
+    },
+    {
+      "motif": "vent_grille",
+      "screens": [
+        "S07"
+      ],
+      "period_frames": 20,
+      "mode": "native_binding_pending"
+    },
+    {
+      "motif": "wall_lamp",
+      "screens": [
+        "S03",
+        "S09",
+        "B01"
+      ],
+      "period_frames": 30,
+      "mode": "optional_static_fallback"
+    }
+  ]
+}
