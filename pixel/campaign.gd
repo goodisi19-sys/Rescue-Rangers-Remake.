@@ -10,6 +10,9 @@ const STAGE_ART_PATHS = ["res://pixel/art/deluxe_1-1.svg","res://pixel/art/cella
 var stage_art: Texture2D
 var loaded_art_stage = -1
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
+const ENEMY_ART = preload("res://pixel/art/enemy_deluxe.svg")
+const BOSS_ART = preload("res://pixel/art/boss_deluxe.svg")
+const ACTOR_FRAMES = 6
 # 2x texture atlas, independent of the NES CHR budget. Map collision remains unchanged.
 const CELLAR_ART = preload("res://pixel/art/cellar_deluxe.svg")
 const VIEW_W = 480.0
@@ -24,7 +27,7 @@ const DEFAULT_BUTTONS = [Vector2(70,473), Vector2(158,473), Vector2(890,450), Ve
 const ACTOR_ROOMS = [[0,1,3],[2,5],[2,6],[1,3,7],[3,5],[1,2,6],[2,6],[2,1,3,7],[1,3,5],[1,3,5],[2,5,7],[1,7,2]]
 const BOSS_ROOMS = {2:8,5:8,8:7,11:8}
 const BOSS_NAMES = {"mole":"Крот","mepps":"Меппс","robo_cat":"Робо-кот","fat_cat":"Толстопуз"}
-const BOSS_SPRITES = {"mole":4,"mepps":5,"robo_cat":6,"fat_cat":7}
+const BOSS_SPRITES = {"mole":0,"mepps":1,"robo_cat":2,"fat_cat":3}
 var data: Dictionary = Data.load_data()
 var hero_texture: ImageTexture
 var font: Font
@@ -515,6 +518,7 @@ func tick_enemies(dt: float) -> void:
 		var kind = int(e["kind"])
 		var distance = absf(p.x-pos.x)
 		e["fire"] = maxf(0,float(e.get("fire",1.0))-dt)
+		e["attack_pose"] = maxf(0,float(e.get("attack_pose",0.0))-dt)
 		e["warning"] = false
 		var speed = 30.0+float(kind)*4
 		if kind==0 and distance<68 and absf(pos.y-p.y)<24:
@@ -525,6 +529,8 @@ func tick_enemies(dt: float) -> void:
 			e["warning"] = cd>0 and cd<0.33
 			if cd<=0:
 				var aim = signf(pos.x-p.x)
+				e["attack_pose"] = 0.18
+				e["attack_dir"] = -1 if aim<0 else 1
 				if kind==1:
 					add_shot(p-Vector2(0,13),Vector2(aim*82,-105),"bolt")
 				elif kind==2:
@@ -649,6 +655,7 @@ func tick_crates(dt: float) -> void:
 				boss["stun"] = 0.35
 				score += 250
 				if int(boss["hp"])<=0:
+					boss["defeated_at"] = elapsed
 					shots.clear()
 					score += 1000
 					show_message("Победа! Путь открыт.")
@@ -1205,17 +1212,71 @@ func draw_room(room: Dictionary) -> void:
 func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
 	draw_string(font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)
 
+func enemy_frame(e: Dictionary) -> int:
+	if float(e.get("attack_pose",0.0))>0:
+		return 5
+	if bool(e.get("warning",false)):
+		return 4
+	return int(elapsed*10+float(e.get("phase",0.0))*3)%4
+
+
+func boss_frame() -> int:
+	if int(boss["hp"])<=0:
+		return 5
+	if float(boss["stun"])>0:
+		return 4
+	if bool(boss["vulnerable"]):
+		return 3
+	if bool(boss["attack"]):
+		return 2
+	if bool(boss["active"]) and float(boss["phase_time"])<0.25:
+		return 1
+	return 0
+
+
+func draw_actor(tex: Texture2D, src: Rect2, foot: Vector2, dest: Rect2, direction: int, tint: Color = Color.WHITE) -> void:
+	var p = foot.round()
+	draw_set_transform(Vector2(world_left()+(p.x-camera_x)*2,60+p.y*2),0,Vector2(2*direction,2))
+	draw_texture_rect_region(tex,dest,src,tint)
+	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+
+
+func draw_enemy(e: Dictionary) -> void:
+	var p: Vector2 = e["p"]
+	if p.x<camera_x-40 or p.x>camera_x+VIEW_W+40:
+		return
+	var f = enemy_frame(e)
+	var direction = int(e["dir"])
+	if f==4:
+		direction = -1 if pos.x<p.x else 1
+	elif f==5:
+		direction = int(e.get("attack_dir",direction))
+	var col = int(e["kind"])*ACTOR_FRAMES+f
+	var src = Rect2(col*72+4,stage_index*72+4,64,64)
+	draw_actor(ENEMY_ART,src,p,Rect2(-15,-29,30,30),direction)
+	if bool(e.get("warning",false)):
+		px(Rect2(p.x-1,p.y-33,3,6),"#f4cd74")
+		px(Rect2(p.x-1,p.y-25,3,2),"#f4cd74")
+
+
 func draw_boss() -> void:
-	if boss.is_empty() or int(boss["hp"])<=0:
+	if boss.is_empty():
 		return
 	var p: Vector2 = boss["p"]
 	var kind = str(boss["kind"])
 	var u = float(boss["phase_time"])
+	if int(boss["hp"])<=0:
+		var age = elapsed-float(boss.get("defeated_at",-10.0))
+		if age<0.85:
+			var src = Rect2(5*136+4,int(BOSS_SPRITES[kind])*136+4,128,128)
+			draw_actor(BOSS_ART,src,p,Rect2(-26,-50,52,52),1,Color(1,1,1,1-clampf((age-0.45)/0.4,0,1)))
+		return
 	if kind=="mole" and bool(boss["active"]) and u<0.12:
 		px(Rect2(p-Vector2(16,20),Vector2(32,6)),"#906448")
 	else:
-		var tint = Color("#fff1c0") if bool(boss["vulnerable"]) and int(elapsed*12)%2==0 else Color.WHITE
-		sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(25,46),Vector2(50,48)),tint)
+		var tint = Color("#fff1c0") if float(boss["stun"])>0 and int(elapsed*14)%2==0 else Color.WHITE
+		var src = Rect2(boss_frame()*136+4,int(BOSS_SPRITES[kind])*136+4,128,128)
+		draw_actor(BOSS_ART,src,p,Rect2(-26,-50,52,52),-1 if pos.x<p.x else 1,tint)
 	if bool(boss["active"]):
 		for i in range(int(boss["max_hp"])):
 			px(Rect2(p.x-22+i*6,p.y-52,5,3),"#d9614e" if i<int(boss["hp"]) else "#453141")
@@ -1283,12 +1344,7 @@ func _draw() -> void:
 	for p in bonuses:
 		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(elapsed*4+p.x)*2)),Vector2(20,20)))
 	for e in enemies:
-		var p: Vector2 = e["p"]
-		var bob = int(elapsed*12)%2
-		sprite(int(e["kind"]),Rect2(p.round()-Vector2(13,25+bob),Vector2(26,28)))
-		if bool(e.get("warning",false)):
-			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
-			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
+		draw_enemy(e)
 	for c in crates:
 		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
 	for shot in shots:

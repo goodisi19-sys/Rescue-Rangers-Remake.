@@ -32,6 +32,28 @@ func run() -> void:
 	var jump = [false,false,true,false,false,false]
 	check(g.data["levels"].size()==12,"12 levels")
 	check(g.CELLAR_ART.get_size()==Vector2(2048,1440),"2x cellar art atlas imported at full resolution")
+	check(g.ENEMY_ART.get_size()==Vector2(1728,864),"48 thematic enemy variants, six poses each")
+	check(g.BOSS_ART.get_size()==Vector2(816,544),"four bosses, six poses each")
+	var enemy_image: Image = g.ENEMY_ART.get_image()
+	var boss_image: Image = g.BOSS_ART.get_image()
+	var distinct_enemies = {}
+	for stage in range(12):
+		for kind in range(4):
+			var first: Image = enemy_image.get_region(Rect2i(kind*6*72+4,stage*72+4,64,64))
+			var second: Image = enemy_image.get_region(Rect2i((kind*6+2)*72+4,stage*72+4,64,64))
+			check(first.get_used_rect().has_area() and second.get_used_rect().has_area(),"enemy sprite is populated "+str(stage)+":"+str(kind))
+			check(first.get_data()!=second.get_data(),"enemy motion changes pixels "+str(stage)+":"+str(kind))
+			distinct_enemies[first.get_data().hex_encode()] = true
+	check(distinct_enemies.size()==48,"all 48 enemy designs are distinct")
+	for kind in range(4):
+		var poses = {}
+		for pose in range(6):
+			var frame: Image = boss_image.get_region(Rect2i(pose*136+4,kind*136+4,128,128))
+			if frame.get_used_rect().has_area():
+				poses[frame.get_data().hex_encode()] = true
+		check(poses.size()==6,"six distinct populated boss poses "+str(kind))
+	check(g.enemy_frame({"warning":true})==4 and g.enemy_frame({"attack_pose":0.1})==5,"enemy warning and fire select explicit poses")
+
 	check(g.hero_texture!=null and g.hero_texture.get_size()==Vector2(160,64),"actual PAL hero atlas loaded")
 	var total = 0
 	var bosses = 0
