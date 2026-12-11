@@ -27,7 +27,7 @@ import stock_music
 from asm6502 import AssemblyError, assemble
 from bind_level_metatiles import bind_metatiles
 from build_engine import FIXED_BASE, build as build_engine
-from campaign_memory import ACTOR_STATE
+from campaign_memory import ACTOR_STATE, DIALOGUE_STATE, DIALOGUE_STATE_END, WRAM_BASE
 from compile_campaign import build as build_catalog
 from compile_level_blueprint import compile_blueprint
 import engine_pack
@@ -164,6 +164,9 @@ def expected_screen_sum(image, step):
 def run(rom, limit=4_000_000, scenario=0):
     machine = Machine(rom)
     machine.bus.ram[0x0500] = scenario
+    machine.bus.write(DIALOGUE_STATE - 1, 0xA5)
+    machine.bus.write(DIALOGUE_STATE_END - 1, 0x5A)
+    machine.bus.write(DIALOGUE_STATE_END, 0x3C)
     for executed in range(limit):
         if machine.bus.ram[DONE]:
             return machine, executed
@@ -220,6 +223,10 @@ def verify(image, engine, scenario, *, verbose=False):
                 f"scenario {scenario}: screen checksum {observed:#06x} != {expected:#06x} at step {step}")
     if ram[LOG["step"] + len(route)]:
         raise SimulationError(f"scenario {scenario}: campaign continued past the finish")
+    start = ACTOR_STATE - WRAM_BASE
+    end = DIALOGUE_STATE_END - WRAM_BASE
+    if any(machine.bus.prg_ram[start:end]) or machine.bus.read(DIALOGUE_STATE_END) != 0x3C:
+        raise SimulationError("Campaign finish must clear exactly the private WRAM state")
     return {
         "scenario": scenario,
         "steps": len(route),

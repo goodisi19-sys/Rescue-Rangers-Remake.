@@ -27,6 +27,18 @@ eng_tick:
         clc
         rts
 .hit:
+        cmp #$FF
+        bne .return_hit
+        ; The engine warm-restarts at the end. Volatile WRAM survives that
+        ; jump, so reset only the two contiguous private state reservations.
+        lda #0
+        ldx #CAMPAIGN_WRAM_SIZE - 1
+.clear_wram:
+        sta ACT_STATE,x
+        dex
+        bpl .clear_wram
+        lda #$FF
+.return_hit:
         sec
         rts
 
