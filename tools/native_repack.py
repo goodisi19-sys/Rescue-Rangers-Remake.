@@ -1,15 +1,8 @@
 #!/usr/bin/env python3
-"""Repack an authored level into the native PAL level-0 slots (local ROM only).
+"""Build a guarded private PAL cartridge for one authored Bakery segment.
 
-This is the first step of the two-image architecture: the classic cartridge is
-left untouched, while a private image replaces the native screens/layout of one
-area.  The packer writes the authored terrain using the verified metatiles
-(empty 0x93, solid 0xD3, platform 0xC0) into the existing native screen pages
-and rewrites the area layout row.  It is deliberately conservative: only the
-config spawn/start screen, the layout row and the referenced screen pages are
-touched.
-
-No ROM, extracted graphics or private image may be committed.
+The reference cartridge stays immutable. Other authored segments require
+their own native configurations and runtime dispatch.
 """
 from __future__ import annotations
 
@@ -19,72 +12,92 @@ from pathlib import Path
 
 from compile_level_blueprint import compile_blueprint
 from native_stage_records import encode_screens
-from restaurant_layout import first_stage, records
+from pal_campaign_layout import bind_stage_layout, build_horizontal_row
+from pal_collision_profile import PROBE_TILES
+from pal_level_mechanics import install_for_replay
+from restaurant_layout import first_stage, read_range
+from rom_patch import validate_rom
 
-TABLE = 0x1DA56
-BIAS = 0x4010
-TERRAIN = {0: 0x93, 1: 0xD3, 2: 0xC0, 3: 0xA7}
-LAYOUT_ROW = 2
-
-
-def word(data, offset):
-    return data[offset] | (data[offset + 1] << 8)
+LAYOUT_ORIGIN = (0, 2)
+PAGE_SIZE = 240
 
 
 def page_for(data, screen_id):
+    """Resolve the one-based screen byte through the PAL pointer tables."""
+    if type(screen_id) is not int or not 1 <= screen_id <= 255:
+        raise ValueError("A native layout screen ID must be in 1–255")
     index = screen_id - 1
     low = data[0x10 + index]
     high = data[0x110 + index]
-    bank = (high >> 6) & 3
+    bank = high >> 6
     address = 0x8000 | ((high & 0x3F) << 8) | low
+    if address + PAGE_SIZE > 0xC000:
+        raise ValueError(f"Native screen {screen_id} crosses a PRG bank boundary")
     return bank, address
 
 
-def replace_streams(data, blueprint, slots, bindings):
-    """Rewrite the area-0 object/prize streams for the packed layout cells."""
-    if not bindings:
-        return
-    stage = first_stage(bytes(data))
-    encoded = encode_screens(compile_blueprint(blueprint), slots, bindings)
-    for stream, stride, key in (("objects", 3, "objects"), ("prizes", 2, "prizes")):
-        offset = stage["pointers"][stream]
-        original = records(bytes(data), offset, stride)
-        kept = list(original)
-        updated = sorted(kept + encoded[key], key=lambda row: row[0])
-        if len(updated) > len(original):
-            raise ValueError(f"{stream}: replacement exceeds the verified span")
-        encoded_bytes = b"".join(bytes(row) for row in updated) + b"\xff"
-        span = len(original) * stride + 1
-        data[offset:offset + span] = encoded_bytes.ljust(span, b"\xff")
-
-
-def pack(rom, blueprint, bindings=None):
-    data = bytearray(rom)
+def pack(rom, blueprint, bindings=None, *, screens=3, hazard_tile=None):
+    validate_rom(rom)
     bundle = compile_blueprint(blueprint)
     if bundle["stage"] != "1-1":
         raise ValueError("The native slot experiment is bound to stage 1-1")
-    screens = [bytes(TERRAIN[value] for value in bytes.fromhex(screen["terrain_hex"]))
-               for screen in bundle["screens"]]
-    config = word(data, TABLE) + 0x10
-    layout_pointer = word(data, config + 7) + BIAS
-    layout = bytearray(data[layout_pointer:layout_pointer + 64])
-    ids = list(range(5, 5 + min(8, len(screens))))
-    layout[LAYOUT_ROW * 8:LAYOUT_ROW * 8 + len(ids)] = bytes(ids)
-    data[layout_pointer:layout_pointer + 64] = layout
-    for screen_id, page in zip(ids, screens):
-        bank, address = page_for(data, screen_id)
-        offset = 0x10 + bank * 0x4000 + (address - 0x8000)
-        data[offset:offset + 240] = page
-    slots = {screen_id: (index, LAYOUT_ROW, index) for index, screen_id in enumerate(ids)}
-    replace_streams(data, blueprint, slots, bindings)
-    marker = next(m for s in blueprint["screens"] for m in s.get("markers", ())
-                  if m["kind"] == "P")
-    data[config + 2] = 0
-    data[config + 3] = LAYOUT_ROW
-    data[config + 4] = marker["x"] * 16 + 8
-    data[config + 5] = (LAYOUT_ROW + 1) * 16 + 192
-    return bytes(data), {"config": config, "layout": layout_pointer,
-                         "screens": ids}
+    if type(screens) is not int or not 1 <= screens <= 8:
+        raise ValueError("Select 1–8 screens in the first native row")
+    if hazard_tile is not None and (type(hazard_tile) is not int or not 0 <= hazard_tile <= 255):
+        raise ValueError("Expected a byte for the explicit hazard profile")
+
+    authored = {screen["id"]: screen for screen in bundle["screens"]}
+    screen_ids = {name: index for index, name in enumerate(authored, start=5)}
+    rows, transitions = bind_stage_layout(
+        {"screens": list(authored), "links": bundle["links"]}, screen_ids, LAYOUT_ORIGIN,
+    )
+    ordered = list(rows[0].slots)[:screens]
+    if len(ordered) != screens:
+        raise ValueError("Requested screens exceed the first authored native row")
+    native = build_horizontal_row(ordered, screen_ids, LAYOUT_ORIGIN)
+    stage = first_stage(rom)
+
+    terrain = {
+        bundle["terrain_codes"][symbol]: tile
+        for symbol, (tile, _) in PROBE_TILES.items()
+    }
+    if hazard_tile is not None:
+        terrain[bundle["terrain_codes"]["~"]] = hazard_tile
+    pages = {}
+    for screen in ordered:
+        bank, address = page_for(rom, screen_ids[screen])
+        offset = 0x10 + bank * 0x4000 + address - 0x8000
+        if any(abs(offset - other) < PAGE_SIZE for other in pages):
+            raise ValueError(f"{screen}: native screen pages overlap")
+        read_range(rom, offset, PAGE_SIZE)
+        try:
+            pages[offset] = bytes(terrain[value] for value in bytes.fromhex(authored[screen]["terrain_hex"]))
+        except KeyError as error:
+            raise ValueError(f"{screen}: terrain code {error.args[0]} has no native collision binding") from error
+
+    streams = (
+        encode_screens(bundle, native.slots, bindings, include_events=True)
+        if bindings is not None else {"objects": [], "prizes": []}
+    )
+    data = bytearray(install_for_replay(rom, streams))
+    for offset, page in pages.items():
+        data[offset:offset + PAGE_SIZE] = page
+    for name in ("layout", "scroll"):
+        pointer = stage["pointers"][name]
+        data[pointer:pointer + 64] = getattr(native, name)
+
+    marker = next(marker for marker in authored[ordered[0]]["markers"] if marker["kind"] == "P")
+    config = stage["config"]
+    data[config + 2:config + 6] = bytes(
+        (*LAYOUT_ORIGIN, marker["x"] * 16 + 8, (marker["y"] + 1) * 16)
+    )
+    return bytes(data), {
+        "config": config,
+        "layout": stage["pointers"]["layout"],
+        "screens": {screen: screen_ids[screen] for screen in ordered},
+        "native_records": {name: len(records) for name, records in streams.items()},
+        "transitions_requiring_dispatch": transitions,
+    }
 
 
 def main():
@@ -92,16 +105,20 @@ def main():
     parser.add_argument("rom", type=Path)
     parser.add_argument("blueprint", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--bindings", type=Path,
-                        help='JSON {"b": ["objects", id], "e": ..., "*": ...}')
+    parser.add_argument("--screens", type=int, default=3)
+    parser.add_argument("--hazard-tile", type=lambda value: int(value, 0))
+    parser.add_argument("--bindings", type=Path, help="Local JSON mapping placement markers to stream and ID")
     args = parser.parse_args()
-    if args.out.exists():
-        raise SystemExit("Choose a new output path")
-    blueprint = json.loads(args.blueprint.read_text(encoding="utf-8"))
-    bindings = json.loads(args.bindings.read_text(encoding="utf-8")) if args.bindings else None
-    output, plan = pack(args.rom.read_bytes(), blueprint, bindings)
-    args.out.write_bytes(output)
-    print(f"written {args.out} ({len(output)} bytes), plan {plan}")
+    try:
+        blueprint = json.loads(args.blueprint.read_text(encoding="utf-8"))
+        bindings = json.loads(args.bindings.read_text(encoding="utf-8")) if args.bindings else None
+        output, plan = pack(args.rom.read_bytes(), blueprint, bindings, screens=args.screens,
+                            hazard_tile=args.hazard_tile)
+        with args.out.open("xb") as file:
+            file.write(output)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    print(json.dumps(plan))
 
 
 if __name__ == "__main__":

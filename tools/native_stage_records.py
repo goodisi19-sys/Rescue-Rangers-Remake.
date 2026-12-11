@@ -17,7 +17,7 @@ def nibble(value):
     return type(value) is int and 0 <= value < 16
 
 
-def encode_screens(bundle, slots, bindings):
+def encode_screens(bundle, slots, bindings, *, include_events=False):
     """Return decoded record tuples for placement in an engine stream."""
     objects = []
     prizes = []
@@ -26,6 +26,8 @@ def encode_screens(bundle, slots, bindings):
         raise ValueError("Missing or unknown layout screens")
     occupied = set()
     steps = set()
+    placement_kinds = {"b", "e", "*"}
+    event_kinds = {"D", "X"} if include_events else set()
     for screen_id, slot in slots.items():
         cell_x, cell_y, ordinal = slot
         if not (type(cell_x) is int and type(cell_y) is int and
@@ -37,12 +39,18 @@ def encode_screens(bundle, slots, bindings):
         steps.add(ordinal)
         for marker in screens[screen_id]["markers"]:
             kind = marker["kind"]
-            if kind not in {"b", "e", "*"}:
+            if kind in event_kinds and kind not in bindings:
+                continue
+            if kind not in placement_kinds and kind not in event_kinds:
                 continue
             if kind not in bindings:
                 raise ValueError(f"{screen_id}: unbound placement marker {kind}")
             stream, native_id = bindings[kind]
             x, y = marker["x"], marker["y"]
+            if not (nibble(x) and nibble(y) and y < 15):
+                raise ValueError(f"{screen_id}: invalid placement coordinates for {kind}")
+            if kind in event_kinds and stream != "objects":
+                raise ValueError(f"{screen_id}: event {kind} requires a native object binding")
             if stream == "objects" and type(native_id) is int and 0 <= native_id < 256:
                 objects.append((16 * cell_x + x, 16 * cell_y + y, native_id))
             elif stream == "prizes" and nibble(native_id):
