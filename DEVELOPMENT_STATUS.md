@@ -192,7 +192,7 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
   The guarded NMI adapter draws only in trailing empty OAM groups. The
   stock VBlank palette uploader was verified on real frames with a
   row-configurable two-color animation.
-- IN_PROGRESS: integration with the full author route, multiple simultaneous
+- IN_PROGRESS: integration with the full author route, moving obstacles beyond
   platforms, tile animations, four real boss fights and the release APK.
 - VERIFIED on the exact PAL core: the redesigned Bakery main route traverses
   S01–S09 with the native mechanic runtime enabled, reaching the first Cellar

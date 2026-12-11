@@ -3,11 +3,14 @@
 NATIVE_PLAYER_X = $0314
 NATIVE_PLAYER_X_HI = $0320
 NATIVE_FOOT_Y = $02FC
-PREVIOUS_PLATFORM_X = NATIVE_STATE + 6
-PREVIOUS_SURFACE = NATIVE_STATE + 4
+CURRENT_PLATFORM_X = NATIVE_STATE + 6
+PREVIOUS_PLATFORM_X = NATIVE_STATE + 21
+PREVIOUS_SURFACE = NATIVE_STATE + 25
 CURRENT_SURFACE = NATIVE_STATE + 7
 PLATFORM_DX = NATIVE_STATE + 8
-PLATFORM_TRACKED = NATIVE_STATE + 9
+PREVIOUS_PLATFORM_COUNT = NATIVE_STATE + 9
+PLATFORM_INDEX = NATIVE_STATE + 13
+PLAYER_SUPPORTED = NATIVE_STATE + 29
 PLATFORM_STEP = NATIVE_STATE + 5
 PREVIOUS_FOOT = NATIVE_STATE + 16
 HURT_TIMER = NATIVE_STATE + 18
@@ -49,7 +52,7 @@ native_gameplay_post:
         jmp native_hazard_damage
 .inactive:
         lda #0
-        sta PLATFORM_TRACKED
+        sta PREVIOUS_PLATFORM_COUNT
         sta HURT_TIMER
         sta HURT_TIMER + 1
         rts
@@ -237,51 +240,99 @@ native_find_oam_group:
 ; snap to the current one. This handles either axis without pulling a
 ; jumping player back down. Fresh contact must be within the landing band.
 native_platform_physics:
+        lda STEP
+        cmp PLATFORM_STEP
+        beq .same_step
+        sta PLATFORM_STEP
+        lda #0
+        sta PREVIOUS_PLATFORM_COUNT
+.same_step:
+        lda #0
+        sta PLAYER_SUPPORTED
+        sta PLAYER_SUPPORTED + 1
+        sta PLATFORM_INDEX
+        sta NATIVE_STATE + 3
         lda S_RECT_COUNT
-        beq .missing
-        lda S_RECTS + 2
+        beq .finish
+        asl a
+        asl a
+        sta NATIVE_STATE + 2
+.next_rect:
+        ldy NATIVE_STATE + 3
+        lda S_RECTS + 2,y
         cmp #2
-        bne .missing
-        lda S_RECTS + 1
+        bne .advance
+        lda S_RECTS,y
+        sta CURRENT_PLATFORM_X
+        lda S_RECTS + 1,y
         sec
         sbc #8
         sta CURRENT_SURFACE
+        jsr native_support_players
+        ldy PLATFORM_INDEX
+        lda CURRENT_PLATFORM_X
+        sta PREVIOUS_PLATFORM_X,y
+        lda CURRENT_SURFACE
+        sta PREVIOUS_SURFACE,y
+        inc PLATFORM_INDEX
+.advance:
+        lda NATIVE_STATE + 3
+        clc
+        adc #4
+        sta NATIVE_STATE + 3
+        cmp NATIVE_STATE + 2
+        bcc .next_rect
+.finish:
+        lda PLATFORM_INDEX
+        sta PREVIOUS_PLATFORM_COUNT
+        lda NATIVE_FOOT_Y
+        sta PREVIOUS_FOOT
+        lda NATIVE_FOOT_Y + 1
+        sta PREVIOUS_FOOT + 1
+        rts
+
+native_support_players:
+        ldy PLATFORM_INDEX
+        cpy PREVIOUS_PLATFORM_COUNT
+        bcs .done
         ldx #0
 .player:
+        lda PLAYER_SUPPORTED,x
+        bne .next
         lda $03D4,x
-        beq .sample_foot
+        beq .next
+        ldy PLATFORM_INDEX
         jsr native_platform_contact
-        bcc .sample_foot
+        bcc .next
         jsr native_platform_support
-.sample_foot:
-        lda NATIVE_FOOT_Y,x
-        sta PREVIOUS_FOOT,x
+        lda #1
+        sta PLAYER_SUPPORTED,x
+.next:
         inx
         cpx #2
         bcc .player
-        lda #1
-        sta PLATFORM_TRACKED
-        lda STEP
-        sta PLATFORM_STEP
-        lda S_RECTS
-        sta PREVIOUS_PLATFORM_X
-        lda CURRENT_SURFACE
-        sta PREVIOUS_SURFACE
-        rts
-.missing:
-        lda #0
-        sta PLATFORM_TRACKED
+.done:
         rts
 
 native_platform_contact:
-        lda PLATFORM_TRACKED
-        beq .miss
-        lda STEP
-        cmp PLATFORM_STEP
-        bne .miss
+        ; Reject a different rectangle replacing this ordinal mid-frame.
+        lda CURRENT_PLATFORM_X
+        sec
+        sbc PREVIOUS_PLATFORM_X,y
+        clc
+        adc #8
+        cmp #17
+        bcs .miss
+        lda CURRENT_SURFACE
+        sec
+        sbc PREVIOUS_SURFACE,y
+        clc
+        adc #8
+        cmp #17
+        bcs .miss
         lda NATIVE_PLAYER_X,x
         sec
-        sbc PREVIOUS_PLATFORM_X
+        sbc PREVIOUS_PLATFORM_X,y
         bcc .miss
         cmp #32
         bcs .miss
@@ -289,7 +340,7 @@ native_platform_contact:
         cmp PREVIOUS_FOOT,x
         bcc .miss
         sec
-        sbc PREVIOUS_SURFACE
+        sbc PREVIOUS_SURFACE,y
         bcc .miss
         cmp #9
         bcs .miss
@@ -301,7 +352,7 @@ native_platform_contact:
 
 native_platform_support:
         lda PREVIOUS_FOOT,x
-        cmp PREVIOUS_SURFACE
+        cmp PREVIOUS_SURFACE,y
         bne .settle
         lda $3C,x                 ; P1 newly pressed buttons
         and #1                  ; A
@@ -323,9 +374,9 @@ native_platform_support:
         rts
 
 native_carry_x:
-        lda S_RECTS
+        lda CURRENT_PLATFORM_X
         sec
-        sbc PREVIOUS_PLATFORM_X
+        sbc PREVIOUS_PLATFORM_X,y
 native_push_x:
         sta PLATFORM_DX
         bmi .left

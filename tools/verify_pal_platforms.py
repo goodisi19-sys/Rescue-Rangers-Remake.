@@ -31,19 +31,26 @@ def verify(core, source):
             actors["stages"]["1-1"] = [
                 actor for actor in actors["stages"]["1-1"] if actor["behavior"] == only
             ]
+        if only == "two_platforms":
+            actors["stages"]["1-1"] = [
+                dict(platform, cell=[4, 12]),
+                dict(platform, cell=[6, 11]),
+            ]
         if only == "background_palette":
             actors["stages"]["1-1"] = [{"type": "mechanism", "behavior": only,
                                        "row": 0, "cell": [2, 4], "params": [15, 0x16, 0x27]}]
         return build_private_image(source, maps, diagnostic_pits=True, actors=actors, tick_hook=True)
 
-    def replay(cart):
+    def replay(cart, walk_off=False):
         samples = []
         def controller(frame):
             if 120 <= frame <= 640 and frame % 90 < 12:
                 return {3}
             if 750 <= frame < 783:
                 return {7, 8}
-            if 950 <= frame < 975:
+            if walk_off and 900 <= frame < 917:
+                return {7}
+            if not walk_off and 950 <= frame < 975:
                 return {8}
             return ()
 
@@ -68,6 +75,9 @@ def verify(core, source):
     vert, visible = replay(vertical)
     without, _ = replay(no_platform)
     no_oam, hidden = replay(bytes(exhausted))
+    walked, _ = replay(vertical, walk_off=True)
+    if walked[940][2] != 208 or walked[940][1] <= walked[900][1]:
+        raise RuntimeError("The PAL player did not walk off the platform and land on the floor")
     if vert != no_oam or visible == hidden:
         raise RuntimeError("The PAL platform trajectory depends on successful OAM allocation")
     horizontal_x = [x for _, x, y in horiz[805:940] if y == 192]
@@ -84,11 +94,13 @@ def verify(core, source):
     palette, _ = image(0, only="background_palette")
     verify_background_palette(core, palette, without_actors)
     player_two = verify_second_player(core, vertical, conveyor, steam)
+    two_platforms, _ = image(1, only="two_platforms")
+    verify_two_platforms(core, two_platforms)
     connected = verify_connected_bakery(core, source, maps, json.loads(actor_path.read_bytes()))
     return {"horizontal_pixels": [min(horizontal_x), max(horizontal_x)],
             "vertical_pixels": [min(y_samples), max(y_samples)],
             "matched_intro_frames": intro, "oam_failure_trajectory_equal": True,
-            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects, **player_two, **connected}
+            "jump_off_verified": True, "walk_off_verified": True, "stock_vblank_palette_verified": True, "simultaneous_platforms_verified": True, **effects, **player_two, **connected}
 
 
 def verify_effects(core, conveyor, steam, control):
@@ -173,6 +185,26 @@ def verify_second_player(core, image, conveyor, steam):
             "second_player_jump_off_verified": True,
             "second_player_conveyor_idle_x": [belt[774][1], belt[-1][1]],
             "second_player_steam_respawn_verified": True}
+
+
+def verify_two_platforms(core, image):
+    samples = []
+
+    def first_controller(frame):
+        if frame == 405:
+            return {5}
+        if 750 <= frame < 783:
+            return {7, 8}
+        return {3} if 120 <= frame <= 550 and frame % 90 < 12 else ()
+
+    run(core, image, 940, False, input_schedule=first_controller,
+        second_input_schedule=lambda frame: {7, 8} if 750 <= frame < 783 else (),
+        observe_ram=lambda _, r: samples.append((r[0xC2], r[0xC3])))
+    y1 = [a for a, _ in samples[805:940]]
+    y2 = [b for _, b in samples[805:940]]
+    if not (min(y1) >= 181 and max(y1) <= 197 and max(y1) - min(y1) >= 6
+            and min(y2) >= 165 and max(y2) <= 181 and max(y2) - min(y2) >= 6):
+        raise RuntimeError(f"PAL players did not ride different platforms: {min(y1), max(y1), min(y2), max(y2)}")
 
 
 def verify_connected_bakery(core, source, maps, actors):

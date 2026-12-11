@@ -162,6 +162,7 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 if restaurant_probe and i in samples:
                     checkpoints[str(i)]=state["last"]
             state["keys"].clear()
+            second_keys.clear()
             assert state["video"]>0 and state["audio"]>0 and state["last"], state
             if expected_ram is not None:
                 address, expected=expected_ram

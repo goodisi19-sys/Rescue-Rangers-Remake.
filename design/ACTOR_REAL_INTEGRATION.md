@@ -193,3 +193,11 @@ The exact PAL verification selects two players in the stock menu, drives
 controller 2 independently and checks vertical carry, jump-off, conveyor
 movement and steam HP/respawn while player 1 stays safe. These are isolated
 Bakery gameplay scenarios with one supported platform rectangle.
+
+The adapter now checks each published platform rectangle and samples its
+previous surface independently. An exact PAL two-controller replay verified
+both players riding different vertical platforms at the same time. Walking
+off and landing on the floor is tested separately from jumping off. Previous
+platform samples occupy `$6085–$608C`, and the two per-frame support flags
+occupy `$608D–$608E`. Bank 13 uses 4,005 of 4,096 executable bytes, so 91
+remain. The fixed variant still uses 247 of 257 guarded bytes.
