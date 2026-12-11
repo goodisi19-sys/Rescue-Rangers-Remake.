@@ -1021,13 +1021,13 @@ eng_oam_post:
         sec
         sbc S_RECTS + 0,y
         bcc .haz_next
-        cmp #33
+        cmp #17
         bcs .haz_next
         lda $02FC
         sec
         sbc S_RECTS + 1,y
         bcc .haz_next
-        cmp #25
+        cmp #9
         bcs .haz_next
         dec $03D4
         lda #90
@@ -1090,7 +1090,9 @@ eng_oam_post:
         jmp .done
 .draw:
         lda S_RECT_COUNT
-        beq .carry
+        bne .draw_ok
+        jmp .carry
+.draw_ok:
         lda $6075
         sec
         sbc #1
@@ -1118,8 +1120,43 @@ eng_oam_post:
         inx
         inx
         iny
-        cpy #4
+        cpy #2
         bcc .spr
+; draw the steam hazard rect (third published rect) in two sprites
+        lda S_RECT_COUNT
+        cmp #3
+        bcc .carry
+        lda S_RECTS + 10
+        cmp #3
+        bne .carry
+        lda S_RECTS + 9
+        sta $6071
+        lda S_RECTS + 8
+        sta $6070
+        lda $607E
+        clc
+        adc #8
+        tax
+        ldy #0
+.haz_spr:
+        lda $6071
+        sta $0600,x
+        lda #$97
+        sta $0601,x
+        lda #1
+        sta $0602,x
+        lda $6070
+        sta $0603,x
+        clc
+        adc #8
+        sta $6070
+        inx
+        inx
+        inx
+        inx
+        iny
+        cpy #2
+        bcc .haz_spr
 .carry:
         lda S_RECT_COUNT
         beq .done

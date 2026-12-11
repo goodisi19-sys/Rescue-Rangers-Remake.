@@ -118,3 +118,11 @@ decrements `$03D4` with a 90-frame guard. Real PAL run: HP fell 3 -> 0, lives
 3 -> 2 and the player entered the native death/respawn path (Y=232). The steam
 was moved to cell [7,12] for the next visual test. This uses the game's own HP
 and lives, not a custom counter.
+
+## Visible hazard and synced damage
+
+The OAM group now holds two platform sprites (16x8) and two hazard sprites
+(16x8). The steam hazard rect (third published rect) is drawn with palette 1,
+and the native HP check uses the same 16x8 footprint, so the visible jet and
+the damage area agree. A PAL capture shows the red platform, the blue hazard
+pair and the reduced heart count; the steam GIF is local.
