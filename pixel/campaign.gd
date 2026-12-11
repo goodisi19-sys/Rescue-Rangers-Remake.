@@ -14,7 +14,7 @@ const FINISH_ART = [
 	preload("res://pixel/art/finish_0.svg"), preload("res://pixel/art/finish_1.svg"),
 	preload("res://pixel/art/finish_2.svg"), preload("res://pixel/art/finish_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
-const ACTOR_MOTION_ART = preload("res://pixel/art/actors_motion.svg")
+const ACTOR_MOTION_ART = preload("res://pixel/art/actors_pixel_v2.svg")
 const VIEW_W = 480.0
 const WORLD_H = 240.0
 const CELL = 16
@@ -1316,8 +1316,11 @@ func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
 
 # Dedicated pixel poses: no collision geometry or animation-dependent hitboxes.
 func actor_sprite(id: int, destination: Rect2, frame: int, direction: int = 1, tint: Color = Color.WHITE) -> void:
-	var row = clampi(frame,0,3) + (4 if direction<0 else 0)
-	draw_texture_rect_region(ACTOR_MOTION_ART,destination,Rect2(id*48,row*48,48,48),tint)
+	var row = clampi(frame,0,5) + (6 if direction<0 else 0)
+	var source = Rect2(id*48,row*48,48,48)
+	if id<4:
+		source = Rect2(id*48+8,row*48+20,32,28)
+	draw_texture_rect_region(ACTOR_MOTION_ART,destination,source,tint)
 
 func px(r: Rect2, c: String) -> void:
 	draw_rect(r,Color(c))
@@ -1448,6 +1451,7 @@ func draw_boss() -> void:
 			var age = elapsed-float(boss["defeated_at"])
 			if age<0.7:
 				var p: Vector2 = boss["p"]
+				actor_sprite(int(BOSS_SPRITES[str(boss["kind"])]),Rect2(p.round()-Vector2(24,46),Vector2(48,48)),5,1,Color(1.0,0.94,0.8,1.0-age/0.7))
 				for j in range(12):
 					var angle = j*TAU/12
 					var q = (p-Vector2(0,20)+Vector2.from_angle(angle)*(10+age*38)).round()
@@ -1469,8 +1473,10 @@ func draw_boss() -> void:
 			frame = 3
 		elif bool(boss["active"]) and not bool(boss["vulnerable"]):
 			frame = 2
+		if float(boss["stun"])>0.0:
+			frame = 4
 		var look = -1 if nearest_runner(p).pos.x < p.x else 1
-		actor_sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(25,46),Vector2(50,48)),frame,look,tint)
+		actor_sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(24,46),Vector2(48,48)),frame,look,tint)
 	if bool(boss["active"]):
 		for i in range(int(boss["max_hp"])):
 			px(Rect2(p.x-22+i*6,p.y-52,5,3),"#d9614e" if i<int(boss["hp"]) else "#453141")
@@ -1548,7 +1554,7 @@ func _draw() -> void:
 			frame = 2
 		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
 			frame = 3
-		actor_sprite(kind,Rect2(p.round()-Vector2(13,25),Vector2(26,28)),frame,int(e["dir"]))
+		actor_sprite(kind,Rect2(p.round()-Vector2(16,26),Vector2(32,28)),frame,int(e["dir"]))
 		if bool(e.get("warning",false)):
 			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
 			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
@@ -1556,7 +1562,7 @@ func _draw() -> void:
 		var age = clampf((elapsed-float(effect["start"]))/0.28,0.0,1.0)
 		var p: Vector2 = effect["p"]
 		p += Vector2(float(effect["dir"])*age*17,-sin(age*PI)*13)
-		actor_sprite(int(effect["kind"]),Rect2(p.round()-Vector2(13,25),Vector2(26,28)),2,
+		actor_sprite(int(effect["kind"]),Rect2(p.round()-Vector2(16,26),Vector2(32,28)),5,
 			-1 if float(effect["dir"])<0 else 1, Color(1.0,0.84,0.56,1.0-age))
 		for j in range(4):
 			var q = (Vector2(effect["p"])-Vector2(0,10)+Vector2.from_angle(j*PI/2+0.4)*(3+age*15)).round()
