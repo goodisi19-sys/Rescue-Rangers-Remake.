@@ -7,7 +7,7 @@ Private source: exact user-provided 262160-byte Europe ROM, SHA-256
 Nestopia host core obtained from successful repository CI artifact 16409170719;
 revision 42058b8d0dd3f1cad84dce3ada9cc42724b57e69, archive checksums verified.
 
-The new SoundRom.java harness installs 115 bytes at verified FF padding FEF0,
+The SoundRom.java harness installs 135 bytes at verified FF padding FEF0,
 changes only the reset vector of an in-memory copy, initializes the stock MMC1
 mapping, calls the original command dispatcher CE20, and executes the original
 bank-6 sound update at 8000 once per VBlank. The source cartridge is not modified.
@@ -38,7 +38,25 @@ The nine distinct stage cues continued producing sound throughout the
 establish actual sound-driver output, not perceptual comparison on Android
 or proof of perfectly gapless looping. Android AudioTrack delivery, JNI
 launch, pause timing and device stability still require device QA.
-Original sound effects in the new Godot gameplay are not yet mapped.
+A private sound-driver harness supports the verified original landing effect.
+It takes a single virtual NES A input for one frame, queues command $72 through
+the stock driver's $F0 effect slot, and keeps the current music latch. The
+classic emulator continues to handle its own sound effects.
+
+Two controlled original jumps returned to floor height on frames 738 and 761.
+In each case the stock effect slot reported $72 one frame before the return
+and $F2 on the return. The no-jump control retained $83 at those frames.
+On the pinned PAL core, two virtual A pulses at frames 80 and 105 changed
+PCM starting at each corresponding frame for music commands $03 and $07.
+The music latch retained its selected cue throughout both runs.
+
+Call `MusicSession.playEffect("land")` from the Godot Android bridge on the
+gameplay transition from airborne to grounded. It returns false for unmapped
+events or an inactive session. The worker combines repeated requests before
+its next sound update and keeps pending requests during session startup.
+The campaign trigger and Android device playback still require validation.
+Jump onset, crate, enemy and player hit, and pickup effects still need
+independent command mappings.
 
 ## Native campaign and classic integration
 

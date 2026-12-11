@@ -6,9 +6,12 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import java.io.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Original PAL sound-driver playback, separate from the classic Activity process. */
 public final class MusicSession {
+    private static final int PAL_STARTUP_FRAMES = 8;
+    private static final int VIRTUAL_NES_A = 1 << 8;
     private static Worker worker;
     private static volatile String lastError="";
     private MusicSession() {}
@@ -39,9 +42,17 @@ public final class MusicSession {
         return true;
     }
     public static synchronized boolean isPlaying(){return worker!=null&&worker.isAlive()&&worker.running;}
+
+    /** Queue the verified stock landing effect on the currently playing session. */
+    public static synchronized boolean playEffect(String event) {
+        if (!"land".equals(event) || !isPlaying()) return false;
+        worker.landingPending.set(true);
+        return true;
+    }
     public static String error(){return lastError;}
     private static final class Worker extends Thread {
         volatile boolean running=true;
+        final AtomicBoolean landingPending = new AtomicBoolean();
         final String dir;
         final byte[] image;
         final int cue;
@@ -63,8 +74,12 @@ public final class MusicSession {
                 int[] pixels=new int[256*240];
                 short[] pcm=new short[16384];
                 long next=System.nanoTime();
+                int startupFrames = PAL_STARTUP_FRAMES;
                 while(running){
-                    int count=MainActivity.step(0,0,pixels,pcm);
+                    int effectInput = 0;
+                    if (startupFrames > 0) startupFrames--;
+                    else if (landingPending.getAndSet(false)) effectInput = VIRTUAL_NES_A;
+                    int count=MainActivity.step(effectInput,0,pixels,pcm);
                     int off=0;
                     while(running&&off<count){
                         int n=track.write(pcm,off,count-off,AudioTrack.WRITE_NON_BLOCKING);
