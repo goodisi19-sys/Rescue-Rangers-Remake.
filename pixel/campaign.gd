@@ -1,0 +1,1045 @@
+extends Node2D
+# Native pixel campaign. Gameplay coordinates are authored 16-pixel cells,
+# rendering is 2x nearest-neighbour; no emulator or ROM runs in the app.
+const Data = preload("res://pixel/campaign_data.gd")
+const OriginalHero = preload("res://pixel/original_hero.gd")
+const ROOM_ART = [
+	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
+	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
+const OBJECT_ART = preload("res://pixel/art/objects.svg")
+const VIEW_W = 480.0
+const WORLD_H = 240.0
+const CELL = 16
+const SPEED = 96.0
+const GRAVITY = 760.0
+const JUMP = -286.0
+const SAVE_PATH = "user://golden_move.cfg"
+const CONTROLS_PATH = "user://golden_move_controls.cfg"
+const DEFAULT_BUTTONS = [Vector2(70,473), Vector2(158,473), Vector2(890,450), Vector2(790,480), Vector2(690,413), Vector2(690,500)]
+const ACTOR_ROOMS = [[0,1,3],[2,5],[2,6],[1,3,7],[3,5],[1,2,6],[2,6],[2,1,3,7],[1,3,5],[1,3,5],[2,5,7],[1,7,2]]
+const BOSS_ROOMS = {2:8,5:8,8:7,11:8}
+const BOSS_NAMES = {"mole":"Крот","mepps":"Меппс","robo_cat":"Робо-кот","fat_cat":"Толстопуз"}
+const BOSS_SPRITES = {"mole":4,"mepps":5,"robo_cat":6,"fat_cat":7}
+var data: Dictionary = Data.load_data()
+var hero_texture: ImageTexture
+var font: Font
+var stage_index = 0
+var level: Dictionary = {}
+var rooms: Array = []
+var bonus_id = ""
+var main_snapshot: Dictionary = {}
+var blocks: Array[Rect2] = []
+var ledges: Array[Rect2] = []
+var pits: Array[Rect2] = []
+var crates: Array[Dictionary] = []
+var enemies: Array[Dictionary] = []
+var bonuses: Array[Vector2] = []
+var doors: Array[Dictionary] = []
+var checkpoints: Array[Vector2] = []
+var exits: Array[Vector2] = []
+var mechanisms: Array[Dictionary] = []
+var boss: Dictionary = {}
+var gate_x = INF
+var world_width = 256.0
+var pos = Vector2(24,208)
+var velocity = Vector2.ZERO
+var checkpoint = Vector2(24,208)
+var grounded = false
+var facing = 1
+var coyote = 0.0
+var jump_buffer = 0.0
+var hp = 3
+var lives = 3
+var score = 0
+var immunity = 0.0
+var carrying = false
+var cover = false
+var dale = false
+var camera_x = 0.0
+var elapsed = 0.0
+var prev_jump = false
+var prev_action = false
+var prev_up = false
+var menu = true
+var finished = false
+var editing = false
+var buttons: Array = DEFAULT_BUTTONS.duplicate()
+var radii: Array = [39.0,39.0,40.0,40.0,28.0,28.0]
+var alphas: Array = [0.55,0.55,0.55,0.55,0.48,0.48]
+var selected_button = 0
+var fingers: Dictionary = {}
+var drag: Dictionary = {}
+var pad_active = false
+var saved_stage = 0
+var saved_score = 0
+var saved_lives = 3
+var has_save = false
+var checkpoint_flash = 0.0
+var message = ""
+var message_time = 0.0
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	font = ThemeDB.fallback_font
+	hero_texture = OriginalHero.texture()
+	load_controls()
+	read_progress()
+	load_stage(0)
+
+func read_progress() -> void:
+	var cfg = ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		saved_stage = clampi(int(cfg.get_value("campaign","stage",0)),0,11)
+		saved_score = maxi(0,int(cfg.get_value("campaign","score",0)))
+		saved_lives = clampi(int(cfg.get_value("campaign","lives",3)),1,9)
+		dale = bool(cfg.get_value("campaign","dale",false))
+		has_save = true
+
+func save_progress() -> void:
+	var cfg = ConfigFile.new()
+	cfg.set_value("campaign","stage",stage_index)
+	cfg.set_value("campaign","score",score)
+	cfg.set_value("campaign","lives",lives)
+	cfg.set_value("campaign","dale",dale)
+	cfg.save(SAVE_PATH)
+	has_save = true
+	saved_stage = stage_index
+	saved_score = score
+	saved_lives = lives
+
+func start_campaign(resume: bool) -> void:
+	menu = false
+	finished = false
+	score = saved_score if resume and has_save else 0
+	lives = saved_lives if resume and has_save else 3
+	hp = 3
+	main_snapshot.clear()
+	load_stage(saved_stage if resume and has_save else 0)
+	save_progress()
+
+func art_offset(index: int) -> int:
+	var result = 0
+	for i in range(index):
+		result += data["levels"][i]["screens"].size()
+	return result
+
+func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
+	stage_index = clampi(index,0,11)
+	level = data["levels"][stage_index]
+	bonus_id = optional_id
+	rooms = []
+	blocks = []
+	ledges = []
+	pits = []
+	crates = []
+	enemies = []
+	bonuses = []
+	doors = []
+	checkpoints = []
+	exits = []
+	mechanisms = []
+	boss = {}
+	gate_x = INF
+	elapsed = 0.0
+	velocity = Vector2.ZERO
+	grounded = false
+	carrying = false
+	cover = false
+	coyote = 0.0
+	jump_buffer = 0.0
+	prev_jump = false
+	prev_action = false
+	prev_up = false
+	immunity = 0.0
+	var spawn = Vector2(24,208)
+	var base = art_offset(stage_index)
+	var all_screens: Array = level["screens"]
+	for i in range(all_screens.size()):
+		var screen: Dictionary = all_screens[i]
+		var is_bonus = str(screen["role"]) == "bonus"
+		if (optional_id.is_empty() and is_bonus) or (not optional_id.is_empty() and str(screen["id"]) != optional_id):
+			continue
+		var offset = rooms.size() * 256
+		rooms.append({"screen":screen,"art":base+i,"offset":offset,"original_index":i})
+		var rows: Array = screen["rows"]
+		for y in range(rows.size()):
+			var row = str(rows[y])
+			for x in range(row.length()):
+				var cell = row.substr(x,1)
+				var tile = Vector2(offset+x*16,y*16)
+				var foot = tile + Vector2(8,16)
+				match cell:
+					"#": blocks.append(Rect2(tile,Vector2(16,16)))
+					"=": ledges.append(Rect2(tile,Vector2(16,6)))
+					"~": pits.append(Rect2(tile,Vector2(16,16)))
+					"P": spawn = foot
+					"b": crates.append({"p":foot-Vector2(0,7),"v":Vector2.ZERO,"thrown":false})
+					"e": enemies.append({"p":foot,"home":foot,"dir":-1,"kind":(stage_index+x+y)%4,"phase":float(x)*0.43})
+					"*": bonuses.append(tile+Vector2(8,8))
+					"C": checkpoints.append(foot)
+					"D":
+						doors.append({"p":foot,"room":str(screen["id"])})
+						if is_bonus:
+							spawn = foot + Vector2(15,0)
+					"X": exits.append(foot)
+	world_width = float(maxi(1,rooms.size())*256)
+	if optional_id.is_empty():
+		load_mechanisms()
+		load_boss()
+	pos = spawn_override if spawn_override.x >= 0 else spawn
+	checkpoint = pos
+	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
+	queue_redraw()
+
+func surface_at(x: float, y: float) -> float:
+	var best = 232.0
+	for b in blocks:
+		if x >= b.position.x and x < b.end.x and b.position.y >= y-2:
+			best = minf(best,b.position.y)
+	for b in ledges:
+		if x >= b.position.x and x < b.end.x and b.position.y >= y-2:
+			best = minf(best,b.position.y)
+	return best
+
+func load_mechanisms() -> void:
+	var records: Array = data["actors"]["stages"].get(str(level["stage"]),[])
+	for i in range(records.size()):
+		var rec: Dictionary = records[i]
+		var room_no = mini(int(ACTOR_ROOMS[stage_index][i]),rooms.size()-1)
+		var c: Array = rec["cell"]
+		var params: Array = rec["params"]
+		var kind = str(rec["behavior"])
+		var origin = Vector2(room_no*256+float(c[0])*16,float(c[1])*16)
+		var size = Vector2(16,16)
+		var top = surface_at(origin.x+8,origin.y)
+		match kind:
+			"moving_platform":
+				size = Vector2(32,6)
+				origin.y = minf(origin.y,top-12)
+			"conveyor":
+				size = Vector2(48,6)
+				origin.y = top-6
+			"wind_gust": size = Vector2(48,64)
+			"press": size = Vector2(20,40)
+			"rising_water":
+				size = Vector2(48,18)
+				origin.y = minf(top-18,204)
+			"magnetic_crane":
+				size = Vector2(24,16)
+				origin.y = minf(origin.y,156)
+			"gear":
+				size = Vector2(20,20)
+				origin.y = minf(origin.y,top-20)
+			_:
+				origin.y = minf(origin.y,top-16)
+		mechanisms.append({"kind":kind,"base":origin,"rect":Rect2(origin,size),"params":params,"active":false,"warning":false,"index":i})
+	# Place the belt on solid floor, not under it; every rect is also visible.
+	if stage_index == 0:
+		# Additional decorative and usable lift in the mixing room.
+		mechanisms.append({"kind":"moving_platform","base":Vector2(5*256+192,166),"rect":Rect2(5*256+192,166,32,6),"params":[1,0,24],"active":true,"warning":false,"index":4})
+
+func load_boss() -> void:
+	var rec: Dictionary = data["actors"]["bosses"].get(str(level["stage"]),{})
+	if rec.is_empty():
+		return
+	var room_no = int(BOSS_ROOMS.get(stage_index,rooms.size()-2))
+	var arena_left = float(room_no*256)
+	var x = arena_left+float(rec["cell"][0])*16+8
+	var foot = surface_at(x,float(rec["cell"][1])*16)
+	if foot >= 232:
+		foot = 208
+	var p = Vector2(x,foot)
+	boss = {"kind":str(rec["boss"]),"hp":int(rec["hp"]),"max_hp":int(rec["hp"]),"home":p,"p":p,"arena":arena_left,"timer":0.0,"stun":0.0,"ammo":0.0,"vulnerable":false,"active":false,"visible":true,"attack":false,"phases":rec["phases"],"phase_time":0.0}
+	gate_x = arena_left+248
+
+func body(p: Vector2) -> Rect2:
+	return Rect2(p-Vector2(6,21),Vector2(12,21))
+
+func move_h(amount: float) -> void:
+	if absf(amount) < 0.0001:
+		return
+	pos.x += amount
+	for b in blocks:
+		if body(pos).intersects(b):
+			pos.x = b.position.x-6 if amount > 0 else b.end.x+6
+			velocity.x = 0
+	var right_bound = world_width-7
+	if not boss.is_empty() and int(boss["hp"])>0:
+		right_bound = minf(right_bound,gate_x-7)
+	pos.x = clampf(pos.x,7,right_bound)
+
+func move_v(amount: float) -> void:
+	var old = pos.y
+	var target = pos.y+amount
+	grounded = false
+	if amount >= 0:
+		var land = INF
+		for b in blocks:
+			if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+				land = minf(land,b.position.y)
+		for b in ledges:
+			if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+				land = minf(land,b.position.y)
+		for m in mechanisms:
+			if m["kind"] == "moving_platform":
+				var b: Rect2 = m["rect"]
+				if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+					land = minf(land,b.position.y)
+		if land < INF:
+			target = land
+			velocity.y = 0
+			grounded = true
+	else:
+		var limit = -INF
+		for b in blocks:
+			if pos.x+6>b.position.x and pos.x-6<b.end.x and old-21>=b.end.y-0.1 and target-21<=b.end.y:
+				limit = maxf(limit,b.end.y+21)
+		if limit > -INF:
+			target = limit
+			velocity.y = 0
+	pos.y = target
+
+func tick_mechanisms(dt: float) -> void:
+	for m in mechanisms:
+		var old_rect: Rect2 = m["rect"]
+		var r = old_rect
+		var origin: Vector2 = m["base"]
+		var params: Array = m["params"]
+		var kind = str(m["kind"])
+		var n = int(m["index"])
+		var cycle = fposmod(elapsed+float(n)*0.21,2.4)
+		m["warning"] = cycle > 0.65 and cycle < 1.05
+		m["active"] = cycle >= 1.05 and cycle < 1.72
+		match kind:
+			"moving_platform":
+				var distance = clampf(float(params[2]),14,34)
+				var shift = sin(elapsed*1.35+float(n)*0.33)*distance
+				r.position = origin + (Vector2(0,shift) if int(params[0])==1 else Vector2(shift,0))
+				if grounded and absf(pos.y-old_rect.position.y)<1.5 and pos.x+5>old_rect.position.x and pos.x-5<old_rect.end.x:
+					var delta = r.position-old_rect.position
+					move_h(delta.x)
+					if absf(delta.y)>0.001:
+						move_v(delta.y)
+					# Keep feet on the new top when the ceiling did not stop the carry.
+					if absf(pos.y-r.position.y)<2:
+						pos.y = r.position.y
+						grounded = true
+				m["active"] = true
+			"conveyor":
+				m["active"] = true
+				if grounded and pos.x+5>r.position.x and pos.x-5<r.end.x and absf(pos.y-r.end.y)<2:
+					move_h((1.0 if int(params[0])==0 else -1.0)*float(params[1])*12.0*dt)
+			"wind_gust":
+				if m["active"] and body(pos).intersects(r):
+					move_h((1.0 if int(params[2])==0 else -1.0)*45*dt)
+			"press":
+				r.position.y = origin.y-32.0+(32.0 if m["active"] else 0.0)
+			"rising_water":
+				r.position.y = origin.y+sin(elapsed*1.6)*11
+				m["active"] = true
+			"magnetic_crane":
+				r.position.x = origin.x+sin(elapsed*1.7)*25
+				r.position.y = origin.y+absf(sin(elapsed*1.7))*25
+				m["active"] = true
+			"gear":
+				r.position.x = origin.x+sin(elapsed*1.4)*12
+				m["active"] = true
+		m["rect"] = r
+
+func damage(fall: bool = false) -> void:
+	if not fall and (immunity>0 or cover):
+		return
+	hp -= 1
+	immunity = 1.25
+	if hp <= 0:
+		lives -= 1
+		hp = 3
+		fall = true
+		if lives <= 0:
+			lives = 3
+			load_stage(stage_index)
+			immunity = 1.25
+			show_message("Попробуй ещё раз")
+			return
+	if fall:
+		pos = checkpoint
+		velocity = Vector2.ZERO
+		carrying = false
+		grounded = false
+	else:
+		velocity = Vector2(-facing*112,-150)
+
+func show_message(s: String) -> void:
+	message = s
+	message_time = 2.0
+
+func use_crate(up: bool) -> void:
+	if carrying:
+		var v = Vector2(0,-270) if up else Vector2(facing*208,-58)
+		var p = pos + (Vector2(0,-32) if up else Vector2(facing*14,-15))
+		crates.append({"p":p,"v":v,"thrown":true})
+		carrying = false
+		return
+	for i in range(crates.size()):
+		if not bool(crates[i]["thrown"]) and pos.distance_to(Vector2(crates[i]["p"])+Vector2(0,7)) < 30:
+			crates.remove_at(i)
+			carrying = true
+			return
+
+func support_near(p: Vector2) -> bool:
+	for b in blocks:
+		if p.x>=b.position.x and p.x<b.end.x and absf(p.y-b.position.y)<2:
+			return true
+	for b in ledges:
+		if p.x>=b.position.x and p.x<b.end.x and absf(p.y-b.position.y)<2:
+			return true
+	return false
+
+func tick_enemies(dt: float) -> void:
+	for e in enemies:
+		var p: Vector2 = e["p"]
+		var home: Vector2 = e["home"]
+		if absf(p.x-pos.x)>VIEW_W+40:
+			continue
+		var step = float(e["dir"])*(30.0+float(e["kind"])*4)*dt
+		var nx = p.x+step
+		if absf(nx-home.x)>26 or (int(e["kind"])!=3 and not support_near(Vector2(nx,p.y))):
+			e["dir"] = -int(e["dir"])
+		else:
+			p.x = nx
+		if int(e["kind"])==3:
+			p.y = home.y+sin(elapsed*3+float(e["phase"]))*7
+		e["p"] = p
+		if body(pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
+			damage()
+
+func boss_bounds() -> Rect2:
+	var p: Vector2 = boss.get("p",Vector2.ZERO)
+	return Rect2(p-Vector2(19,38),Vector2(38,38))
+
+func tick_boss(dt: float) -> void:
+	if boss.is_empty() or int(boss["hp"])<=0:
+		return
+	var arena = float(boss["arena"])
+	if pos.x < arena-20:
+		return
+	boss["active"] = true
+	boss["timer"] = float(boss["timer"])+dt
+	boss["stun"] = maxf(0,float(boss["stun"])-dt)
+	boss["ammo"] = float(boss["ammo"])+dt
+	var phase_index = 1 if int(boss["hp"])*2<=int(boss["max_hp"]) else 0
+	var phase: Dictionary = boss["phases"][phase_index]
+	var duration = maxf(1.0,float(phase["duration"])/48.0)
+	var u = fposmod(float(boss["timer"]),duration)/duration
+	boss["phase_time"] = u
+	boss["vulnerable"] = u>=0.58 or float(boss["stun"])>0
+	boss["attack"] = u>=0.25 and u<0.58
+	var home: Vector2 = boss["home"]
+	var p = home
+	var kind = str(boss["kind"])
+	match kind:
+		"mole":
+			p.x = home.x+sin(floor(float(boss["timer"])/duration)*1.8)*36
+			p.y = home.y+18*(1.0-clampf((u-0.12)*7,0,1))
+		"mepps":
+			p.x = home.x+sin(u*TAU)*37
+			if u>0.18 and u<0.63:
+				p.y -= sin((u-0.18)/0.45*PI)*41
+		"robo_cat":
+			if u>0.22 and u<0.58:
+				p.x = home.x+lerpf(-51,51,(u-0.22)/0.36)
+			elif u>=0.58:
+				p.x = home.x+51*(1.0-(u-0.58)/0.42)
+		"fat_cat":
+			if u>0.15 and u<0.52:
+				p.y -= sin((u-0.15)/0.37*PI)*38
+	boss["p"] = p
+	if body(pos).intersects(boss_bounds()) and not (kind=="mole" and u<0.12):
+		damage()
+	if kind=="fat_cat" and u>=0.52 and u<0.82:
+		var wave_distance = (u-0.52)*250
+		for side in [-1,1]:
+			var wave = Rect2(home+Vector2(side*wave_distance-8,-10),Vector2(16,10))
+			if body(pos).intersects(wave):
+				damage()
+	# Always make throwable ammunition available; no soft lock after missed throws.
+	if float(boss["ammo"])>2.5:
+		boss["ammo"] = 0.0
+		var nearby = 0
+		for c in crates:
+			if Vector2(c["p"]).x >= arena and Vector2(c["p"]).x <= arena+256:
+				nearby += 1
+		if nearby < 2:
+			var x = arena+30
+			crates.append({"p":Vector2(x,surface_at(x,100)-7),"v":Vector2.ZERO,"thrown":false})
+
+func tick_crates(dt: float) -> void:
+	for i in range(crates.size()-1,-1,-1):
+		var c = crates[i]
+		if not bool(c["thrown"]):
+			continue
+		var p: Vector2 = c["p"]
+		var v: Vector2 = c["v"]
+		v.y += GRAVITY*dt
+		p += v*dt
+		var hit = false
+		for j in range(enemies.size()-1,-1,-1):
+			if Rect2(p-Vector2(6,6),Vector2(12,12)).intersects(Rect2(Vector2(enemies[j]["p"])-Vector2(9,18),Vector2(18,18))):
+				enemies.remove_at(j)
+				score += 100
+				hit = true
+				break
+		if not hit and not boss.is_empty() and bool(boss["active"]) and int(boss["hp"])>0 and Rect2(p-Vector2(6,6),Vector2(12,12)).intersects(boss_bounds()):
+			if bool(boss["vulnerable"]) and float(boss["stun"])<=0:
+				boss["hp"] = int(boss["hp"])-1
+				boss["stun"] = 0.35
+				score += 250
+				if int(boss["hp"])<=0:
+					score += 1000
+					show_message("Победа! Путь открыт.")
+			hit = true
+		if not hit:
+			for b in blocks:
+				if b.intersects(Rect2(p-Vector2(6,6),Vector2(12,12))):
+					hit = true
+					break
+		if hit or p.y>260 or p.x<0 or p.x>world_width:
+			crates.remove_at(i)
+		else:
+			c["p"] = p
+			c["v"] = v
+
+func enter_door() -> void:
+	for d in doors:
+		if pos.distance_to(Vector2(d["p"]))>25:
+			continue
+		if not bonus_id.is_empty() and not main_snapshot.is_empty():
+			var s = main_snapshot.duplicate(true)
+			main_snapshot.clear()
+			load_stage(stage_index,"",s["pos"])
+			enemies.assign(s["enemies"])
+			crates.assign(s["crates"])
+			bonuses.assign(s["bonuses"])
+			checkpoint = s["checkpoint"]
+			boss = s["boss"]
+			elapsed = float(s["elapsed"])
+			carrying = bool(s["carrying"])
+			immunity = 0.8
+			show_message("Возвращение")
+			return
+		for link in level["links"]:
+			if str(link["from"])==str(d["room"]) and str(link["type"])=="optional":
+				main_snapshot = {"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
+				load_stage(stage_index,str(link["to"]))
+				show_message("Секретная комната")
+				return
+
+func next_stage() -> void:
+	if stage_index==11:
+		finished = true
+		score += 1000
+		return
+	hp = mini(3,hp+1)
+	main_snapshot.clear()
+	load_stage(stage_index+1)
+	save_progress()
+	show_message(str(level["title"]))
+
+func tick_markers(up_edge: bool) -> bool:
+	for i in range(bonuses.size()-1,-1,-1):
+		if body(pos).grow(4).has_point(bonuses[i]):
+			score += 50
+			bonuses.remove_at(i)
+	for p in checkpoints:
+		if grounded and pos.distance_to(p)<18 and checkpoint.distance_to(p)>3:
+			checkpoint = p
+			checkpoint_flash = 1.0
+			hp = mini(3,hp+1)
+			show_message("Контрольная точка")
+	if up_edge:
+		var old_bonus = bonus_id
+		enter_door()
+		if old_bonus != bonus_id:
+			return true
+	if bonus_id.is_empty() and (boss.is_empty() or int(boss["hp"])<=0):
+		for p in exits:
+			if pos.distance_to(p)<24 and (grounded or up_edge):
+				next_stage()
+				return true
+	return false
+
+func down(i: int) -> bool:
+	for p in fingers.values():
+		if Vector2(p).distance_to(Vector2(buttons[i]))<=float(radii[i])+8:
+			return true
+	return false
+
+func read_input() -> Array:
+	var left = down(0) or Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A)
+	var right = down(1) or Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D)
+	var jump = down(2) or Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_Z)
+	var action = down(3) or Input.is_physical_key_pressed(KEY_X)
+	var up = down(4) or Input.is_physical_key_pressed(KEY_UP)
+	var crouch = down(5) or Input.is_physical_key_pressed(KEY_DOWN)
+	var pads = Input.get_connected_joypads()
+	if pads.size()>0:
+		var p = pads[0]
+		var ax = Input.get_joy_axis(p,JOY_AXIS_LEFT_X)
+		var ay = Input.get_joy_axis(p,JOY_AXIS_LEFT_Y)
+		var pl = ax < -0.25 or Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_LEFT)
+		var pr = ax > 0.25 or Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_RIGHT)
+		var pj = Input.is_joy_button_pressed(p,JOY_BUTTON_A)
+		var pa = Input.is_joy_button_pressed(p,JOY_BUTTON_X)
+		var pu = ay < -0.5 or Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_UP)
+		var pd = ay > 0.5 or Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_DOWN)
+		pad_active = pad_active or pl or pr or pj or pa or pu or pd
+		left = left or pl
+		right = right or pr
+		jump = jump or pj
+		action = action or pa
+		up = up or pu
+		crouch = crouch or pd
+	else:
+		pad_active = false
+	return [left,right,jump,action,up,crouch]
+
+# Separable deterministic gameplay step used by controller-driven CI tests.
+func tick(dt: float, controls: Array) -> void:
+	if menu or editing or finished:
+		return
+	elapsed += dt
+	immunity = maxf(0,immunity-dt)
+	checkpoint_flash = maxf(0,checkpoint_flash-dt)
+	message_time = maxf(0,message_time-dt)
+	tick_mechanisms(dt)
+	var direction = int(bool(controls[1]))-int(bool(controls[0]))
+	var jump = bool(controls[2])
+	var action = bool(controls[3])
+	var up = bool(controls[4])
+	var crouch = bool(controls[5])
+	cover = carrying and grounded and crouch
+	if direction!=0:
+		facing = direction
+	velocity.x = move_toward(velocity.x,float(0 if cover else direction)*SPEED,650*dt)
+	coyote = 0.095 if grounded else maxf(0,coyote-dt)
+	jump_buffer = 0.11 if jump and not prev_jump else maxf(0,jump_buffer-dt)
+	if jump_buffer>0 and coyote>0 and not cover:
+		velocity.y = JUMP
+		jump_buffer = 0.0
+		coyote = 0.0
+		grounded = false
+	if not jump and prev_jump and velocity.y < -115:
+		velocity.y = -115
+	velocity.y += GRAVITY*dt
+	move_h(velocity.x*dt)
+	move_v(velocity.y*dt)
+	if action and not prev_action:
+		use_crate(up)
+	prev_action = action
+	prev_jump = jump
+	var up_edge = up and not prev_up
+	prev_up = up
+	if pos.y>245:
+		damage(true)
+		return
+	for p in pits:
+		if body(pos).intersects(p) and pos.y>=p.position.y+3:
+			damage(true)
+			return
+	for m in mechanisms:
+		if bool(m["active"]) and m["kind"] not in ["moving_platform","conveyor","wind_gust"] and body(pos).intersects(m["rect"]):
+			damage()
+	tick_enemies(dt)
+	tick_boss(dt)
+	tick_crates(dt)
+	if tick_markers(up_edge):
+		return
+	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
+
+func _physics_process(dt: float) -> void:
+	tick(dt,read_input())
+	queue_redraw()
+
+func load_controls() -> void:
+	var cfg = ConfigFile.new()
+	if cfg.load(CONTROLS_PATH)!=OK:
+		return
+	for i in range(6):
+		var value = cfg.get_value("button",str(i),[])
+		if value is Array and value.size()==3 and value[0] is Vector2:
+			buttons[i] = Vector2(value[0]).clamp(Vector2(30,140),Vector2(930,510))
+			radii[i] = clampf(float(value[1]),22,65)
+			alphas[i] = clampf(float(value[2]),0.2,0.9)
+
+func save_controls() -> void:
+	var cfg = ConfigFile.new()
+	for i in range(6):
+		cfg.set_value("button",str(i),[buttons[i],radii[i],alphas[i]])
+	cfg.save(CONTROLS_PATH)
+
+func reset_controls() -> void:
+	buttons = DEFAULT_BUTTONS.duplicate()
+	radii = [39.0,39.0,40.0,40.0,28.0,28.0]
+	alphas = [0.55,0.55,0.55,0.55,0.48,0.48]
+	save_controls()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		fingers.clear()
+		drag.clear()
+		prev_jump = false
+		prev_action = false
+		prev_up = false
+
+func ui_click(p: Vector2) -> bool:
+	if menu or finished:
+		if Rect2(300,215,360,56).has_point(p):
+			start_campaign(false)
+		elif Rect2(300,286,360,56).has_point(p) and has_save:
+			start_campaign(true)
+		elif Rect2(300,357,360,56).has_point(p):
+			dale = not dale
+		return true
+	if Rect2(870,7,84,46).has_point(p):
+		editing = not editing
+		fingers.clear()
+		drag.clear()
+		save_controls()
+		return true
+	if editing:
+		if Rect2(287,68,64,43).has_point(p):
+			radii[selected_button] = maxf(22,float(radii[selected_button])-4)
+		elif Rect2(358,68,64,43).has_point(p):
+			radii[selected_button] = minf(65,float(radii[selected_button])+4)
+		elif Rect2(429,68,125,43).has_point(p):
+			alphas[selected_button] = 0.2 if float(alphas[selected_button])>=0.85 else minf(0.9,float(alphas[selected_button])+0.15)
+		elif Rect2(561,68,116,43).has_point(p):
+			reset_controls()
+		else:
+			return false
+		save_controls()
+		return true
+	if Rect2(820,7,44,46).has_point(p):
+		menu = true
+		fingers.clear()
+		return true
+	return false
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			menu = not menu
+			fingers.clear()
+		elif menu and event.keycode == KEY_ENTER:
+			start_campaign(has_save)
+		elif menu and event.keycode == KEY_C:
+			dale = not dale
+	if event is InputEventJoypadButton and event.pressed and menu:
+		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
+			start_campaign(has_save)
+		elif event.button_index == JOY_BUTTON_X:
+			dale = not dale
+	if event is InputEventScreenTouch:
+		var p = event.position
+		if not event.pressed:
+			fingers.erase(event.index)
+			drag.erase(event.index)
+			if editing:
+				save_controls()
+			return
+		pad_active = false
+		if ui_click(p):
+			return
+		if editing:
+			for i in range(6):
+				if p.distance_to(Vector2(buttons[i]))<=float(radii[i])+12:
+					selected_button = i
+					drag[event.index] = i
+					break
+		else:
+			fingers[event.index] = p
+	elif event is InputEventScreenDrag:
+		if editing and drag.has(event.index):
+			buttons[int(drag[event.index])] = event.position.clamp(Vector2(30,140),Vector2(930,510))
+		elif fingers.has(event.index):
+			fingers[event.index] = event.position
+	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		if menu or finished:
+			ui_click(event.position)
+
+func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
+	draw_texture_rect_region(OBJECT_ART,destination,Rect2(id*48,0,48,48),tint)
+
+func px(r: Rect2, c: String) -> void:
+	draw_rect(r,Color(c))
+
+func flame(p: Vector2, width: int, seed: int) -> void:
+	for i in range(0,width,5):
+		var h = 3+int(absf(sin(elapsed*8+float(i+seed)*0.91))*8)
+		px(Rect2(p+Vector2(i,-h),Vector2(4,h)),"#9f4c38")
+		px(Rect2(p+Vector2(i+1,-h+2),Vector2(2,maxi(2,h-2))),"#e38c43")
+		px(Rect2(p+Vector2(i+1,-2),Vector2(2,2)),"#f7c96a")
+
+func fan_anim(center: Vector2, radius: float, seed: int) -> void:
+	var angle = elapsed*3.1+float(seed)
+	for j in range(4):
+		var a = angle+float(j)*PI/2
+		for n in range(4, int(radius)-4, 3):
+			var p = (center+Vector2(cos(a),sin(a))*float(n)).round()
+			px(Rect2(p-Vector2(3,3),Vector2(7,7)),"#887769")
+			px(Rect2(p-Vector2(2,2),Vector2(4,4)),"#b09a7d")
+	px(Rect2(center-Vector2(3,3),Vector2(7,7)),"#493c40")
+	px(Rect2(center-Vector2(2,2),Vector2(3,3)),"#d1ae77")
+
+func draw_decor(room: Dictionary) -> void:
+	var x = float(room["offset"])
+	var i = int(room["original_index"])
+	if stage_index == 0:
+		match i:
+			3:
+				flame(Vector2(x+31,160),70,0)
+				flame(Vector2(x+154,160),70,4)
+			4: flame(Vector2(x+103,159),42,7)
+			5:
+				for mx in [19.0,164.0]:
+					var swing = roundf(sin(elapsed*6)*4)
+					px(Rect2(x+mx+32+swing,110,3,25),"#b9a284")
+					px(Rect2(x+mx+25+swing,132,17,3),"#b9a284")
+					px(Rect2(x+mx+22,144,26,2),"#c9ac75")
+			6:
+				fan_anim(Vector2(x+63,80),30,0)
+				fan_anim(Vector2(x+192,80),30,3)
+	# Moving set dressing for the other environments, away from collision surfaces.
+	if stage_index in [6,7,9]:
+		fan_anim(Vector2(x+44,100),19,i)
+	if stage_index in [3,10]:
+		fan_anim(Vector2(x+42,108 if stage_index==3 else 126),21,i)
+	if stage_index == 8:
+		for j in range(3):
+			var yy = 75+int(fposmod(elapsed*25+j*9,28))
+			px(Rect2(x+27+j*84,yy,5,3),"#73c6bb")
+	if stage_index == 11:
+		flame(Vector2(x+25,166),34,i)
+
+func draw_mechanism(m: Dictionary) -> void:
+	var r: Rect2 = m["rect"]
+	var p = r.position.round()
+	var kind = str(m["kind"])
+	match kind:
+		"moving_platform","conveyor":
+			px(Rect2(p,r.size),"#302b39")
+			px(Rect2(p+Vector2(0,1),Vector2(r.size.x,2)),"#dbaf71")
+			px(Rect2(p+Vector2(1,3),Vector2(r.size.x-2,2)),"#8a6c58")
+			var shift = int(elapsed*18)%8 if kind=="conveyor" else 0
+			for i in range(2,int(r.size.x)-2,8):
+				px(Rect2(p+Vector2((i+shift)%int(r.size.x),3),Vector2(3,2)),"#f4d5a0")
+		"steam_valve":
+			px(Rect2(p+Vector2(2,12),Vector2(12,4)),"#926247")
+			if bool(m["active"]):
+				var frame = int(elapsed*12)%2
+				px(Rect2(p+Vector2(2,3+frame),Vector2(12,11-frame)),"#8faeb6")
+				px(Rect2(p+Vector2(5,0),Vector2(8,14)),"#d5e0d3")
+				px(Rect2(p+Vector2(0,7),Vector2(16,5)),"#c0d2d2")
+				px(Rect2(p+Vector2(6,5),Vector2(5,5)),"#fff0cc")
+			elif bool(m["warning"]):
+				px(Rect2(p+Vector2(5,7),Vector2(6,4)),"#c6c6ae")
+				px(Rect2(p+Vector2(7,4),Vector2(4,3)),"#e8c98c")
+		"electric_trap":
+			px(Rect2(p+Vector2(0,12),Vector2(16,4)),"#6d717b")
+			if bool(m["active"]):
+				var dx = int(elapsed*16)%3
+				for i in range(0,12,3):
+					px(Rect2(p+Vector2(2+(i*3+dx)%10,i),Vector2(6,3)),"#79e5dc")
+				px(Rect2(p+Vector2(6,1),Vector2(3,12)),"#f3e99e")
+			elif bool(m["warning"]):
+				px(Rect2(p+Vector2(5,9),Vector2(6,3)),"#f7c66a")
+		"press":
+			px(Rect2(p+Vector2(6,-15),Vector2(8,19)),"#857b72")
+			px(Rect2(p,r.size),"#534a50" if not bool(m["active"]) else "#a87558")
+			px(Rect2(p+Vector2(1,1),Vector2(r.size.x-2,4)),"#d6b479")
+			for i in range(2,int(r.size.x)-1,6):
+				px(Rect2(p+Vector2(i,r.size.y-4),Vector2(3,3)),"#edcb79")
+		"gear":
+			fan_anim(p+r.size/2,11,int(m["index"]))
+			px(Rect2(p+Vector2(7,7),Vector2(6,6)),"#d2a475")
+		"magnetic_crane":
+			px(Rect2(p+Vector2(10,-48),Vector2(3,49)),"#8b7b68")
+			px(Rect2(p,r.size),"#674a49")
+			px(Rect2(p+Vector2(2,2),Vector2(20,5)),"#d1b27b")
+			px(Rect2(p+Vector2(2,12),Vector2(6,4)),"#e7c37a")
+			px(Rect2(p+Vector2(16,12),Vector2(6,4)),"#e7c37a")
+		"rising_water":
+			px(Rect2(p,r.size),"#397789")
+			for i in range(0,48,8):
+				px(Rect2(p+Vector2(i,1+int(absf(sin(elapsed*6+i)))*2),Vector2(6,2)),"#a4d5cd")
+		"wind_gust":
+			if bool(m["active"]) or bool(m["warning"]):
+				for j in range(4):
+					var xx = fposmod(elapsed*50+j*13,36)
+					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
+
+func draw_room(room: Dictionary) -> void:
+	var id = int(room["art"])
+	var local = id%32
+	var source = Rect2((local%8)*256, int(local/8)*240,256,240)
+	draw_texture_rect_region(ROOM_ART[int(id/32)],Rect2(float(room["offset"]),0,256,240),source)
+	draw_decor(room)
+
+func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
+	draw_string(font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)
+
+func draw_boss() -> void:
+	if boss.is_empty() or int(boss["hp"])<=0:
+		return
+	var p: Vector2 = boss["p"]
+	var kind = str(boss["kind"])
+	var u = float(boss["phase_time"])
+	if kind=="mole" and bool(boss["active"]) and u<0.12:
+		px(Rect2(p-Vector2(16,20),Vector2(32,6)),"#906448")
+	else:
+		var tint = Color("#fff1c0") if bool(boss["vulnerable"]) and int(elapsed*12)%2==0 else Color.WHITE
+		sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(25,46),Vector2(50,48)),tint)
+	if bool(boss["active"]):
+		for i in range(int(boss["max_hp"])):
+			px(Rect2(p.x-22+i*6,p.y-52,5,3),"#d9614e" if i<int(boss["hp"]) else "#453141")
+		if not bool(boss["vulnerable"]) and u<0.25:
+			px(Rect2(p.x-1,p.y-58,3,7),"#f4d16e")
+		if kind=="fat_cat" and u>=0.52 and u<0.82:
+			var home: Vector2 = boss["home"]
+			for side in [-1,1]:
+				var w = home+Vector2(side*(u-0.52)*250,-10)
+				px(Rect2(w-Vector2(8,0),Vector2(16,10)),"#bb5d43")
+				px(Rect2(w-Vector2(5,2),Vector2(10,4)),"#e9b05f")
+
+func draw_player() -> void:
+	if cover:
+		sprite(8,Rect2(pos.round()-Vector2(14,26),Vector2(28,28)))
+		return
+	if immunity>0 and int(elapsed*14)%2==1:
+		return
+	var frame = 0
+	if carrying:
+		frame = 4
+	elif not grounded:
+		frame = 2
+	elif absf(velocity.x)>12:
+		frame = [0,1,3,1][int(elapsed*12)%4]
+	var src = Rect2(frame*32,32 if dale else 0,32,32)
+	if hero_texture!=null:
+		if facing==1:
+			draw_texture_rect_region(hero_texture,Rect2(pos.round()-Vector2(16,32),Vector2(32,32)),src)
+		else:
+			draw_set_transform(Vector2((pos.x-camera_x)*2+world_left(),60+pos.y*2),0,Vector2(-2,2))
+			draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),src)
+			draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+	if carrying:
+		sprite(8,Rect2(pos.round()-Vector2(14,49),Vector2(28,28)))
+
+func world_left() -> float:
+	return maxf(0,(VIEW_W-world_width))
+
+func _draw() -> void:
+	if font==null:
+		return
+	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
+	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+	for room in rooms:
+		var x = float(room["offset"])
+		if x+256>=camera_x-2 and x<=camera_x+VIEW_W+2:
+			draw_room(room)
+	for p in pits:
+		if p.position.x>=camera_x-16 and p.position.x<camera_x+VIEW_W:
+			var x = p.position.x+int(fposmod(elapsed*22,8))
+			px(Rect2(x,p.position.y+2,7,2),"#80b8b2" if stage_index==3 else "#cf8753")
+	for m in mechanisms:
+		draw_mechanism(m)
+	for d in doors:
+		sprite(10,Rect2(Vector2(d["p"])-Vector2(16,31),Vector2(32,32)))
+	for p in checkpoints:
+		sprite(11,Rect2(p-Vector2(16,31),Vector2(32,32)),Color("#ffe3a3") if checkpoint.distance_to(p)<3 else Color.WHITE)
+	for p in exits:
+		var blocked = not boss.is_empty() and int(boss["hp"])>0
+		sprite(10,Rect2(p-Vector2(16,31),Vector2(32,32)),Color("#665963") if blocked else Color("#f9df98"))
+	if not boss.is_empty() and int(boss["hp"])>0:
+		for y in range(72,208,12):
+			px(Rect2(gate_x,y,5,11),"#9d7160")
+	for p in bonuses:
+		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(elapsed*4+p.x)*2)),Vector2(20,20)))
+	for e in enemies:
+		var p: Vector2 = e["p"]
+		var bob = int(elapsed*12)%2
+		sprite(int(e["kind"]),Rect2(p.round()-Vector2(13,25+bob),Vector2(26,28)))
+	for c in crates:
+		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
+	draw_boss()
+	draw_player()
+	draw_set_transform(Vector2.ZERO)
+	draw_hud()
+	if not pad_active or editing:
+		draw_controls()
+	if menu or finished:
+		draw_menu()
+
+func draw_hud() -> void:
+	px(Rect2(0,0,960,60),"#262331")
+	px(Rect2(0,56,960,4),"#a8774b")
+	for i in range(3):
+		var x = 14+i*30
+		var c = "#e36b58" if i<hp else "#57414c"
+		px(Rect2(x,19,10,10),c)
+		px(Rect2(x+12,19,10,10),c)
+		px(Rect2(x+3,28,16,6),c)
+		px(Rect2(x+7,34,8,5),c)
+	text_at(Vector2(110,36),"×%d  %06d"%[lives,score],22,Color("#f5d6a0"))
+	text_at(Vector2(270,25),str(level.get("stage",""))+"  "+str(level.get("title","")),20,Color("#f9e3b2"))
+	text_at(Vector2(270,46),"Дейл" if dale else "Чип",17,Color("#c1b6a4"))
+	var room_no = clampi(int(pos.x/256),0,maxi(0,rooms.size()-1))
+	if not rooms.is_empty():
+		text_at(Vector2(363,46),str(rooms[room_no]["screen"]["name"]),16,Color("#c1b6a4"))
+	px(Rect2(820,8,44,44),"#584755")
+	text_at(Vector2(832,37),"Ⅱ",22)
+	px(Rect2(870,8,84,44),"#65503f")
+	text_at(Vector2(876,37),"Кнопки",16)
+	if message_time>0 and not menu:
+		px(Rect2(220,70,520,32),"#352d3b")
+		text_at(Vector2(233,92),message,18,Color("#ffe3aa"))
+
+func draw_controls() -> void:
+	var labels = ["◀","▶","A","B","↑","↓"]
+	for i in range(6):
+		var p: Vector2 = buttons[i]
+		var r = float(radii[i])
+		var alpha = float(alphas[i])
+		var c = Color(0.15,0.12,0.20,alpha)
+		if down(i):
+			c = Color(0.68,0.40,0.23,alpha)
+		draw_circle(p,r,c)
+		draw_arc(p,r,0,TAU,32,Color(1,0.88,0.68,alpha),2,true)
+		if editing and selected_button==i:
+			draw_arc(p,r+4,0,TAU,32,Color("#f8ce81"),3,true)
+		var s = str(labels[i])
+		var n = int(r*0.75)
+		var w = font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
+		text_at(p+Vector2(-w/2,n*0.33),s,n,Color(1,0.96,0.83,0.93))
+	if editing:
+		px(Rect2(280,64,405,55),"#393141")
+		text_at(Vector2(309,100),"−",27)
+		text_at(Vector2(379,100),"+",27)
+		text_at(Vector2(439,99),"Прозр. %d%%"%int(float(alphas[selected_button])*100),17)
+		text_at(Vector2(578,99),"Сброс",19)
+		text_at(Vector2(260,143),"Перетащите кнопку. Повторно «Кнопки» — играть.",19)
+
+func draw_menu() -> void:
+	draw_rect(Rect2(0,0,960,540),Color(0.10,0.08,0.14,0.90))
+	text_at(Vector2(227,111),"CHIP ’N DALE",56,Color("#eec47c"))
+	text_at(Vector2(232,154),"RESCUE RANGERS 2",36,Color("#f8dfaf"))
+	text_at(Vector2(250,193),"Операция «Золотой ход»",31,Color("#dfad6d"))
+	if finished:
+		text_at(Vector2(316,202),"Кампания завершена!",24,Color("#f5d9a1"))
+	for i in range(3):
+		var y = 215+i*71
+		px(Rect2(300,y,360,56),"#6b4c42" if i!=1 or has_save else "#403543")
+		px(Rect2(300,y,360,3),"#d4a36a")
+		var title = ["Новая игра","Продолжить","Герой: "+("Дейл" if dale else "Чип")][i]
+		text_at(Vector2(330,y+37),title,25,Color("#f9e3b2"))
+	text_at(Vector2(303,463),"12 уровней • 4 босса • пиксельная кампания",17,Color("#c3ac99"))
