@@ -41,6 +41,10 @@ var checkpoints: Array[Vector2] = []
 var exits: Array[Vector2] = []
 var mechanisms: Array[Dictionary] = []
 var boss: Dictionary = {}
+var shots: Array[Dictionary] = []
+var reset_requested = false
+var pause_in_game = false
+var used_checkpoints: Dictionary = {}
 var gate_x = INF
 var world_width = 256.0
 var pos = Vector2(24,208)
@@ -117,6 +121,8 @@ func save_progress() -> void:
 func start_campaign(resume: bool) -> void:
 	menu = false
 	finished = false
+	pause_in_game = false
+	dialogue_lines.clear()
 	score = saved_score if resume and has_save else 0
 	lives = saved_lives if resume and has_save else 3
 	hp = 3
@@ -134,6 +140,9 @@ func art_offset(index: int) -> int:
 
 func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
 	stage_index = clampi(index,0,11)
+	reset_requested = false
+	shots.clear()
+	used_checkpoints.clear()
 	level = data["levels"][stage_index]
 	bonus_id = optional_id
 	shown_final_intro = false
@@ -184,7 +193,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 					"~": pits.append(Rect2(tile,Vector2(16,16)))
 					"P": spawn = foot
 					"b": crates.append({"p":foot-Vector2(0,7),"v":Vector2.ZERO,"thrown":false})
-					"e": enemies.append({"p":foot,"home":foot,"dir":-1,"kind":(stage_index+x+y)%4,"phase":float(x)*0.43})
+					"e": enemies.append({"p":foot,"home":foot,"dir":-1,"kind":(stage_index+x+y)%4,"phase":float(x)*0.43,"fire":1.0+float(x%3)*0.4,"warning":false})
 					"*": bonuses.append(tile+Vector2(8,8))
 					"C": checkpoints.append(foot)
 					"D":
@@ -193,8 +202,22 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 							spawn = foot + Vector2(15,0)
 					"X": exits.append(foot)
 	world_width = float(maxi(1,rooms.size())*256)
+	for e in enemies:
+		var p: Vector2 = e["p"]
+		var y = surface_at(p.x,p.y-2)
+		if y < 232:
+			p.y = y
+			e["p"] = p
+			e["home"] = p
+	for crate in crates:
+		var p: Vector2 = crate["p"]
+		var y = surface_at(p.x,p.y+5)
+		if y < 232:
+			p.y = y-7
+			crate["p"] = p
 	if optional_id.is_empty():
 		load_mechanisms()
+		load_marker_hazards()
 		load_boss()
 	pos = spawn_override if spawn_override.x >= 0 else spawn
 	checkpoint = pos
@@ -247,6 +270,36 @@ func load_mechanisms() -> void:
 	if stage_index == 0:
 		# Additional decorative and usable lift in the mixing room.
 		mechanisms.append({"kind":"moving_platform","base":Vector2(5*256+192,166),"rect":Rect2(5*256+192,166,32,6),"params":[1,0,24],"active":true,"warning":false,"index":4})
+
+# Turn authored warning markers into visible timed obstacles.
+func load_marker_hazards() -> void:
+	var types = ["steam_valve","electric_trap","wind_gust","steam_valve","electric_trap","wind_gust","press","press","electric_trap","gear","wind_gust","steam_valve"]
+	for room in rooms:
+		var rows: Array = room["screen"]["rows"]
+		for y in range(rows.size()):
+			var row = str(rows[y])
+			for x in range(row.length()):
+				if row.substr(x,1)!="!":
+					continue
+				var origin = Vector2(float(room["offset"])+x*16,y*16)
+				var duplicate = false
+				for m in mechanisms:
+					if Vector2(m["base"]).distance_to(origin)<32:
+						duplicate = true
+						break
+				if duplicate:
+					continue
+				var kind = str(types[stage_index])
+				var size = Vector2(16,16)
+				var params = [96,24,32]
+				if kind=="wind_gust":
+					size = Vector2(36,48)
+					params = [128,40,0]
+				elif kind=="gear":
+					size = Vector2(20,20)
+				elif kind=="press":
+					size = Vector2(20,24)
+				mechanisms.append({"kind":kind,"base":origin,"rect":Rect2(origin,size),"params":params,"active":false,"warning":false,"index":mechanisms.size()})
 
 func load_boss() -> void:
 	var rec: Dictionary = data["actors"]["bosses"].get(str(level["stage"]),{})
@@ -327,6 +380,8 @@ func tick_mechanisms(dt: float) -> void:
 				r.position = origin + (Vector2(0,shift) if int(params[0])==1 else Vector2(shift,0))
 				if grounded and absf(pos.y-old_rect.position.y)<1.5 and pos.x+5>old_rect.position.x and pos.x-5<old_rect.end.x:
 					var delta = r.position-old_rect.position
+					# Publish new rect before vertical sweep, or old top blocks downward carry.
+					m["rect"] = r
 					move_h(delta.x)
 					if absf(delta.y)>0.001:
 						move_v(delta.y)
@@ -366,12 +421,10 @@ func damage(fall: bool = false) -> void:
 		hp = 3
 		fall = true
 		if lives <= 0:
-			lives = 3
-			load_stage(stage_index)
-			immunity = 1.25
-			show_message("Попробуй ещё раз")
+			reset_requested = true
 			return
 	if fall:
+		shots.clear()
 		pos = checkpoint
 		velocity = Vector2.ZERO
 		carrying = false
@@ -405,13 +458,64 @@ func support_near(p: Vector2) -> bool:
 			return true
 	return false
 
+func add_shot(p: Vector2, v: Vector2, kind: String, life: float = 2.0) -> void:
+	if shots.size()<18:
+		shots.append({"p":p,"v":v,"kind":kind,"life":life})
+
+func tick_shots(dt: float) -> void:
+	for i in range(shots.size()-1,-1,-1):
+		if i>=shots.size():
+			continue
+		var shot: Dictionary = shots[i]
+		var p: Vector2 = shot["p"]
+		var v: Vector2 = shot["v"]
+		if str(shot["kind"]) in ["rock","bolt"]:
+			v.y += 230*dt
+		p += v*dt
+		shot["p"] = p
+		shot["v"] = v
+		shot["life"] = float(shot["life"])-dt
+		var hit = false
+		for b in blocks:
+			if b.has_point(p):
+				hit = true
+				break
+		if body(pos).grow(2).has_point(p):
+			shots.remove_at(i)
+			damage()
+			if reset_requested:
+				return
+			continue
+		if hit or float(shot["life"])<=0 or p.y>250 or p.y<0:
+			shots.remove_at(i)
+
 func tick_enemies(dt: float) -> void:
 	for e in enemies:
 		var p: Vector2 = e["p"]
 		var home: Vector2 = e["home"]
 		if absf(p.x-pos.x)>VIEW_W+40:
 			continue
-		var step = float(e["dir"])*(30.0+float(e["kind"])*4)*dt
+		var kind = int(e["kind"])
+		var distance = absf(p.x-pos.x)
+		e["fire"] = maxf(0,float(e.get("fire",1.0))-dt)
+		e["warning"] = false
+		var speed = 30.0+float(kind)*4
+		if kind==0 and distance<68 and absf(pos.y-p.y)<24:
+			e["dir"] = 1 if pos.x>p.x else -1
+			speed = 65.0
+		if kind in [1,2,3] and distance<124 and absf(pos.y-p.y)<65:
+			var cd = float(e["fire"])
+			e["warning"] = cd>0 and cd<0.33
+			if cd<=0:
+				var aim = signf(pos.x-p.x)
+				if kind==1:
+					add_shot(p-Vector2(0,13),Vector2(aim*82,-105),"bolt")
+				elif kind==2:
+					add_shot(p-Vector2(0,13),Vector2(aim*105,0),"spark")
+				else:
+					add_shot(p-Vector2(0,8),Vector2(aim*25,80),"spark")
+				e["fire"] = 2.3 if kind==2 else 2.8
+		var step = float(e["dir"])*speed*dt
 		var nx = p.x+step
 		if absf(nx-home.x)>26 or (int(e["kind"])!=3 and not support_near(Vector2(nx,p.y))):
 			e["dir"] = -int(e["dir"])
@@ -422,6 +526,8 @@ func tick_enemies(dt: float) -> void:
 		e["p"] = p
 		if body(pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
 			damage()
+			if reset_requested:
+				return
 
 func boss_bounds() -> Rect2:
 	var p: Vector2 = boss.get("p",Vector2.ZERO)
@@ -445,6 +551,7 @@ func tick_boss(dt: float) -> void:
 	var phase: Dictionary = boss["phases"][phase_index]
 	var duration = maxf(1.0,float(phase["duration"])/48.0)
 	var u = fposmod(float(boss["timer"]),duration)/duration
+	var previous = float(boss["phase_time"])
 	boss["phase_time"] = u
 	boss["vulnerable"] = u>=0.58 or float(boss["stun"])>0
 	boss["attack"] = u>=0.25 and u<0.58
@@ -468,6 +575,22 @@ func tick_boss(dt: float) -> void:
 			if u>0.15 and u<0.52:
 				p.y -= sin((u-0.15)/0.37*PI)*38
 	boss["p"] = p
+	if previous<0.34 and u>=0.34:
+		var aim = signf(pos.x-p.x)
+		match kind:
+			"mole":
+				add_shot(p-Vector2(0,15),Vector2(-55,-125),"rock")
+				add_shot(p-Vector2(0,15),Vector2(55,-125),"rock")
+			"mepps":
+				add_shot(p-Vector2(0,24),Vector2(aim*95,-95),"bolt")
+				if phase_index==1:
+					add_shot(p-Vector2(0,20),Vector2(aim*65,-140),"bolt")
+			"robo_cat":
+				add_shot(p-Vector2(0,24),Vector2(aim*115,0),"spark")
+				if phase_index==1:
+					add_shot(p-Vector2(0,13),Vector2(aim*95,0),"spark")
+			"fat_cat":
+				add_shot(p-Vector2(0,30),Vector2(aim*75,-70),"rock")
 	if body(pos).intersects(boss_bounds()) and not (kind=="mole" and u<0.12):
 		damage()
 	if kind=="fat_cat" and u>=0.52 and u<0.82:
@@ -509,6 +632,7 @@ func tick_crates(dt: float) -> void:
 				boss["stun"] = 0.35
 				score += 250
 				if int(boss["hp"])<=0:
+					shots.clear()
 					score += 1000
 					show_message("Победа! Путь открыт.")
 			hit = true
@@ -535,6 +659,7 @@ func enter_door() -> void:
 			crates.assign(s["crates"])
 			bonuses.assign(s["bonuses"])
 			checkpoint = s["checkpoint"]
+			used_checkpoints = s.get("used_checkpoints",{})
 			boss = s["boss"]
 			elapsed = float(s["elapsed"])
 			carrying = bool(s["carrying"])
@@ -543,7 +668,7 @@ func enter_door() -> void:
 			return
 		for link in level["links"]:
 			if str(link["from"])==str(d["room"]) and str(link["type"])=="optional":
-				main_snapshot = {"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
+				main_snapshot = {"used_checkpoints":used_checkpoints.duplicate(),"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
 				load_stage(stage_index,str(link["to"]))
 				show_message("Секретная комната")
 				return
@@ -597,7 +722,9 @@ func tick_markers(up_edge: bool) -> bool:
 		if grounded and pos.distance_to(p)<18 and checkpoint.distance_to(p)>3:
 			checkpoint = p
 			checkpoint_flash = 1.0
-			hp = mini(3,hp+1)
+			if not used_checkpoints.has(p):
+				used_checkpoints[p] = true
+				hp = mini(3,hp+1)
 			show_message("Контрольная точка")
 	if up_edge:
 		var old_bonus = bonus_id
@@ -649,7 +776,14 @@ func read_input() -> Array:
 
 # Separable deterministic gameplay step used by controller-driven CI tests.
 func tick(dt: float, controls: Array) -> void:
-	if menu or editing or finished:
+	if reset_requested:
+		lives = 3
+		main_snapshot.clear()
+		load_stage(stage_index)
+		immunity = 1.25
+		show_message("Попробуй ещё раз")
+		return
+	if menu or editing or finished or pause_in_game:
 		return
 	if not dialogue_lines.is_empty():
 		var pressed_now = bool(controls[2]) or bool(controls[3]) or bool(controls[4])
@@ -699,8 +833,17 @@ func tick(dt: float, controls: Array) -> void:
 	for m in mechanisms:
 		if bool(m["active"]) and m["kind"] not in ["moving_platform","conveyor","wind_gust"] and body(pos).intersects(m["rect"]):
 			damage()
+	if reset_requested:
+		return
 	tick_enemies(dt)
+	if reset_requested:
+		return
 	tick_boss(dt)
+	if reset_requested:
+		return
+	tick_shots(dt)
+	if reset_requested:
+		return
 	tick_crates(dt)
 	if tick_markers(up_edge):
 		return
@@ -773,7 +916,7 @@ func ui_click(p: Vector2) -> bool:
 		save_controls()
 		return true
 	if Rect2(820,7,44,46).has_point(p):
-		menu = true
+		pause_in_game = not pause_in_game
 		fingers.clear()
 		return true
 	return false
@@ -784,12 +927,17 @@ func _input(event: InputEvent) -> void:
 			advance_dialogue()
 			return
 		if event.keycode == KEY_ESCAPE:
-			menu = not menu
+			if not menu:
+				pause_in_game = not pause_in_game
 			fingers.clear()
 		elif menu and event.keycode == KEY_ENTER:
 			start_campaign(has_save)
 		elif menu and event.keycode == KEY_C:
 			dale = not dale
+	if event is InputEventJoypadButton and event.pressed and not menu and event.button_index==JOY_BUTTON_START:
+		pause_in_game = not pause_in_game
+		fingers.clear()
+		return
 	if event is InputEventJoypadButton and event.pressed and menu:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
 			start_campaign(has_save)
@@ -820,7 +968,7 @@ func _input(event: InputEvent) -> void:
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		if menu or finished:
+		if menu or finished or pause_in_game:
 			ui_click(event.position)
 
 func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
@@ -1025,8 +1173,16 @@ func _draw() -> void:
 		var p: Vector2 = e["p"]
 		var bob = int(elapsed*12)%2
 		sprite(int(e["kind"]),Rect2(p.round()-Vector2(13,25+bob),Vector2(26,28)))
+		if bool(e.get("warning",false)):
+			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
+			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
 	for c in crates:
 		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
+	for shot in shots:
+		var p: Vector2 = Vector2(shot["p"]).round()
+		var color = "#c29a68" if str(shot["kind"])=="rock" else ("#a5bac1" if str(shot["kind"])=="bolt" else "#f38b43")
+		px(Rect2(p-Vector2(3,3),Vector2(7,7)),color)
+		px(Rect2(p-Vector2(1,2),Vector2(4,3)),"#fff0bd")
 	draw_boss()
 	draw_player()
 	draw_set_transform(Vector2.ZERO)
@@ -1037,6 +1193,10 @@ func _draw() -> void:
 		draw_menu()
 	if not dialogue_lines.is_empty():
 		draw_dialogue()
+	if pause_in_game:
+		draw_rect(Rect2(0,60,960,480),Color(0.1,0.08,0.14,0.65))
+		text_at(Vector2(390,245),"ПАУЗА",42,Color("#ffe3a0"))
+		text_at(Vector2(255,290),"Нажмите Ⅱ или START для продолжения",24)
 
 func draw_dialogue() -> void:
 	var line: Array = dialogue_lines[dialogue_index]
