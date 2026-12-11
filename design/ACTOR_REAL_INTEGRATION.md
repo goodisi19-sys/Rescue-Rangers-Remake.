@@ -41,3 +41,24 @@ adapter.
    sprite/nametable animations driven by the same actor table.
 
 No claim of working visible mechanisms is made by this document.
+
+## Working visible mechanism (conveyor)
+
+The post-DMA adapter is implemented and verified:
+
+- `fx_dma` in `engine/fixed_actors.s` hooks the verified `$4014` site
+  (`$C012`), selects bank 13, calls `eng_oam_post`, restores the caller bank
+  and performs the OAM DMA.
+- `eng_oam_post` clears OAM slots 0-15, draws up to four published rects
+  (32x8, tile `$97`) and applies `S_FORCE_X` to the native player source
+  `$0314/$0320`.
+- The conveyor boundary check was fixed for the exact `BY-8 == foot` case.
+- The bakery conveyor was moved to the floor cell for the live test.
+
+Real PAL result: two mechanism bars are visible; after walking onto the belt
+the player is pushed from X=126 to X=140 with no further input. Actor tests and
+`sim_actors` still pass. A 15-frame GIF is local at
+`/sdcard/Download/DSH-Go/rr2-mechanics/conveyor.gif`.
+
+Not yet: moving-platform carry, hazard damage/death, background PPU updates,
+remaining mechanisms and bosses.

@@ -602,7 +602,9 @@ mech_conveyor:
         sec
         sbc #8
         cmp PLAYER_FOOT_Y
+        beq .check_top
         bcs .done
+.check_top:
         lda S_BY
         clc
         adc #2
@@ -726,7 +728,9 @@ mech_crane:
         sec
         sbc #8
         cmp PLAYER_FOOT_Y
+        beq .check_top
         bcs .done
+.check_top:
         lda S_BY
         clc
         adc #2
@@ -975,4 +979,105 @@ eng_boss_attack:
         rts
 .restore:
         ; idle boss body is not a hazard
+        rts
+
+; ---------------------------------------------------------------------------
+; eng_oam_post - publish mechanism rects into the game OAM page and apply the
+; published horizontal force to the native player screen X. Runs from the
+; verified OAM DMA hook, after the stock sprite builder.
+; ---------------------------------------------------------------------------
+eng_oam_post:
+        php
+        pha
+        txa
+        pha
+        tya
+        pha
+        ldx #0
+.clear:
+        lda #$F0
+        sta $0600,x
+        inx
+        inx
+        inx
+        inx
+        cpx #64
+        bcc .clear
+        lda S_RECT_COUNT
+        beq .force
+        cmp #4
+        bcc .count_ok
+        lda #4
+.count_ok:
+        sta $6072
+        lda #0
+        sta $6073
+.rect:
+        ldx $6073
+        txa
+        asl a
+        asl a
+        tay
+        lda S_RECTS + 1,y
+        sta $6071
+        lda S_RECTS + 0,y
+        sta $6070
+        txa
+        asl a
+        asl a
+        asl a
+        asl a
+        tay
+        ldx #0
+.spr:
+        lda $6071
+        sta $0600,y
+        lda #$97
+        sta $0601,y
+        lda #0
+        sta $0602,y
+        lda $6070
+        sta $0603,y
+        clc
+        adc #8
+        sta $6070
+        iny
+        iny
+        iny
+        iny
+        inx
+        cpx #4
+        bcc .spr
+        inc $6073
+        lda $6073
+        cmp $6072
+        bcc .rect
+.force:
+        lda S_FORCE_X
+        beq .done
+        bmi .negative
+        clc
+        adc $0314
+        sta $0314
+        bcc .done
+        inc $0320
+        jmp .done
+.negative:
+        eor #$FF
+        clc
+        adc #1
+        sta $6074
+        lda $0314
+        sec
+        sbc $6074
+        sta $0314
+        bcs .done
+        dec $0320
+.done:
+        pla
+        tay
+        pla
+        tax
+        pla
+        plp
         rts

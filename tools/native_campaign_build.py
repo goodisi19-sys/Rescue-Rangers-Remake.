@@ -114,7 +114,8 @@ def config_template(source):
 
 
 def build_campaign(blueprints, bindings_profile, native_ids, template, music=None,
-                   actors=None, dialogue=True, *, source_rom=None, native_pages=None):
+                   actors=None, dialogue=True, *, source_rom=None, native_pages=None,
+                   actors_post=False):
     """Compile the campaign and resolve stock cues from the exact PAL ROM when provided."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
     bonus_music = None
@@ -151,7 +152,8 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
                           dialogue=assets)
     if assets is not None:
         image["dialogue"] = assets
-    engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT)
+    engine = build_engine({"total": image["total"], "stages": image["stages"]}, ROOT,
+                          fixed_name="fixed_actors.s" if actors_post else "fixed.s")
     return image, engine, catalog
 
 
@@ -199,7 +201,8 @@ def write_configs(cartridge, configs):
         cartridge[offset:offset + len(chunk)] = chunk
 
 
-def install(source, image, engine, *, check_rom=True, enable_screen_hook=False, enable_tick_hook=True):
+def install(source, image, engine, *, check_rom=True, enable_screen_hook=False, enable_tick_hook=True,
+            dma_hook=False):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
         cartridge = bytearray(enable_wram(source))
@@ -249,6 +252,12 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False, 
         if hashlib.sha256(original).hexdigest() != SCREEN_DIGEST:
             raise InstallError("screen site: unexpected original screen read bytes")
         _write(cartridge, offset, _call(stubs["fx_screen"]), "screen")
+    if dma_hook:
+        address, length = 0xC012, 5
+        original = b"\xa9\x06\x8d\x14\x40"
+        offset = _cpu_offset(address)
+        _expect(cartridge, offset, original, "dma original")
+        _write(cartridge, offset, _call(stubs["fx_dma"]) + b"\xea" * (length - 3), "dma")
     for address, length, call, label in replacements:
         offset = _cpu_offset(address)
         original = source[_bank_offset(7) + address - 0xC000:
@@ -280,6 +289,7 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False, 
         manifest["patches"].append({"name": "screen", "address": SCREEN_SITE, "length": SCREEN_LENGTH})
     manifest.update({
         "screenHook": enable_screen_hook,
+        "dmaHook": dma_hook,
         "tickHook": enable_tick_hook,
         "outputSize": len(output),
         "outputSha256": digest(output),

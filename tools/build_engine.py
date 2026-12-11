@@ -107,14 +107,14 @@ def constants(campaign: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build(campaign: dict, root: Path):
+def build(campaign: dict, root: Path, fixed_name: str = "fixed.s"):
     if campaign["total"] > 255:
         raise BuildError("The 8-bit step cursor cannot address this campaign")
     prefix = constants(campaign)
     bank_source = ((root / "engine/campaign.s").read_text(encoding="utf-8")
                    + "\n" + (root / "engine/actors.s").read_text(encoding="utf-8")
                    + "\n" + (root / "engine/dialogue.s").read_text(encoding="utf-8"))
-    fixed_source = (root / "engine/fixed.s").read_text(encoding="utf-8")
+    fixed_source = (root / "engine" / fixed_name).read_text(encoding="utf-8")
     try:
         bank = assemble(prefix + bank_source, CODE_BASE)
     except AssemblyError as error:
@@ -134,6 +134,7 @@ def build(campaign: dict, root: Path):
         "ENG_ACTORS_UPDATE": bank.symbols.get("eng_actors_update"),
         "ENG_DIALOGUE_UPDATE": bank.symbols.get("dlg_update"),
         "ENG_DIALOGUE_TRIGGER": bank.symbols.get("dlg_before_transition"),
+        "ENG_OAM_POST": bank.symbols.get("eng_oam_post"),
     }
     if any(value is None for value in needed.values()):
         raise BuildError(f"Missing engine entry point: {needed}")
@@ -145,6 +146,8 @@ def build(campaign: dict, root: Path):
     if FIXED_BASE + len(fixed.data) > FIXED_END:
         raise BuildError(f"Fixed stubs need {len(fixed.data)} bytes, only {FIXED_END - FIXED_BASE} fit")
     for name in ("fx_selector", "fx_config_bank", "fx_tick", "fx_screen"):
+        if name == "fx_screen" and fixed_name != "fixed.s":
+            continue
         if name not in fixed.symbols:
             raise BuildError(f"Missing fixed stub {name}")
     return {
@@ -159,8 +162,8 @@ def build(campaign: dict, root: Path):
                           "size": len(fixed.data),
                           "sha256": hashlib.sha256(fixed.data).hexdigest()},
             "entryPoints": needed,
-            "fixedStubs": {name: fixed.symbols[name]
-                           for name in ("fx_selector", "fx_config_bank", "fx_tick", "fx_screen")},
+            "fixedStubs": {name: fixed.symbols.get(name)
+                           for name in ("fx_selector", "fx_config_bank", "fx_tick", "fx_screen", "fx_dma")},
             "symbols": bank.symbols,
         },
     }

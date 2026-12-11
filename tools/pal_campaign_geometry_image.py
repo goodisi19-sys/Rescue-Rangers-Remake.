@@ -78,6 +78,7 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False, actors=Non
     packed, engine, _ = build_campaign(
         blueprints, None, geometry.manifest["screen_pages"], config_template(source),
         dialogue=False, source_rom=source, native_pages=pages, actors=actors,
+        actors_post=actors is not None and tick_hook,
     )
     configs, segments = _configured_segments(packed, geometry)
     # The native reader uses only the author pages overlaid below. The synthetic
@@ -86,7 +87,8 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False, actors=Non
         "banks": {ENGINE_BANK: packed["banks"][ENGINE_BANK]},
         "configs": configs,
     }
-    installed, installer = install(source, image, engine, enable_tick_hook=tick_hook)
+    installed, installer = install(source, image, engine, enable_tick_hook=tick_hook,
+                                   dma_hook=tick_hook)
     cartridge = bytearray(installed)
     verified_overlay = bytearray(source)
     for offset, data in sections.items():
