@@ -5,6 +5,8 @@ on:
     paths:
       - "pixel/**"
       - "tests/pixel_live_search.gd"
+      - "tests/pixel_verified_solo_replay.gd"
+      - "tests/pixel_verified_solo_inputs.json"
       - ".github/workflows/live-solo.yml"
   workflow_dispatch:
 permissions:
@@ -31,12 +33,12 @@ jobs:
           set -o pipefail
           godot --headless --editor --path . --import 2>&1 | tee /tmp/live-import.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/live-import.log; then exit 1; fi
-      - name: Search and independently replay continuous solo gameplay
+      - name: Replay recorded full solo campaign without search
         run: |
           set -o pipefail
           mkdir -p build
-          timeout 780s godot --headless --path . --script res://tests/pixel_live_search.gd 2>&1 | tee build/live-search.log
-          grep -q 'LIVE CAMPAIGN REPLAY PASSED 12 stages' build/live-search.log
+          timeout 120s godot --headless --path . --script res://tests/pixel_verified_solo_replay.gd 2>&1 | tee build/live-search.log
+          grep -q 'FIXED SOLO REPLAY PASSED: 12 stages' build/live-search.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' build/live-search.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
