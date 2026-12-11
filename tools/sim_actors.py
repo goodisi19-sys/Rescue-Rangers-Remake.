@@ -107,7 +107,7 @@ def build_rom(actor_config):
     fixed[0x2C5:0x2C5 + len(mapper.data)] = mapper.data
     sound = assemble(".org $CE20\n inc $0750\n sta $0751\n rts\n", 0xCE20)
     fixed[0x0E20:0x0E20 + len(sound.data)] = sound.data
-    sfx = assemble(".org $CE31\n inc $0752\n sta $0753\n cmp #$25\n bne .done\n inc $0754\n.done:\n rts\n", 0xCE31)
+    sfx = assemble(".org $CE31\nsfx_stub:\n inc $0752\n sta $0753\n cmp #$25\n bne .done\n inc $0754\n.done:\n rts\n", 0xCE31)
     fixed[0x0E31:0x0E31 + len(sfx.data)] = sfx.data
     stub = assemble(f"""
         .org $C000
