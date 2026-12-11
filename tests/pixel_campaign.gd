@@ -31,6 +31,7 @@ func run() -> void:
 	var right = [false,true,false,false,false,false]
 	var jump = [false,false,true,false,false,false]
 	check(g.data["levels"].size()==12,"12 levels")
+	check(g.CELLAR_ART.get_size()==Vector2(2048,1440),"2x cellar art atlas imported at full resolution")
 	check(g.hero_texture!=null and g.hero_texture.get_size()==Vector2(160,64),"actual PAL hero atlas loaded")
 	var total = 0
 	var bosses = 0

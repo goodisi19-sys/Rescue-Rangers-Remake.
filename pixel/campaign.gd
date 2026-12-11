@@ -9,6 +9,8 @@ const ROOM_ART = [
 	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
 	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
+# 2x texture atlas, independent of the NES CHR budget. Map collision remains unchanged.
+const CELLAR_ART = preload("res://pixel/art/cellar_deluxe.svg")
 const VIEW_W = 480.0
 const WORLD_H = 240.0
 const CELL = 16
@@ -1193,10 +1195,16 @@ func draw_mechanism(m: Dictionary) -> void:
 					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
 
 func draw_room(room: Dictionary) -> void:
-	var id = int(room["art"])
-	var local = id%32
-	var source = Rect2((local%8)*256, int(local/8)*240,256,240)
-	draw_texture_rect_region(ROOM_ART[int(id/32)],Rect2(float(room["offset"]),0,256,240),source)
+	var target = Rect2(float(room["offset"]),0,256,240)
+	if stage_index == 1:
+		var index = int(room["original_index"])
+		var source = Rect2((index%4)*512, floori(index/4.0)*480,512,480)
+		draw_texture_rect_region(CELLAR_ART,target,source)
+	else:
+		var id = int(room["art"])
+		var local = id%32
+		var source = Rect2((local%8)*256, int(local/8)*240,256,240)
+		draw_texture_rect_region(ROOM_ART[int(id/32)],target,source)
 	draw_decor(room)
 
 func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
