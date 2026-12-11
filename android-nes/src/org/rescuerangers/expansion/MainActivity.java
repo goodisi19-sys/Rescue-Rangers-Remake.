@@ -16,12 +16,12 @@ import java.util.HashMap;
 
 public final class MainActivity extends Activity {
     static { System.loadLibrary("retro"); System.loadLibrary("nesbridge"); }
-    private static native boolean loadCore(byte[] rom,String dir);
-    private static native int rate();
-    private static native int step(int keys,int[] pixels,short[] sound);
+    static native boolean loadCore(byte[] rom,String dir);
+    static native int rate();
+    static native int step(int keys,int[] pixels,short[] sound);
     private static native byte[] saveCore();
     private static native boolean restoreCore(byte[] state);
-    private static native void close();
+    static native void close();
     private static final int REQUEST_ROM=10, REQUEST_PATCH=11;
     private static final long FRAME_NS=20_000_000L;
     private final int[] pixels=new int[256*240];
