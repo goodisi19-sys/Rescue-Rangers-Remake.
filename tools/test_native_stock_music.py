@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from inspect_pal_music import MAIN_AREA_ADDRESSES
 from native_campaign_build import STOCK_PROFILE, InstallError, build_campaign, install, _synthetic_source
-from engine_pack import CONFIG_STRIDE, manifest as engine_manifest, CampaignError
+from engine_pack import CONFIG_BASE, CONFIG_STRIDE, manifest as engine_manifest, CampaignError
 
 class NativeStockMusicTest(unittest.TestCase):
     @classmethod
@@ -41,7 +41,7 @@ class NativeStockMusicTest(unittest.TestCase):
         self.assertEqual([s["music"] for s in engine_manifest(image)["segments"]],[s["music"] for s in image["segments"]])
         source=_synthetic_source()
         output,_=install(source,image,engine,check_rom=False)
-        start=16+14*0x4000+0x3000
+        start=16+14*0x4000+(CONFIG_BASE-0x8000)
         self.assertEqual(output[start:start+len(image["configs"])],image["configs"])
     def test_private_install_rejects_unexpected_dispatcher(self):
         source = _synthetic_source()

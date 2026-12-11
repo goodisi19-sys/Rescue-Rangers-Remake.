@@ -67,7 +67,7 @@ from generated tables, so no unverified RAM claim is introduced.
 | `$D17A` | 3 | `jsr fx_tick` | IMPLEMENTED, original bytes `20 08 B5` |
 | `$CA81` | 3 | `jsr fx_screen` | IMPLEMENTED + synthetic test; opt-in (`--enable-screen-hook`), digest-guarded |
 
-`fx_selector` computes `$B000 + 32*step` for area 0 and falls back to the
+`fx_selector` computes `$A000 + 32*step` for area 0 and falls back to the
 original `$DA46/$DA47` table for every other area, so the classic campaign path
 is untouched.  `fx_config_bank` selects bank 14 for steps 0..127 and bank 12 for
 128..255, otherwise bank 2.  `fx_tick` asks the engine whether the player hit a

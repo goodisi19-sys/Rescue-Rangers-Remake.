@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import argparse
 
-CONFIG_BASE = 0xB000
+CONFIG_BASE = 0xA000
 CONFIG_STRIDE = 32
 CONFIG_BANKS = (14, 12)
 CONFIG_PER_BANK = 0x1000 // CONFIG_STRIDE

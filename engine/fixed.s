@@ -48,7 +48,11 @@ fx_selector:
 ; Tail-jumps to the native mapper routine so its RTS returns to the caller.
 ; ---------------------------------------------------------------------------
 fx_config_bank:
-        lda AREA
+        ; Stock title and loader paths also call here while area is zero.
+        ; Select the expansion bank only for the reserved config pointer page.
+        lda $01
+        and #$F0
+        cmp #CONFIG_HI_BASE
         bne .original
         lda STEP
         bpl .first

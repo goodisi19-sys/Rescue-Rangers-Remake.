@@ -20,7 +20,7 @@ from pathlib import Path
 
 from asm6502 import AssemblyError, assemble
 from campaign_memory import ACTOR_STATE, DIALOGUE_STATE, DIALOGUE_STATE_END
-from engine_pack import CODE_BASE, screen_address
+from engine_pack import CODE_BASE, CONFIG_BASE, screen_address
 
 FIXED_BASE = 0xFEDF
 FIXED_END = 0xFFE0  # reset/NMI/IRQ vectors
@@ -74,7 +74,7 @@ def constants(campaign: dict) -> str:
         **GAME_VARS,
         **TABLE_CONSTANTS,
         "CONFIG_TOTAL": campaign["total"],
-        "CONFIG_HI_BASE": 0xB0,
+        "CONFIG_HI_BASE": CONFIG_BASE >> 8,
         "STAGE_COUNT": len(campaign["stages"]),
         "STAGE_TABLE_SIZE": len(campaign["stages"]) * 8,
         "ENGINE_BANK": ENGINE_BANK,

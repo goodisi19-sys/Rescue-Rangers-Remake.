@@ -31,7 +31,7 @@ from campaign_memory import ACTOR_STATE, DIALOGUE_STATE, DIALOGUE_STATE_END, WRA
 from compile_campaign import build as build_catalog
 from compile_level_blueprint import compile_blueprint
 import engine_pack
-from engine_pack import (CODE_BASE, FLAG_FINAL, KIND_CELL, KIND_FINISH,
+from engine_pack import (CODE_BASE, CONFIG_BASE, FLAG_FINAL, KIND_CELL, KIND_FINISH,
                          build as build_image, screen_address)
 from nes_cpu import Machine
 from pal_campaign_layout import bind_campaign_layout
@@ -122,7 +122,8 @@ def build_rom(image, engine, driver):
     if len(configs) > 0x1000:
         raise SimulationError("Config page exceeds one bank")
     banks[14] = bytearray(b"\xff" * 0x4000)
-    banks[14][0x3000:0x3000 + len(configs)] = configs
+    config_offset = CONFIG_BASE - 0x8000
+    banks[14][config_offset:config_offset + len(configs)] = configs
     banks[2][0x1000:0x1010] = bytes(range(0x40, 0x50))
     stub = assemble(".org $B508\n inc $0640\n rts\n", 0xB508)
     banks[2][0x3508:0x3508 + len(stub.data)] = stub.data

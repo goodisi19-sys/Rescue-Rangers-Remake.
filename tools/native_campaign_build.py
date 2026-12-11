@@ -38,15 +38,15 @@ import campaign_memory
 from build_engine import FIXED_BASE, FIXED_END, build as build_engine
 from compile_campaign import build as compile_catalog
 from compile_level_blueprint import compile_blueprint
-from engine_pack import CODE_BASE, build as pack_campaign
+from engine_pack import CODE_BASE, CONFIG_BASE, build as pack_campaign
 from expand_prg import BANK, HEADER, expand
 from pal_campaign_layout import bind_campaign_layout
-from inspect_pal_music import CONFIG_SIZE
+from inspect_pal_music import CONFIG_SIZE, TABLE_ENTRIES
 from music_native_events import verify_dispatcher
 from music_stock_rooms import resolve_room_cues
 from pal_campaign_data import build_stage_music
 from pal_memory_safety import enable_wram
-from restaurant_layout import FIRST_CONFIG, read_range
+from restaurant_layout import FIRST_CONFIG, TABLE, read_range, word
 from rom_patch import digest, validate_rom
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +62,7 @@ SCREEN_LENGTH = 3
 # sha256 of the original three bytes, recorded by tools/probe_runtime_screen.py
 SCREEN_DIGEST = "a092d24785a474165d918233aef5943e78b3eb4c7b3ce0616ead8c478529000f"
 CONFIG_BANK = 14
-CONFIG_ADDRESS = 0xB000
+CONFIG_ADDRESS = CONFIG_BASE
 
 STATUS = {
     "selector": "IMPLEMENTED",
@@ -196,7 +196,7 @@ def write_configs(cartridge, configs):
         cartridge[offset:offset + len(chunk)] = chunk
 
 
-def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
+def install(source, image, engine, *, check_rom=True, enable_screen_hook=False, enable_tick_hook=True):
     """Return a private expanded cartridge with the engine installed."""
     if check_rom:
         cartridge = bytearray(enable_wram(source))
@@ -204,6 +204,10 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
             verify_dispatcher(source)
         except ValueError as error:
             raise InstallError(str(error)) from error
+        for index in range(TABLE_ENTRIES):
+            pointer = word(source, TABLE + 2 * index)
+            if CONFIG_ADDRESS <= pointer < CONFIG_ADDRESS + 0x1000:
+                raise InstallError("Expanded config address overlaps a stock route pointer")
     else:
         # The synthetic fixture has the same geometry and an empty PRG RAM declaration.
         cartridge = bytearray(expand(source))
@@ -232,8 +236,9 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
         (SELECTOR_SITE, SELECTOR_LENGTH, _call(stubs["fx_selector"]), "selector"),
         *((address, length, _call(stubs["fx_config_bank"]), f"config_bank_{index}")
           for index, (address, length) in enumerate(CONFIG_BANK_SITES)),
-        (TICK_SITE, TICK_LENGTH, _call(stubs["fx_tick"]), "tick"),
     ]
+    if enable_tick_hook:
+        replacements.append((TICK_SITE, TICK_LENGTH, _call(stubs["fx_tick"]), "tick"))
     if enable_screen_hook:
         offset = _cpu_offset(SCREEN_SITE)
         original = source[_bank_offset(7) + SCREEN_SITE - 0xC000:
@@ -264,8 +269,15 @@ def install(source, image, engine, *, check_rom=True, enable_screen_hook=False):
         cartridge[offset:offset + len(font)] = font
     output = bytes(cartridge)
     manifest = plan(image, engine)
+    manifest["patches"] = [
+        {"name": label, "address": address, "length": length}
+        for address, length, _, label in replacements
+    ]
+    if enable_screen_hook:
+        manifest["patches"].append({"name": "screen", "address": SCREEN_SITE, "length": SCREEN_LENGTH})
     manifest.update({
         "screenHook": enable_screen_hook,
+        "tickHook": enable_tick_hook,
         "outputSize": len(output),
         "outputSha256": digest(output),
         "sourceSha256": digest(source),
@@ -340,9 +352,10 @@ def self_test():
     payload = bytearray(b"\x00" * 5000)
     payload[0], payload[4096], payload[4999] = 0x11, 0x22, 0x33
     write_configs(split, bytes(payload))
-    assert split[_bank_offset(14) + 0x3000] == 0x11
-    assert split[_bank_offset(12) + 0x3000] == 0x22
-    assert split[_bank_offset(12) + 0x3000 + 903] == 0x33
+    offset = CONFIG_ADDRESS - 0x8000
+    assert split[_bank_offset(14) + offset] == 0x11
+    assert split[_bank_offset(12) + offset] == 0x22
+    assert split[_bank_offset(12) + offset + 903] == 0x33
     # A modified source must fail the tick guard.
     broken = bytearray(source)
     broken[_bank_offset(7) + TICK_SITE - 0xC000] ^= 1

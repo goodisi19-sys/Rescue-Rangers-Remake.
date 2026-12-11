@@ -49,7 +49,8 @@ def build_rom(image, engine):
     banks[13][engine_pack.CODE_BASE - 0x8000:
               engine_pack.CODE_BASE - 0x8000 + len(code)] = code
     banks[14] = bytearray(b"\xff" * 0x4000)
-    banks[14][0x3000:0x3000 + len(image["configs"])] = image["configs"]
+    config_offset = engine_pack.CONFIG_BASE - 0x8000
+    banks[14][config_offset:config_offset + len(image["configs"])] = image["configs"]
     fixed = bytearray(b"\xff" * 0x4000)
     mapper = sim_engine.assemble(
         """        .org $C2C5
