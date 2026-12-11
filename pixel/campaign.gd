@@ -10,6 +10,9 @@ const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sew
 const ROOM_ART = [
 	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
 	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
+const FINISH_ART = [
+	preload("res://pixel/art/finish_0.svg"), preload("res://pixel/art/finish_1.svg"),
+	preload("res://pixel/art/finish_2.svg"), preload("res://pixel/art/finish_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const ACTOR_MOTION_ART = preload("res://pixel/art/actors_motion.svg")
 const VIEW_W = 480.0
@@ -798,6 +801,7 @@ func tick_crates(dt: float) -> void:
 				boss["stun"] = 0.35
 				score += 250
 				if int(boss["hp"])<=0:
+					boss["defeated_at"] = elapsed
 					shots.clear()
 					score += 1000
 					show_message("Победа! Путь открыт.")
@@ -1428,14 +1432,26 @@ func draw_room(room: Dictionary) -> void:
 	var id = int(room["art"])
 	var local = id%32
 	var source = Rect2((local%8)*256, int(local/8)*240,256,240)
-	draw_texture_rect_region(ROOM_ART[int(id/32)],Rect2(float(room["offset"]),0,256,240),source)
+	var dest = Rect2(float(room["offset"]),0,256,240)
+	draw_texture_rect_region(ROOM_ART[int(id/32)],dest,source)
+	draw_texture_rect_region(FINISH_ART[int(id/32)],dest,source)
 	draw_decor(room)
 
 func text_at(p: Vector2,s: String,n: int,c: Color = Color.WHITE) -> void:
 	draw_string(font,p,s,HORIZONTAL_ALIGNMENT_LEFT,-1,n,c)
 
 func draw_boss() -> void:
-	if boss.is_empty() or int(boss["hp"])<=0:
+	if boss.is_empty():
+		return
+	if int(boss["hp"])<=0:
+		if boss.has("defeated_at"):
+			var age = elapsed-float(boss["defeated_at"])
+			if age<0.7:
+				var p: Vector2 = boss["p"]
+				for j in range(12):
+					var angle = j*TAU/12
+					var q = (p-Vector2(0,20)+Vector2.from_angle(angle)*(10+age*38)).round()
+					px(Rect2(q,Vector2(2,2)), "#f7cf79" if j%2==0 else "#bd7953")
 		return
 	var p: Vector2 = boss["p"]
 	var kind = str(boss["kind"])
@@ -1443,7 +1459,11 @@ func draw_boss() -> void:
 	if kind=="mole" and bool(boss["active"]) and u<0.12:
 		px(Rect2(p-Vector2(16,20),Vector2(32,6)),"#906448")
 	else:
-		var tint = Color("#fff1c0") if bool(boss["vulnerable"]) and int(elapsed*12)%2==0 else Color.WHITE
+		var tint = Color.WHITE
+		if float(boss["stun"])>0.0:
+			tint = Color("#fff3c9") if int(elapsed*24)%2==0 else Color("#dc845f")
+		elif bool(boss["vulnerable"]) and int(elapsed*12)%2==0:
+			tint = Color("#fff1c0")
 		var frame = int(elapsed*8)%2
 		if bool(boss["attack"]):
 			frame = 3
@@ -1505,7 +1525,9 @@ func _draw() -> void:
 			var x = p.position.x+int(fposmod(elapsed*22,8))
 			px(Rect2(x,p.position.y+2,7,2),"#80b8b2" if stage_index==3 else "#cf8753")
 	for m in mechanisms:
-		draw_mechanism(m)
+		var r: Rect2 = m["rect"]
+		if r.end.x>=camera_x-64 and r.position.x<=camera_x+VIEW_W+64:
+			draw_mechanism(m)
 	for d in doors:
 		sprite(10,Rect2(Vector2(d["p"])-Vector2(16,31),Vector2(32,32)))
 	for p in checkpoints:
@@ -1534,8 +1556,12 @@ func _draw() -> void:
 		var age = clampf((elapsed-float(effect["start"]))/0.28,0.0,1.0)
 		var p: Vector2 = effect["p"]
 		p += Vector2(float(effect["dir"])*age*17,-sin(age*PI)*13)
-		sprite(int(effect["kind"]),Rect2(p.round()-Vector2(13,25),Vector2(26,28)),
-			Color(1.0,0.84,0.56,1.0-age))
+		actor_sprite(int(effect["kind"]),Rect2(p.round()-Vector2(13,25),Vector2(26,28)),2,
+			-1 if float(effect["dir"])<0 else 1, Color(1.0,0.84,0.56,1.0-age))
+		for j in range(4):
+			var q = (Vector2(effect["p"])-Vector2(0,10)+Vector2.from_angle(j*PI/2+0.4)*(3+age*15)).round()
+			if age<0.85:
+				px(Rect2(q,Vector2(2,2)),"#eab66f")
 	for c in crates:
 		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
 	for shot in shots:
