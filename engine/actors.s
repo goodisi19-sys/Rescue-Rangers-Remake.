@@ -982,9 +982,9 @@ eng_boss_attack:
         rts
 
 ; ---------------------------------------------------------------------------
-; eng_oam_post - publish mechanism rects into the game OAM page and apply the
-; published horizontal force to the native player screen X. Runs from the
-; verified OAM DMA hook, after the stock sprite builder.
+; eng_oam_post - publish mechanism rects into free OAM slots and carry the
+; player on the first platform rect. Runs from the OAM DMA hook after the
+; stock sprite builder. Only slots owned on the previous frame are released.
 ; ---------------------------------------------------------------------------
 eng_oam_post:
         php
@@ -993,18 +993,56 @@ eng_oam_post:
         pha
         tya
         pha
-        ldx #0
-.clear:
+        lda $6075               ; previous owned range + 1
+        beq .find
+        sec
+        sbc #1
+        sta $607F
+        ldx $607F
+        ldy #0
+.release:
         lda #$F0
         sta $0600,x
         inx
+        iny
+        cpy #16
+        bcc .release
+.find:
+        lda #0
+        sta $607F
+.try:
+        ldx $607F
+        ldy #0
+.check:
+        lda $0600,x
+        cmp #$F0
+        bcc .next_range
         inx
-        inx
-        inx
-        cpx #64
-        bcc .clear
+        iny
+        cpy #16
+        bcc .check
+        lda $607F
+        clc
+        adc #1
+        sta $6075
+        jmp .draw
+.next_range:
+        lda $607F
+        clc
+        adc #16
+        sta $607F
+        cmp #64
+        bcc .try
+        lda #0
+        sta $6075
+        jmp .done
+.draw:
+        lda $6075
+        sec
+        sbc #1
+        sta $607E               ; OAM base offset
         lda S_RECT_COUNT
-        beq .force
+        beq .carry
         cmp #4
         bcc .count_ok
         lda #4
@@ -1027,6 +1065,8 @@ eng_oam_post:
         asl a
         asl a
         asl a
+        clc
+        adc $607E
         tay
         ldx #0
 .spr:
@@ -1052,27 +1092,63 @@ eng_oam_post:
         lda $6073
         cmp $6072
         bcc .rect
-.force:
-        lda S_FORCE_X
-        beq .done
-        bmi .negative
-        clc
-        adc $0314
-        sta $0314
-        bcc .done
-        inc $0320
-        jmp .done
-.negative:
+.carry:
+        lda S_RECTS + 2
+        cmp #2
+        bne .done
+        lda S_RECTS + 1
+        sec
+        sbc #8
+        sta $6077               ; platform surface
+        lda $02FC
+        sec
+        sbc $6077
+        bcs .absolute
         eor #$FF
         clc
         adc #1
-        sta $6074
+.absolute:
+        cmp #3
+        bcs .done
         lda $0314
         sec
-        sbc $6074
-        sta $0314
+        sbc S_RECTS + 0
+        bcc .done
+        cmp #49
         bcs .done
-        dec $0320
+        lda $6079
+        beq .first_carry
+        lda S_RECTS + 0
+        sec
+        sbc $6076
+        sta $6078               ; platform delta
+        beq .set_foot
+        bmi .negative_delta
+        clc
+        lda $0314
+        adc $6078
+        sta $0314
+        lda $0320
+        adc #0
+        sta $0320
+        jmp .set_foot
+.negative_delta:
+        clc
+        lda $0314
+        adc $6078
+        sta $0314
+        lda $0320
+        adc #$FF
+        sta $0320
+.first_carry:
+        lda #1
+        sta $6079
+        jmp .set_foot
+.set_foot:
+        lda S_RECTS + 0
+        sta $6076
+        lda $6077
+        sta $02FC
 .done:
         pla
         tay

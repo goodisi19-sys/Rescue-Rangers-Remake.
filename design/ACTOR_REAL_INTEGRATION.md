@@ -62,3 +62,18 @@ the player is pushed from X=126 to X=140 with no further input. Actor tests and
 
 Not yet: moving-platform carry, hazard damage/death, background PPU updates,
 remaining mechanisms and bosses.
+
+## Safe OAM ownership and platform attempt (current)
+
+`eng_oam_post` now keeps a WRAM record of the 16-slot range it wrote last
+frame. At the next call it releases only that range, scans the full OAM page
+for a run of 16 all-offscreen slots, and draws there; if no run is free it
+draws nothing and never touches a stock sprite. The DMA hook saves/restores the
+caller bank, and the adapter saves A/X/Y/P; the bank select is the same native
+routine used by the tick wrapper.
+
+Verified on PAL: the conveyor still pushes the player (X 126 -> 140) with the
+new allocator, and the moving-platform rect travels (x 66 -> 67 -> ...).
+The carry code (`$0314/$0320` delta and foot snap) runs, but the observed
+player X did not follow the platform in the current test; carry remains
+unverified. Steam damage, background PPU animation and bosses are not done.

@@ -4,6 +4,20 @@
     "1-1": [
       {
         "type": "mechanism",
+        "behavior": "moving_platform",
+        "row": 0,
+        "cell": [
+          4,
+          13
+        ],
+        "params": [
+          0,
+          1,
+          15
+        ]
+      },
+      {
+        "type": "mechanism",
         "behavior": "conveyor",
         "row": 0,
         "cell": [
@@ -27,20 +41,6 @@
           96,
           24,
           32
-        ]
-      },
-      {
-        "type": "mechanism",
-        "behavior": "moving_platform",
-        "row": 1,
-        "cell": [
-          5,
-          11
-        ],
-        "params": [
-          0,
-          1,
-          31
         ]
       }
     ],
