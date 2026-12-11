@@ -48,7 +48,7 @@ func run() -> void:
 		var present = {}
 		for e in g.enemies:
 			present[int(e.kind)] = true
-		if present.size()<3:
+		if present.size()!=4:
 			push_error("Insufficient authored enemy variety")
 			quit(1)
 			return
@@ -66,6 +66,7 @@ func run() -> void:
 			for e in g.enemies:
 				e.warning = frame==2
 				e.fire = 3.0 if frame==3 else 0.0
+				e["attack_time"] = 0.2 if frame==3 else 0.0
 			g.queue_redraw()
 			await process_frame
 			await RenderingServer.frame_post_draw
