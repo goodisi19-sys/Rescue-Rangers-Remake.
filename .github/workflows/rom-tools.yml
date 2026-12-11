@@ -13,6 +13,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Export test sources for offline private PAL replay
+        run: git archive --format=zip --output="${{ runner.temp }}/pal-test-source.zip" HEAD tools engine design audio
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pal-test-source
+          path: ${{ runner.temp }}/pal-test-source.zip
+          retention-days: 1
+          if-no-files-found: error
       - run: python tools/rom_patch.py self-test
 
       - run: python tools/restaurant_layout.py self-test

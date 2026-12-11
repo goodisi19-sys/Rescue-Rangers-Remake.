@@ -14,3 +14,11 @@
 - `python tools/test_dialogue.py`: добавлена проверка одноразовых вызовов драйвера, восстановления музыки после вступления и условий спасения/финала. Исполнение полной 6502-проверки пока не подтверждено.
 - `python tools/test_pal_jump_audio.py --self-test`: проверка логики сравнения, 6 синтетических тестов. Реальный прыжок проверяется только на локальном PAL ROM и Nestopia.
 - GitHub Actions run 48835282271 завершился failure; все четыре задания вернули пустые/недоступные сведения о шагах. Нет подтверждённой успешной сборки этой ветки. Не объединять с основной веткой до воспроизводимой сборки и реального PAL-прогона.
+
+## Mechanisms, native bonuses and dialogue confirmation
+
+Verified on the exact Europe ROM with the pinned Nestopia core: a type-9 native collectible at the fixture cell disappears on normal controller contact and issues $22 at frame 768. No-contact and crate controls do not issue $22; the stage music latch remains $03. Native menu confirmation issues $32 at frame 360 versus a no-confirmation control, with the music latch $01 unchanged. Both controls have distinct nonzero PCM. See tools/verify_pal_bonus_ui_audio.py.
+
+The expansion uses original action cues as authored analogues: steam, water contact and wind $24; platform reversals, conveyor contact, electric activation and crane reversals $32; press activation and gear reversals $2D. These are **not** claims of dedicated stock mechanism sound recordings. They are edge-triggered and share a 12-frame cooldown. Player damage and accepted boss damage have precedence; the original SFX dispatcher governs pending native music priority. Dialogue A/START edges use the native $32 confirmation, without issuing a new music command.
+
+Synthetic mechanism tests cover all nine classes and cooldown; dialogue tests cover held-button debounce and unchanged music latch. The original source ROM and PCM are never uploaded. The full stock-loader diagnostic (pal_campaign_geometry_image.py) still has dormant custom actor/dialogue hooks and empty prize streams: do not certify a complete campaign audio replay from CI or stock fixtures alone.
