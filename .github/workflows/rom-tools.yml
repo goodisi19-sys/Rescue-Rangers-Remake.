@@ -59,6 +59,7 @@ jobs:
 
       - run: python tools/level_matrix.py self-test
 
+      - run: python tools/test_bakery_decor_compile.py
       - run: python tools/test_levels.py
       - run: python tools/validate_blueprints.py
       - run: python tools/compile_level_blueprint.py design/blueprints/1-1-bakery.json
