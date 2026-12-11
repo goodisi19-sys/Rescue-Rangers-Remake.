@@ -2,8 +2,8 @@
 config_version=5
 
 [application]
-config/name="Rescue Rangers Visual Trial"
-run/main_scene="res://restaurant.tscn"
+config/name="Rescue Rangers 2 — Golden Move"
+run/main_scene="res://pixel/campaign.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 
