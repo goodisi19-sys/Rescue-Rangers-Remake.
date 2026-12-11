@@ -69,14 +69,15 @@ def _configured_segments(packed, geometry):
     return bytes(configs), segments
 
 
-def build_private_image(source, blueprints, *, diagnostic_pits=False):
+def build_private_image(source, blueprints, *, diagnostic_pits=False, actors=None,
+                        tick_hook=False):
     """Build the stock-loader integration with dormant custom gameplay hooks."""
     blueprints = list(blueprints)
     geometry = allocate_geometry(source, blueprints, hazard_tile=EMPTY if diagnostic_pits else None)
     pages, sections = _native_sections(source, geometry)
     packed, engine, _ = build_campaign(
         blueprints, None, geometry.manifest["screen_pages"], config_template(source),
-        dialogue=False, source_rom=source, native_pages=pages,
+        dialogue=False, source_rom=source, native_pages=pages, actors=actors,
     )
     configs, segments = _configured_segments(packed, geometry)
     # The native reader uses only the author pages overlaid below. The synthetic
@@ -85,7 +86,7 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False):
         "banks": {ENGINE_BANK: packed["banks"][ENGINE_BANK]},
         "configs": configs,
     }
-    installed, installer = install(source, image, engine, enable_tick_hook=False)
+    installed, installer = install(source, image, engine, enable_tick_hook=tick_hook)
     cartridge = bytearray(installed)
     verified_overlay = bytearray(source)
     for offset, data in sections.items():
