@@ -26,6 +26,7 @@ class ActorRuntimeTest(unittest.TestCase):
             result = sim_actors.run_boss_tests(boss, name, hp)
             self.assertTrue(result["exit_open"])
             self.assertGreaterEqual(result["hits"], hp)
+            self.assertEqual(result["boss_hit_sfx"] + result["simultaneous_player_hit"], result["hits"])
 
     def test_no_music_in_ordinary_mechanism_segment(self):
         sim = sim_actors.Harness(sim_actors.config([

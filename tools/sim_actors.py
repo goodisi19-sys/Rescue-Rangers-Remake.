@@ -317,6 +317,9 @@ def run_boss_tests(boss_id, name, hp):
     last_hp = hp
     sound_events = []
     previous_calls = 0
+    previous_sfx_calls = 0
+    boss_hit_sfx = 0
+    simultaneous = 0
     for frame in range(4000):
         state = sim.frame(player_x=8 * 16 + 8, player_y=12 * 16, hit=1)
         ram = sim.machine.bus.ram
@@ -331,7 +334,21 @@ def run_boss_tests(boss_id, name, hp):
             vulnerable += 1
         if ammo_start is None and state["boss_hp"]:
             ammo_start = state["ammo"]
-        if state["boss_hp"] < last_hp:
+        accepted_hit = state["boss_hp"] < last_hp
+        player_hit = bool(state["hit"] & 1)
+        calls = ram[0x0752]
+        if calls != (previous_sfx_calls + int(accepted_hit or player_hit)) & 0xFF:
+            raise ActorSimError(f"{name}: incorrect one-shot SFX count at frame {frame}")
+        previous_sfx_calls = calls
+        if player_hit:
+            if ram[0x0753] != 0x25:
+                raise ActorSimError(f"{name}: player damage priority lost")
+            simultaneous += int(accepted_hit)
+        elif accepted_hit:
+            if ram[0x0753] != 0x2D:
+                raise ActorSimError(f"{name}: wrong boss impact cue")
+            boss_hit_sfx += 1
+        if accepted_hit:
             hits += 1
             last_hp = state["boss_hp"]
         if state["boss_phase"] == 2:
@@ -344,6 +361,8 @@ def run_boss_tests(boss_id, name, hp):
             f"{name}: attack={attack} vuln={vulnerable} exit={exit_open} hits={hits}")
     if hits < hp:
         raise ActorSimError(f"{name}: only {hits} accepted hits for hp {hp}")
+    if boss_hit_sfx + simultaneous != hits:
+        raise ActorSimError(f"{name}: lost boss hit SFX accounting")
     if hp >= 5 and not phase2:
         raise ActorSimError(f"{name}: second phase was not reached")
     expected = {"mole":0x1e, "mepps":0x1e, "robo_cat":0x0e, "fat_cat":0x1f}[boss_id]
@@ -355,6 +374,7 @@ def run_boss_tests(boss_id, name, hp):
         raise ActorSimError(f"{name}: cue repeated after victory")
     return {"sound_events": sound_events, "boss": name, "hp": hp, "attack_frames": attack,
             "vulnerable_frames": vulnerable, "hits": hits,
+            "boss_hit_sfx": boss_hit_sfx, "simultaneous_player_hit": simultaneous,
             "phase2": phase2, "exit_open": True, "ammo_end": state["ammo"]}
 
 

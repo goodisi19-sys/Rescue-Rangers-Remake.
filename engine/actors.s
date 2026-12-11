@@ -67,6 +67,8 @@ STOCK_SOUND_COMMAND = $CE20
 STOCK_SFX_COMMAND = $CE31
 ; Observed native enemy-contact reaction on exact Europe PAL cartridge.
 STOCK_SFX_PLAYER_HIT = $25
+; Native crate collision with enemy, verified by real PAL differential replay.
+STOCK_SFX_ENEMY_HIT = $2D
 ; Indexed by actor_pack.BOSSES (0=none, 1=mole, 2=mepps, 3=robo_cat, 4=fat_cat).
 BOSS_FIGHT_CUES: .byte 0, $1E, $1E, $0E, $1F
 
@@ -132,6 +134,7 @@ eng_actors_segment:
         sta S_BOSS_STATE
         sta S_BOSS_HP
         sta S_BOSS_ID
+        sta S_BOSS_IHIT
         sta S_WATER
         lda #1
         sta S_BOSS_PHASE
@@ -252,8 +255,18 @@ eng_actors_update:
         ; Native SFX priority protects pending music and the music latch.
         lda S_HIT
         and #1
-        beq .no_sfx
+        beq .boss_hit_sfx
         lda #STOCK_SFX_PLAYER_HIT
+        jsr STOCK_SFX_COMMAND
+        rts
+.boss_hit_sfx:
+        ; The cooldown is set to 40 only on a newly accepted vulnerable hit.
+        ; Other frames decrement it before processing the boss. Player damage
+        ; takes precedence if both events occur in the same frame.
+        lda S_BOSS_IHIT
+        cmp #40
+        bne .no_sfx
+        lda #STOCK_SFX_ENEMY_HIT
         jsr STOCK_SFX_COMMAND
 .no_sfx:
         rts
