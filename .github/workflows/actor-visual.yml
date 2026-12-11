@@ -4,6 +4,9 @@ on:
     branches: ["remake/codex-final-polish"]
     paths:
       - "pixel/art/actors_pixel_v2.svg"
+      - "pixel/art/themed_enemies_*.svg"
+      - "pixel/themed_enemies.gd"
+      - "tests/pixel_themed_visual.gd"
       - "pixel/campaign.gd"
       - "tests/pixel_actor_visual.gd"
       - ".github/workflows/actor-visual.yml"
@@ -38,6 +41,12 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/pixel_actor_visual.gd 2>&1 | tee /tmp/actor-visual.log
           grep -q 'ACTOR VISUAL CAPTURE: 20 frames' /tmp/actor-visual.log
           test "$(find build/actor-visual -name '*.png' | wc -l)" -eq 20
+      - name: Capture themed enemy variations in every stage
+        run: |
+          set -o pipefail
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/pixel_themed_visual.gd 2>&1 | tee /tmp/themed-visual.log
+          grep -q 'THEMED QA PASSED: 48 distinct designs' /tmp/themed-visual.log
+          test "$(find build/themed-visual -name '*.png' | wc -l)" -eq 48
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -45,4 +54,6 @@ jobs:
           path: |
             build/actor-visual/*.png
             /tmp/actor-*.log
+            build/themed-visual/*.png
+            /tmp/themed-visual.log
           if-no-files-found: warn
