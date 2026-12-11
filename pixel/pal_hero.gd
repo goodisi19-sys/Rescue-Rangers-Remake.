@@ -19,8 +19,8 @@ static func box_texture() -> ImageTexture:
 	return decode(BOX_PNG)
 
 static func walk_pose(t: float, carrying: bool) -> int:
-	# State-local PAL time; 3 poses, 8 frames each. Rendering does not change physics.
-	var phase = floori(maxf(0.0,t)*50.0/8.0)%3
+	# State-local PAL time; 3 poses in the observed 1-2-3-2 cycle, 8 frames each. Rendering does not change physics.
+	var phase = [0,1,2,1][floori(maxf(0.0,t)*50.0/8.0+0.00001)%4]
 	return (7 if carrying else 1)+phase
 
 static func pal_time(t: float) -> float:
