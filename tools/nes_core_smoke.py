@@ -4,6 +4,7 @@ import argparse
 import ctypes as C
 import hashlib
 import json
+import struct
 from pathlib import Path
 import tempfile
 
@@ -53,13 +54,15 @@ def fixture():
     return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
-        input_schedule=None, observe_ram=None, observe_state=None):
+        input_schedule=None, observe_ram=None, observe_state=None, observe_audio=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
     def bind(name,restype,*args):
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
     state={"video":0,"audio":0,"last":None,"pressed":False,"format":0,"keys":set()}
+    # Optional PCM capture, frame by frame; never store proprietary audio on disk.
+    frame_pcm=bytearray()
     checkpoints={}
     samples={100,200,300,400,500,600,700,719,750,800,850,900,950,1000,1100,1200,1249}
     with tempfile.TemporaryDirectory() as tmp:
@@ -88,10 +91,15 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 state["video"]+=1
                 state["last"]=(w,h,pitch,hashlib.sha256(C.string_at(p,pitch*h)).hexdigest())
         @AUDIO
-        def audio(l,r): state["audio"]+=1
+        def audio(l,r):
+            state["audio"]+=1
+            if observe_audio is not None:
+                frame_pcm.extend(struct.pack("=hh", l, r))
         @BATCH
         def batch(p,n):
             state["audio"]+=n
+            if observe_audio is not None and n:
+                frame_pcm.extend(C.string_at(p, n*4))
             return n
         @POLL
         def poll(): pass
@@ -130,7 +138,10 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
                 elif input_schedule is not None:
                     state["keys"]=set(input_schedule(i))
+                frame_pcm.clear()
                 step()
+                if observe_audio is not None:
+                    observe_audio(i, bytes(frame_pcm))
                 if observe_ram is not None:
                     observe_ram(i,C.string_at(memory,memory_size))
                 if observe_state is not None and i % 10 == 0:
@@ -198,4 +209,12 @@ if __name__=="__main__":
             run(a.core, a.rom.read_bytes(), a.frames, False)
         else:
             rom, expected_ram = fixture()
-            run(a.core, rom, a.frames, True, expected_ram=expected_ram)
+            pcm_lengths = []
+            def check_pcm(frame, pcm):
+                assert frame == len(pcm_lengths), 'PCM callback frame order'
+                assert len(pcm) % 4 == 0, 'Incomplete stereo PCM sample'
+                pcm_lengths.append(len(pcm))
+            run(a.core, rom, a.frames, True, expected_ram=expected_ram,
+                observe_audio=check_pcm)
+            assert len(pcm_lengths) == a.frames and sum(pcm_lengths) > 0, 'No frame PCM captured'
+            print('PASS: frame PCM capture', len(pcm_lengths), 'frames', sum(pcm_lengths)//4, 'stereo samples')
