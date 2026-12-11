@@ -392,7 +392,7 @@ func load_boss() -> void:
 	if foot >= 232:
 		foot = 208
 	var p = Vector2(x,foot)
-	boss = {"kind":str(rec["boss"]),"hp":int(rec["hp"]),"max_hp":int(rec["hp"]),"home":p,"p":p,"arena":arena_left,"timer":0.0,"stun":0.0,"ammo":0.0,"vulnerable":false,"active":false,"visible":true,"attack":false,"phases":rec["phases"],"phase_time":0.0}
+	boss = {"kind":str(rec["boss"]),"hp":int(rec["hp"]),"max_hp":int(rec["hp"]),"home":p,"p":p,"arena":arena_left,"timer":0.0,"stun":0.0,"ammo":0.0,"vulnerable":false,"active":false,"visible":true,"attack":false,"phases":rec["phases"],"phase_time":0.0,"phase_index":0,"phase_clock":0.0}
 	gate_x = arena_left+248
 
 func body(p: Vector2) -> Rect2:
@@ -682,17 +682,27 @@ func tick_boss(dt: float) -> void:
 	var phase_index = 1 if int(boss["hp"])*2<=int(boss["max_hp"]) else 0
 	var phase: Dictionary = boss["phases"][phase_index]
 	var duration = maxf(1.0,float(phase["duration"])/48.0)
-	var u = fposmod(float(boss["timer"]),duration)/duration
+	# A phase transition must not skip the warning/attack window or teleport
+	# the boss just because the next phase has a different cycle length.
+	if int(boss.get("phase_index",0))!=phase_index:
+		boss["phase_index"] = phase_index
+		boss["phase_clock"] = 0.0
+		boss["phase_time"] = 0.0
+	var clock = float(boss.get("phase_clock",0.0))+dt
+	boss["phase_clock"] = clock
+	var u = fposmod(clock,duration)/duration
 	var previous = float(boss["phase_time"])
 	boss["phase_time"] = u
-	boss["vulnerable"] = u>=0.58 or float(boss["stun"])>0
-	boss["attack"] = u>=0.25 and u<0.58
+	var warning_end = clampf(float(phase["telegraph"])/float(phase["duration"]),0.18,0.34)
+	var vulnerable_start = clampf(1.0-float(phase["vulnerable"])/float(phase["duration"]),0.48,0.7)
+	boss["vulnerable"] = u>=vulnerable_start
+	boss["attack"] = u>=warning_end and u<vulnerable_start
 	var home: Vector2 = boss["home"]
 	var p = home
 	var kind = str(boss["kind"])
 	match kind:
 		"mole":
-			p.x = home.x+sin(floor(float(boss["timer"])/duration)*1.8)*36
+			p.x = home.x+sin(floor(clock/duration)*1.8)*36
 			p.y = home.y+18*(1.0-clampf((u-0.12)*7,0,1))
 		"mepps":
 			p.x = home.x+sin(u*TAU)*37
@@ -707,7 +717,7 @@ func tick_boss(dt: float) -> void:
 			if u>0.15 and u<0.52:
 				p.y -= sin((u-0.15)/0.37*PI)*38
 	boss["p"] = p
-	if previous<0.34 and u>=0.34:
+	if previous<warning_end and u>=warning_end:
 		var aim = signf(nearest_runner(p).pos.x-p.x)
 		match kind:
 			"mole":
@@ -739,11 +749,27 @@ func tick_boss(dt: float) -> void:
 		boss["ammo"] = 0.0
 		var nearby = 0
 		for c in crates:
-			if Vector2(c["p"]).x >= arena and Vector2(c["p"]).x <= arena+256:
+			var cp: Vector2 = c["p"]
+			if not bool(c["thrown"]) and cp.x >= arena and cp.x <= arena+256 and support_near(cp+Vector2(0,7)):
 				nearby += 1
+		# Count only grounded, reachable ammunition, never spent projectiles.
+		# Refill two distinct positions rather than stacking crates at one point.
 		if nearby < 2:
-			var x = arena+30
-			crates.append({"p":Vector2(x,surface_at(x,100)-7),"v":Vector2.ZERO,"thrown":false})
+			for dx in [30.0,66.0,96.0,194.0,222.0]:
+				var x = arena+dx
+				var y = surface_at(x,156)
+				if y>=232:
+					continue
+				var cp = Vector2(x,y-7)
+				var occupied = false
+				for c in crates:
+					if Vector2(c["p"]).distance_to(cp)<20:
+						occupied = true
+						break
+				if occupied or boss_bounds().grow(4).has_point(cp):
+					continue
+				crates.append({"p":cp,"v":Vector2.ZERO,"thrown":false})
+				break
 
 func tick_crates(dt: float) -> void:
 	for i in range(crates.size()-1,-1,-1):
@@ -1416,7 +1442,7 @@ func draw_boss() -> void:
 	if bool(boss["active"]):
 		for i in range(int(boss["max_hp"])):
 			px(Rect2(p.x-22+i*6,p.y-52,5,3),"#d9614e" if i<int(boss["hp"]) else "#453141")
-		if not bool(boss["vulnerable"]) and u<0.25:
+		if not bool(boss["vulnerable"]) and not bool(boss["attack"]):
 			px(Rect2(p.x-1,p.y-58,3,7),"#f4d16e")
 		if kind=="fat_cat" and u>=0.52 and u<0.82:
 			var home: Vector2 = boss["home"]
