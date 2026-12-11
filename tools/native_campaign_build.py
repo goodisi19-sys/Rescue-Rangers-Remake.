@@ -42,10 +42,13 @@ from engine_pack import CODE_BASE, build as pack_campaign
 from expand_prg import BANK, HEADER, expand
 from pal_campaign_layout import bind_campaign_layout
 from inspect_pal_music import CONFIG_SIZE
+from music_stock_rooms import resolve_room_cues
+from pal_campaign_data import build_stage_music
 from restaurant_layout import FIRST_CONFIG, read_range
 from rom_patch import digest, validate_rom
 
 ROOT = Path(__file__).resolve().parents[1]
+STOCK_PROFILE = ROOT / "audio/pal_stock_profile.json"
 SELECTOR_SITE = 0xD8BD
 SELECTOR_LENGTH = 6
 CONFIG_BANK_SITES = ((0xD907, 5), (0xD9AD, 5), (0xD9CF, 5))
@@ -109,9 +112,17 @@ def config_template(source):
 
 
 def build_campaign(blueprints, bindings_profile, native_ids, template, music=None,
-                   actors=None, dialogue=True):
-    """Compile, pack and assemble the whole campaign without a ROM."""
+                   actors=None, dialogue=True, *, source_rom=None):
+    """Compile the campaign and resolve stock cues from the exact PAL ROM when provided."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
+    bonus_music = None
+    if source_rom is not None:
+        if music is not None:
+            raise InstallError("Private builds use the approved stock soundtrack")
+        profile = json.loads(STOCK_PROFILE.read_text(encoding="utf-8"))
+        commands = build_stage_music(catalog, profile, source_rom)
+        music = dict(zip(catalog["order"], commands, strict=True))
+        bonus_music = resolve_room_cues(source_rom)["bonus"]
     _, layouts = bind_campaign_layout(catalog, native_ids)
     bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
     profile = {}
@@ -130,7 +141,7 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     if music is None:
         music = stock_music.resolve(blueprints)
     assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
-    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music,
+    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music, bonus_music=bonus_music,
                           actor_tables=actor_tables, boss_rows=boss_rows,
                           dialogue=assets)
     if assets is not None:
@@ -342,7 +353,6 @@ def main():
     private.add_argument("--blueprints", type=Path, default=ROOT / "design/blueprints")
     private.add_argument("--bindings", type=Path, required=True)
     private.add_argument("--native-ids", type=Path, required=True)
-    private.add_argument("--music", type=Path)
     private.add_argument("--out", type=Path, required=True)
     private.add_argument("--enable-screen-hook", action="store_true",
                          help="Install the verified $CA81 screen hook (needs a traced layout reader)")
@@ -354,8 +364,8 @@ def main():
                   for path in sorted(glob.glob(str(args.blueprints / "*.json")))]
     ids = json.loads(args.native_ids.read_text(encoding="utf-8"))
     profile = json.loads(args.bindings.read_text(encoding="utf-8"))
-    music = json.loads(args.music.read_text(encoding="utf-8")) if args.music else None
     if args.command == "build":
+        music = json.loads(args.music.read_text(encoding="utf-8")) if args.music else None
         image, engine, catalog = build_campaign(blueprints, profile, ids, bytes(25), music)
         if args.out.exists():
             raise SystemExit("Choose a new output directory")
@@ -369,9 +379,10 @@ def main():
               f"engine {len(engine['bank'].data)} bytes")
         return
     source = args.rom.read_bytes()
+    validate_rom(source)
     template = config_template(source)
     actors = json.loads((ROOT / "design/actors/campaign_actors.json").read_text(encoding="utf-8"))
-    image, engine, _ = build_campaign(blueprints, profile, ids, template, music, actors=actors)
+    image, engine, _ = build_campaign(blueprints, profile, ids, template, actors=actors, source_rom=source)
     output, manifest = install(source, image, engine,
                                enable_screen_hook=args.enable_screen_hook)
     if args.out.suffix.lower() != ".nes" or args.out.exists():

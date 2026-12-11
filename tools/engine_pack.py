@@ -134,7 +134,7 @@ def _entry_spawn(bundle, screen_id):
     return 24, 192
 
 
-def build(catalog, layouts, bindings, blueprints, template, *, music=None,
+def build(catalog, layouts, bindings, blueprints, template, *, music=None, bonus_music=None,
           actor_tables=None, boss_rows=None, dialogue=None):
     """Return an engine image for the whole campaign.
 
@@ -148,6 +148,11 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None,
         raise CampaignError("Invalid campaign order")
     if len(template) != 25:
         raise CampaignError("Native config template must be 25 bytes")
+    if music is not None and (not isinstance(music, dict) or set(music) != set(order)
+            or any(type(value) is not int or not 0 <= value <= 255 for value in music.values())):
+        raise CampaignError("Music table must assign a byte to every campaign stage")
+    if bonus_music is not None and (type(bonus_music) is not int or not 0 <= bonus_music <= 255):
+        raise CampaignError("Bonus music must be a command byte")
     music = music or {}
     page_of = {}
     segments = []
@@ -199,7 +204,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None,
                     "kind": "bonus", "screens": [target],
                     "spawn_cell": (0, 12),
                     "pixel_spawn": (exit_cell[0] * 16 + 8, (exit_cell[1] + 1) * 16),
-                    "flags": FLAG_BONUS, "music": music.get(stage, 0),
+                    "flags": FLAG_BONUS, "music": music.get(stage, 0) if bonus_music is None else bonus_music,
                     "layout_row": bonus_row, "exit_cell": exit_cell,
                 })
                 segments.append({
@@ -457,7 +462,7 @@ def manifest(image):
         "stages": image["stages"],
         "segments": [
             {"step": step, "stage": segment["stage"], "stageIndex": segment["stage_index"],
-             "kind": segment["kind"], "screens": segment["screens"],
+             "kind": segment["kind"], "screens": segment["screens"], "music": segment["music"],
              "spawnCell": list(segment["spawn_cell"]), "flags": segment["flags"],
              "triggers": [{"kind": t[0], "cellX": t[1], "cellY": t[2],
                            "target": t[3], "camera": t[4]} for t in segment["triggers"]]}

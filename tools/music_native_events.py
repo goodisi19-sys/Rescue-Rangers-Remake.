@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Read-only PAL music-event trace plus private diagnostic of the stock dispatcher.
+
+Exact local Europe ROM only. Diagnostic reset is used in memory, never
+installed into the playable cartridge. No ROM, audio, or graphics are written.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from inspect_pal_music import inspect_music, MUSIC_INDEX
+from nes_core_smoke import run
+from rom_patch import validate_rom
+from expand_prg import HEADER, BANK
+
+COMMAND=0xCE20
+COMMAND_SHA256="cde77aad76009ab8ccffff1207b89a716cddcce966c4a872e17b645d706616ea"
+LATCH=0xB6
+QUEUE=0xF0
+CASES=((3,0x44,3),(3,0x44,7),(0x0F,0x44,0x0F),(3,0x44,0x79),(3,0x44,0x7F))
+EXPECTED=bytes((3,0x44,7,7,0x0F,0x0F,3,0x79,3,0x7F))
+
+def diagnostic(source):
+    validate_rom(source)
+    fixed=HEADER+7*BANK
+    off=fixed+COMMAND-0xC000
+    if hashlib.sha256(source[off:off+17]).hexdigest()!=COMMAND_SHA256:
+        raise ValueError("Unexpected stock command dispatcher")
+    image=bytearray(source)
+    code=bytearray.fromhex("78 d8 a2 ff 9a a9 00 8d 00 20 8d 01 20")
+    for i,(latch,queue,command) in enumerate(CASES):
+        code.extend((0xA9,latch,0x85,LATCH,0xA9,queue,0x85,QUEUE,
+                     0xA9,command,0x20,COMMAND&255,COMMAND>>8,
+                     0xA5,LATCH,0x8D,i*2,3,0xA5,QUEUE,0x8D,i*2+1,3))
+    addr=0xFEF0
+    loop=addr+len(code)
+    code.extend((0x4C,loop&255,loop>>8))
+    off=fixed+addr-0xC000
+    if image[off:off+len(code)]!=b"\xff"*len(code):
+        raise ValueError("Diagnostic padding not available")
+    image[off:off+len(code)]=code
+    image[fixed+0x3FFC:fixed+0x3FFE]=addr.to_bytes(2,"little")
+    return bytes(image)
+
+def verify(core,source):
+    validate_rom(source)
+    observed=[]
+    run(core,diagnostic(source),5,False,observe_ram=lambda _,ram: observed.append(ram[0x300:0x30A]))
+    if observed[-1]!=EXPECTED:
+        raise RuntimeError("Stock dispatcher contract failed")
+    areas=inspect_music(source)
+    start=int(areas["1-1"]["config_offset"],16)+MUSIC_INDEX
+    base=areas["1-1"]["music_byte"]
+    alternate=areas["5-1"]["music_byte"]
+    if base==alternate:
+        raise ValueError("Expected distinct music commands")
+    modified=bytearray(source)
+    modified[start]=alternate
+    traces=[]
+    checkpoints=[]
+    for image in (source,bytes(modified)):
+        trace=[]
+        result=run(core,image,1250,False,True,observe_ram=lambda frame,ram: trace.append((frame,ram[0x40],ram[0x72],ram[0x73],ram[LATCH],ram[QUEUE])))
+        traces.append(trace)
+        checkpoints.append(result["frames"])
+    if checkpoints[0]!=checkpoints[1]:
+        raise RuntimeError("Music byte changed gameplay video checkpoints")
+    changes=[]
+    for trace,command in zip(traces,(base,alternate)):
+        stage=next(i for i,row in enumerate(trace) if row[1]==4 and row[4]==command)
+        if any(row[4]!=command for row in trace[stage:]):
+            raise RuntimeError("Music latch not preserved through observed gameplay")
+        if len(set(row[5] for row in trace[730:]))<2:
+            raise RuntimeError("No sound queue activity during controller movement")
+        changes.append({"stage_entry_frame":stage,"music_latch":command})
+    if changes[0]["stage_entry_frame"]!=changes[1]["stage_entry_frame"]:
+        raise RuntimeError("Cue assignment changed stage timing")
+    if [r[:4] for r in traces[0]]!=[r[:4] for r in traces[1]]:
+        raise RuntimeError("Cue assignment changed observed game state")
+    opening=[]
+    def slow(frame):
+        return {3} if 120<=frame<=550 and frame%90<12 else ()
+    def observe(frame,ram):
+        event=(ram[0x40],ram[LATCH])
+        if not opening or opening[-1][1:]!=event:
+            opening.append((frame,*event))
+    run(core,source,1800,False,input_schedule=slow,observe_ram=observe)
+    if not all(any(row[1:]==event for row in opening) for event in ((2,1),(3,15),(3,2))):
+        raise RuntimeError("Expected native menu/opening transitions missing")
+    return {"dispatcher_contract":"verified","stage_commands":changes,"opening":opening,
+            "matching_video_checkpoints":len(checkpoints[0]),"scope":"native cue latch and short original gameplay only"}
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("core",type=Path)
+    p.add_argument("rom",type=Path)
+    a=p.parse_args()
+    print(json.dumps(verify(a.core,a.rom.read_bytes()),indent=2))
