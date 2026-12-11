@@ -1,6 +1,7 @@
 extends SceneTree
 # Executes the actual Godot campaign scene, not a separate geometry simulator.
 const GAME = preload("res://pixel/campaign.tscn")
+const ROUTES = preload("res://tests/pixel_route_inputs.gd")
 var failed = 0
 var checks = 0
 
@@ -129,6 +130,81 @@ func run() -> void:
 	g.crates.append({"p":target,"v":Vector2.ZERO,"thrown":true})
 	g.tick_crates(1.0/60.0)
 	check(int(g.boss["hp"])==old_hp-1,"boss hit by thrown crate in vulnerable phase")
+	# Replay from each authored spawn using only controller commands. This proves
+	# collision geometry and transitions, not survival against the complete enemy roster.
+	for route in ROUTES.routes():
+		var stage = int(route["stage"])
+		g.dialogue_lines.clear()
+		g.menu = false
+		g.finished = false
+		g.pause_in_game = false
+		g.load_stage(stage)
+		g.hp = 3
+		g.lives = 3
+		g.enemies.clear()
+		g.mechanisms.clear()
+		g.boss.clear()
+		var reached = false
+		for command in route.get("commands",[]):
+			var dir = int(command[1])
+			var inputs = [dir<0,dir>0,int(command[2])!=0,false,false,false]
+			for frame in range(int(command[0])):
+				g.tick(1.0/60.0,inputs)
+				if not g.dialogue_lines.is_empty() and g.dialogue_next:
+					reached = true
+					break
+			if reached:
+				break
+		check(reached,"controller-only geometry route "+str(stage+1)+" at "+str(g.pos))
+		if reached:
+			while not g.dialogue_lines.is_empty():
+				g.advance_dialogue()
+			check(g.finished if stage==11 else g.stage_index==stage+1,"story transition "+str(stage+1))
+	# Test all four boss damage gates, phases and lethal hit by an actual projectile collision.
+	for stage in [2,5,8,11]:
+		g.dialogue_lines.clear()
+		g.finished = false
+		g.load_stage(stage)
+		g.enemies.clear()
+		g.mechanisms.clear()
+		g.pos = Vector2(float(g.boss["arena"])+30,208)
+		g.shown_final_intro = true
+		g.boss["active"] = true
+		g.hp = 3
+		var initial_hp = int(g.boss["hp"])
+		g.boss["vulnerable"] = false
+		g.boss["stun"] = 0.0
+		g.crates.append({"p":g.boss_bounds().get_center(),"v":Vector2.ZERO,"thrown":true})
+		g.tick_crates(1.0/60.0)
+		check(int(g.boss["hp"])==initial_hp,"boss shield "+str(stage+1))
+		for hit in range(initial_hp):
+			g.boss["vulnerable"] = true
+			g.boss["stun"] = 0.0
+			g.crates.append({"p":g.boss_bounds().get_center(),"v":Vector2.ZERO,"thrown":true})
+			g.tick_crates(1.0/60.0)
+		check(int(g.boss["hp"])==0,"boss defeat through crate collisions "+str(stage+1))
+		g.dialogue_lines.clear()
+		g.pos = g.exits[0]
+		g.grounded = true
+		check(g.tick_markers(true),"boss gate opens after defeat "+str(stage+1))
+		while not g.dialogue_lines.is_empty():
+			g.advance_dialogue()
+	# Pause and last-life restart are real code paths, not separate simulations.
+	g.finished = false
+	g.dialogue_lines.clear()
+	g.load_stage(0)
+	g.pause_in_game = true
+	var paused_pos = g.pos
+	frames(g,20,right)
+	check(g.pos==paused_pos,"pause freezes physics")
+	g.pause_in_game = false
+	g.lives = 1
+	g.hp = 1
+	g.immunity = 0
+	g.damage(false)
+	check(g.reset_requested,"last-life restart scheduled safely")
+	g.tick(1.0/60.0,neutral)
+	check(not g.reset_requested and g.lives==3 and g.hp==3,"last-life restart restores level safely")
 	if failed==0:
 		print("PIXEL CAMPAIGN TESTS PASSED: "+str(checks))
 		quit(0)
