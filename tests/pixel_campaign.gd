@@ -116,6 +116,24 @@ func run() -> void:
 	g.hp = 1
 	g.damage(false)
 	check(g.hp==3 and g.pos==g.checkpoint,"death and respawn")
+	# Bring a ready ranged enemy into range and let the normal attack timer run.
+	g.load_stage(0)
+	g.enemies.clear()
+	g.enemies.append({"p": Vector2(180,110), "home": Vector2(180,110),
+		"dir": 1, "kind": 2, "fire": 0.0})
+	g.pos = Vector2(20,110)
+	g.tick_enemies(1.0/60.0)
+	g.pos.x = 100
+	for frame in range(18):
+		g.tick_enemies(1.0/60.0)
+	check(g.shots.is_empty() and g.enemies[0]["warning"], "ranged attack telegraphs before firing")
+	for frame in range(3):
+		g.tick_enemies(1.0/60.0)
+	check(g.shots.size()==1, "ranged enemy fires after warning")
+	g.crates.append({"p": Vector2(180,100), "v": Vector2.ZERO, "thrown": true})
+	g.tick_crates(1.0/60.0)
+	check(g.enemies.is_empty() and g.enemy_defeats.size()==1,
+		"thrown crate removes enemy collision and starts defeat animation")
 	# Fixture at authored exit tests transition itself; not a whole-stage replay.
 	g.load_stage(0)
 	g.pos = g.exits[0]

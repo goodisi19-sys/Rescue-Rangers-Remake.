@@ -55,6 +55,7 @@ var app_focused = true
 const STAGE_CUES = [3,7,8,4,11,5,7,6,9,6,5,12]
 const FIGHT_CUES = {2:0x1e,5:0x1e,8:0x0e,11:0x1f}
 var used_checkpoints: Dictionary = {}
+var enemy_defeats: Array[Dictionary] = []
 var gate_x = INF
 var world_width = 256.0
 var pos = Vector2(24,208)
@@ -168,6 +169,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	stage_index = clampi(index,0,11)
 	reset_requested = false
 	shots.clear()
+	enemy_defeats.clear()
 	used_checkpoints.clear()
 	level = data["levels"][stage_index]
 	bonus_id = optional_id
@@ -528,13 +530,16 @@ func tick_enemies(dt: float) -> void:
 			continue
 		var kind = int(e["kind"])
 		var distance = absf(p.x-pos.x)
-		e["fire"] = maxf(0,float(e.get("fire",1.0))-dt)
+		var in_attack_range = kind != 0 and distance<124 and absf(pos.y-p.y)<65
+		# Banking at least the warning window keeps an offscreen enemy from firing on entry.
+		var ready_floor = 0.33 if not in_attack_range else 0.0
+		e["fire"] = maxf(ready_floor,float(e.get("fire",1.0))-dt)
 		e["warning"] = false
 		var speed = 30.0+float(kind)*4
 		if kind==0 and distance<68 and absf(pos.y-p.y)<24:
 			e["dir"] = 1 if pos.x>p.x else -1
 			speed = 65.0
-		if kind in [1,2,3] and distance<124 and absf(pos.y-p.y)<65:
+		if in_attack_range:
 			var cd = float(e["fire"])
 			e["warning"] = cd>0 and cd<0.33
 			if cd<=0:
@@ -653,6 +658,10 @@ func tick_crates(dt: float) -> void:
 		var hit = false
 		for j in range(enemies.size()-1,-1,-1):
 			if Rect2(p-Vector2(6,6),Vector2(12,12)).intersects(Rect2(Vector2(enemies[j]["p"])-Vector2(9,18),Vector2(18,18))):
+				enemy_defeats.append({
+					"p": enemies[j]["p"], "kind": enemies[j]["kind"],
+					"dir": signf(v.x), "start": elapsed,
+				})
 				enemies.remove_at(j)
 				score += 100
 				hit = true
@@ -824,6 +833,8 @@ func tick(dt: float, controls: Array) -> void:
 		dialogue_pressed = pressed_now
 		return
 	elapsed += dt
+	while not enemy_defeats.is_empty() and elapsed-float(enemy_defeats[0]["start"])>=0.28:
+		enemy_defeats.pop_front()
 	immunity = maxf(0,immunity-dt)
 	checkpoint_flash = maxf(0,checkpoint_flash-dt)
 	message_time = maxf(0,message_time-dt)
@@ -1319,6 +1330,12 @@ func _draw() -> void:
 		if bool(e.get("warning",false)):
 			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
 			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
+	for effect in enemy_defeats:
+		var age = clampf((elapsed-float(effect["start"]))/0.28,0.0,1.0)
+		var p: Vector2 = effect["p"]
+		p += Vector2(float(effect["dir"])*age*17,-sin(age*PI)*13)
+		sprite(int(effect["kind"]),Rect2(p.round()-Vector2(13,25),Vector2(26,28)),
+			Color(1.0,0.84,0.56,1.0-age))
 	for c in crates:
 		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
 	for shot in shots:
