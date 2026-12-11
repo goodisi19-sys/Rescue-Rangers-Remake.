@@ -1,0 +1,14 @@
+# Warm Bakery — populated ten-room visual iteration
+
+User requested warm inviting bakery, real objects and animations. Extends the two-room pilot, without changing Codex's main branch. Exact local source blob 6a29a5fe5ea11e6e5c88c3b489e18d013f0f66e8 matches tools/bakery_warm_rooms.py. PAL source SHA 317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da; Nestopia pinned 42058b8d0dd3f1cad84dce3ada9cc42724b57e69, archive checksums OK.
+
+## Results
+- Previous two-room pilot: the apparent X126 stall was not a scroll defect in this test. Right-only control stops at x74 against first crate. Right+B pulses reach camera1 by frame1050. RIGHT + B pulses every37 (14 on) + A every65 (32 on) from frame750 reach camera1, x238 at frame1050. No forced RAM edits. This reaches the end of the temporary two-screen layout, not a native exit.
+- Ten independently bootable warm-art rooms, using authored terrain and all b/e markers. Total 15 crate records (type4), 8 enemy records (ID39). No claim that every individual crate/enemy interaction was tested. All ten reach game state4 at frame720 in 850-frame runs. S09 and B01 remain separate diagnostics; no door or route hookup.
+- Shared eight-screen cartridge: 185 authored 8x8 tiles of 205 available, 66 decorative metatiles plus fixed terrain/cart/pit IDs. All 21 stock prize tiles, F0–FF definitions, attributes and both original prize palettes preserved. 14 crates and 8 enemy records. 20 available art tile slots remain. Original sprites untouched. Separate passable pit ID40 instead of cleared-cell ID93; sampled passability is not exhaustive collision proof.
+- 2400-frame normal controller replay of the populated first row reaches camera6 (S07) at least once; death/restart occurs on gaps. No uninterrupted successful first row traversal claimed. All room spawns are diagnostic; star markers remain unbound and actual bonus pickup/door/mechanism logic is absent. Background is still repetitive and oven/shelf compositions require more artistic variation. This is not a finished level.
+- Use warm ochre/cream palettes; retain the owner-approved visual acceptance document. Actual local contact sheet includes frame800 for each independent room, not generated concept art. No copyrighted ROM or graphics committed.
+
+Reproduction:
+`python tools/verify_bakery_warm_rooms.py "$PAL_ROM" "$NESTOPIA_CORE" design/blueprints/1-1-bakery.json`
+Local tests used the equivalent ctypes input harness; the repository wrapper has not been independently executed. Next integrate the shared art/pointers with the verified Codex route, tune controller replay and authored marker positions for fair jumps, then implement genuine pickups, NMI-safe visual animations and native mechanism adapter. Page27 remains private diagnostic allocation and must be reconciled with all other campaign stages.
