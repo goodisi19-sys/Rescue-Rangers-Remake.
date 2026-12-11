@@ -11,6 +11,7 @@ const ROOM_ART = [
 	preload("res://pixel/art/rooms_0.svg"), preload("res://pixel/art/rooms_1.svg"),
 	preload("res://pixel/art/rooms_2.svg"), preload("res://pixel/art/rooms_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
+const ACTOR_MOTION_ART = preload("res://pixel/art/actors_motion.svg")
 const VIEW_W = 480.0
 const WORLD_H = 240.0
 const CELL = 16
@@ -1309,6 +1310,11 @@ func _input(event: InputEvent) -> void:
 func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
 	draw_texture_rect_region(OBJECT_ART,destination,Rect2(id*48,0,48,48),tint)
 
+# Dedicated pixel poses: no collision geometry or animation-dependent hitboxes.
+func actor_sprite(id: int, destination: Rect2, frame: int, direction: int = 1, tint: Color = Color.WHITE) -> void:
+	var row = clampi(frame,0,3) + (4 if direction<0 else 0)
+	draw_texture_rect_region(ACTOR_MOTION_ART,destination,Rect2(id*48,row*48,48,48),tint)
+
 func px(r: Rect2, c: String) -> void:
 	draw_rect(r,Color(c))
 
@@ -1438,7 +1444,13 @@ func draw_boss() -> void:
 		px(Rect2(p-Vector2(16,20),Vector2(32,6)),"#906448")
 	else:
 		var tint = Color("#fff1c0") if bool(boss["vulnerable"]) and int(elapsed*12)%2==0 else Color.WHITE
-		sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(25,46),Vector2(50,48)),tint)
+		var frame = int(elapsed*8)%2
+		if bool(boss["attack"]):
+			frame = 3
+		elif bool(boss["active"]) and not bool(boss["vulnerable"]):
+			frame = 2
+		var look = -1 if nearest_runner(p).pos.x < p.x else 1
+		actor_sprite(int(BOSS_SPRITES[kind]),Rect2(p.round()-Vector2(25,46),Vector2(50,48)),frame,look,tint)
 	if bool(boss["active"]):
 		for i in range(int(boss["max_hp"])):
 			px(Rect2(p.x-22+i*6,p.y-52,5,3),"#d9614e" if i<int(boss["hp"]) else "#453141")
@@ -1508,8 +1520,13 @@ func _draw() -> void:
 		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(elapsed*4+p.x)*2)),Vector2(20,20)))
 	for e in enemies:
 		var p: Vector2 = e["p"]
-		var bob = int(elapsed*12)%2
-		sprite(int(e["kind"]),Rect2(p.round()-Vector2(13,25+bob),Vector2(26,28)))
+		var kind = int(e["kind"])
+		var frame = int(elapsed*9+float(e["phase"]))%2
+		if bool(e.get("warning",false)):
+			frame = 2
+		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
+			frame = 3
+		actor_sprite(kind,Rect2(p.round()-Vector2(13,25),Vector2(26,28)),frame,int(e["dir"]))
 		if bool(e.get("warning",false)):
 			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
 			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
