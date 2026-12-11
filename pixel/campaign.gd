@@ -1003,7 +1003,11 @@ func tick_runner(runner: Runner, dt: float, controls: Array) -> int:
 		runner.velocity.y = -115
 	runner.velocity.y += GRAVITY*dt
 	move_h(runner.velocity.x*dt,runner)
+	var airborne = not runner.grounded
+	var falling_speed = runner.velocity.y
 	move_v(runner.velocity.y*dt,runner)
+	if airborne and runner.grounded and falling_speed >= 48.0 and music_bridge != null and music_cue >= 0:
+		music_bridge.playEffect("land")
 	if not recoiling and action and not runner.prev_action:
 		use_crate(up,runner)
 	runner.prev_action = action
