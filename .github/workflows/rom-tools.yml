@@ -65,6 +65,10 @@ jobs:
       - run: python tools/expand_prg.py self-test
       - run: python tools/test_pal_memory_safety.py
       - run: python tools/test_native_stock_music.py
+      - run: python tools/test_build_campaign_dialogue.py
+      - run: python tools/test_dialogue_events.py
+      - run: python tools/test_full_dialogue.py
+      - run: python tools/dialogue_placement.py
       - run: python tools/pack_authoring_bank.py design/blueprints/1-1-bakery.json
       - run: python tools/campaign_prg.py self-test
       - run: python tools/install_campaign_banks.py self-test
