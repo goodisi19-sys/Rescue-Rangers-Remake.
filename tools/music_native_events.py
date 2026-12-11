@@ -17,6 +17,10 @@ from expand_prg import HEADER, BANK
 
 COMMAND=0xCE20
 COMMAND_SHA256="cde77aad76009ab8ccffff1207b89a716cddcce966c4a872e17b645d706616ea"
+SFX_COMMAND=0xCE31
+SFX_SHA256="055f400f2b804a9cfe964c75a17fc5a208df10537857aba336c55c09764d532b"
+SFX_CASES=((3,0x83,0x25),(3,3,0x25),(3,0x24,0x25),(3,0x83,0x52),(3,0x83,0x24))
+SFX_EXPECTED=bytes((3,0x25,3,3,3,0x25,3,0x52,3,0x24))
 LATCH=0xB6
 QUEUE=0xF0
 CASES=((3,0x44,3),(3,0x44,7),(0x0F,0x44,0x0F),(3,0x44,0x79),(3,0x44,0x7F))
@@ -27,17 +31,21 @@ def verify_dispatcher(source):
     offset = HEADER + 7 * BANK + COMMAND - 0xC000
     if hashlib.sha256(source[offset:offset + 17]).hexdigest() != COMMAND_SHA256:
         raise ValueError("Unexpected stock sound-command routine")
+    offset = HEADER + 7 * BANK + SFX_COMMAND - 0xC000
+    if hashlib.sha256(source[offset:offset + 34]).hexdigest() != SFX_SHA256:
+        raise ValueError("Unexpected stock SFX-command routine")
 
 
-def diagnostic(source):
+def diagnostic(source, *, sfx=False):
     validate_rom(source)
     verify_dispatcher(source)
     fixed=HEADER+7*BANK
     image=bytearray(source)
     code=bytearray.fromhex("78 d8 a2 ff 9a a9 00 8d 00 20 8d 01 20")
-    for i,(latch,queue,command) in enumerate(CASES):
+    entry, cases = (SFX_COMMAND, SFX_CASES) if sfx else (COMMAND, CASES)
+    for i,(latch,queue,command) in enumerate(cases):
         code.extend((0xA9,latch,0x85,LATCH,0xA9,queue,0x85,QUEUE,
-                     0xA9,command,0x20,COMMAND&255,COMMAND>>8,
+                     0xA9,command,0x20,entry&255,entry>>8,
                      0xA5,LATCH,0x8D,i*2,3,0xA5,QUEUE,0x8D,i*2+1,3))
     addr=0xFEF0
     loop=addr+len(code)
@@ -55,6 +63,10 @@ def verify(core,source):
     run(core,diagnostic(source),5,False,observe_ram=lambda _,ram: observed.append(ram[0x300:0x30A]))
     if observed[-1]!=EXPECTED:
         raise RuntimeError("Stock dispatcher contract failed")
+    observed.clear()
+    run(core,diagnostic(source,sfx=True),5,False,observe_ram=lambda _,ram: observed.append(ram[0x300:0x30A]))
+    if observed[-1]!=SFX_EXPECTED:
+        raise RuntimeError("Stock SFX dispatcher priority/latch contract failed")
     areas=inspect_music(source)
     start=int(areas["1-1"]["config_offset"],16)+MUSIC_INDEX
     base=areas["1-1"]["music_byte"]
@@ -117,7 +129,7 @@ def verify(core,source):
         frame=next(row[0] for row in opening if row[1:]==(state,cue))
         if not any(opening_pcm[frame+2:frame+100]):
             raise RuntimeError(f"Native scene {state}/{cue:02x} remained silent")
-    return {"dispatcher_contract":"verified","stage_commands":changes,"opening":opening,
+    return {"dispatcher_contract":"verified","sfx_dispatcher_contract":"verified","stage_commands":changes,"opening":opening,
             "changed_pcm_frames":len(changed_pcm),"first_changed_pcm_frame":changed_pcm[0],
             "matching_video_checkpoints":len(checkpoints[0]),
             "scope":"original menu/opening and short original gameplay; not isolated SFX or expansion scenes"}

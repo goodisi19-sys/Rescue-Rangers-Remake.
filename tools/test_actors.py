@@ -37,6 +37,7 @@ class ActorRuntimeTest(unittest.TestCase):
     def test_player_damage_and_death(self):
         result = sim_actors.run_player_tests()
         self.assertTrue(result["death"])
+        self.assertEqual(result["damage_sfx_calls"], result["hits"])
 
     def test_boss_exit_gate(self):
         self.assertEqual(sim_actors.run_boss_exit_gate_test(),

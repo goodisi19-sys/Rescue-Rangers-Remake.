@@ -84,3 +84,9 @@ restore the owning stage cue. This is config wiring, not a verified
 new-campaign door traversal. Reproduce the room trace locally with
 `python tools/music_stock_rooms.py CORE ROM` (shared harness wrapper of the
 standalone local diagnostic). Boss behavior remains DeepSeek's scope.
+
+## Native SFX entry and player damage
+
+Exact PAL ROM and pinned Nestopia: an isolated enemy-contact replay with native object type 39 changed queue `$F0` to `$25` at frame 752, with a player reaction and invulnerability counter. The no-enemy walking control did not issue this cue. Pickup and throw controls observed `$52` and `$24` respectively; a jump-associated `$72` was observed later in the jump trace, not yet identified as takeoff or landing. PCM differs in the corresponding action windows; the stage latch remains `$03`.
+
+Fixed-bank SFX entry `$CE31` (34-byte SHA256 `055f400f2b804a9cfe964c75a17fc5a208df10537857aba336c55c09764d532b`) was verified using a private in-memory reset diagnostic. It leaves music latch `$B6` intact, accepts effects after a processed queue command, and does not replace pending stage music. The expansion actor runtime now requests `$25` once per accepted hazard hit, not per overlap frame. The native driver's existing priority rules remain authoritative. Synthetic actor tests count calls separately from music. Real expansion hazard playback still requires acceptance replay.

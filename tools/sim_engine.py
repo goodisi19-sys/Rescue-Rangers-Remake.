@@ -133,6 +133,7 @@ def build_rom(image, engine, driver):
     banks[15][:len(driver.data)] = driver.data
     sound = assemble(".org $CE20\n sta $B6\n rts\n", 0xCE20)
     banks[15][0x0E20:0x0E20 + len(sound.data)] = sound.data
+    banks[15][0x0E31] = 0x60  # synthetic SFX return, not a sound driver
     fixed = engine["fixed"].data
     banks[15][FIXED_BASE - 0xC000:FIXED_BASE - 0xC000 + len(fixed)] = fixed
     return HEADER + b"".join(bytes(bank) for bank in banks)

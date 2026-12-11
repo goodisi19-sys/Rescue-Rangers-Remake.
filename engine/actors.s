@@ -64,6 +64,9 @@ BOSS_VULN     = $02
 BOSS_CLEARED  = $04
 BOSS_MUSIC_STARTED = $08
 STOCK_SOUND_COMMAND = $CE20
+STOCK_SFX_COMMAND = $CE31
+; Observed native enemy-contact reaction on exact Europe PAL cartridge.
+STOCK_SFX_PLAYER_HIT = $25
 ; Indexed by actor_pack.BOSSES (0=none, 1=mole, 2=mepps, 3=robo_cat, 4=fat_cat).
 BOSS_FIGHT_CUES: .byte 0, $1E, $1E, $0E, $1F
 
@@ -245,6 +248,14 @@ eng_actors_update:
         jsr eng_boss_attack
         lda #0
         sta S_INPUT_HIT
+        ; S_HIT is cleared each frame; invulnerability gates actual damage.
+        ; Native SFX priority protects pending music and the music latch.
+        lda S_HIT
+        and #1
+        beq .no_sfx
+        lda #STOCK_SFX_PLAYER_HIT
+        jsr STOCK_SFX_COMMAND
+.no_sfx:
         rts
 
 ; ---------------------------------------------------------------------------
