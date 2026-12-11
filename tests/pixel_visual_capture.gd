@@ -1,0 +1,48 @@
+extends SceneTree
+const GAME = preload("res://pixel/campaign.tscn")
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	root.size = Vector2i(960,540)
+	var g = GAME.instantiate()
+	root.add_child(g)
+	await process_frame
+	g.set_physics_process(false)
+	g.menu = false
+	g.pad_active = true
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/pixel-visual"))
+	var count = 0
+	for i in range(12):
+		var all: Array = g.data["levels"][i]["screens"]
+		for s in all:
+			g.load_stage(i,str(s["id"]) if s["role"]=="bonus" else "")
+			var room: Dictionary = {}
+			for r in g.rooms:
+				if r["screen"]["id"]==s["id"]:
+					room = r
+					break
+			if room.is_empty():
+				push_error("Missing visual room "+str(s["id"]))
+				quit(1)
+				return
+			var x = float(room["offset"])+128
+			g.pos = Vector2(x,g.surface_at(x,100))
+			g.camera_x = clampf(x-240,0,maxf(0,g.world_width-480))
+			g.elapsed = 1.3
+			g.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var im = root.get_texture().get_image()
+			if im==null or im.is_empty():
+				push_error("Empty frame")
+				quit(1)
+				return
+			var path = "res://build/pixel-visual/%02d-%s.png"%[i+1,str(s["id"])]
+			if im.save_png(path)!=OK:
+				push_error("Cannot save "+path)
+				quit(1)
+				return
+			count += 1
+	print("PIXEL VISUAL CAPTURE: "+str(count))
+	quit(0 if count==121 else 1)
