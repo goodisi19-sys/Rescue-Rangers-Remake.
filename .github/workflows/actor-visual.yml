@@ -1,0 +1,48 @@
+name: Actor sprite visual QA
+on:
+  push:
+    branches: ["remake/codex-final-polish"]
+    paths:
+      - "pixel/art/actors_pixel_v2.svg"
+      - "pixel/campaign.gd"
+      - "tests/pixel_actor_visual.gd"
+      - ".github/workflows/actor-visual.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot 4.5.1
+        run: |
+          set -eux
+          curl -fL --retry 3 https://github.com/godotengine/godot-builds/releases/download/4.5.1-stable/Godot_v4.5.1-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x /tmp/godot/Godot_v4.5.1-stable_linux.x86_64
+          ln -s /tmp/godot/Godot_v4.5.1-stable_linux.x86_64 /tmp/godot/godot
+          echo /tmp/godot >> "$GITHUB_PATH"
+      - name: Import and verify complete solo replay
+        run: |
+          set -o pipefail
+          godot --headless --editor --path . --import 2>&1 | tee /tmp/actor-import.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/actor-import.log; then exit 1; fi
+          timeout 90s godot --headless --path . --script res://tests/pixel_verified_solo_replay.gd 2>&1 | tee /tmp/actor-replay.log
+          grep -q 'FIXED SOLO REPLAY PASSED: 12 stages' /tmp/actor-replay.log
+      - name: Capture actual enemy and boss poses
+        run: |
+          set -o pipefail
+          command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb xauth)
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 90s xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 960x540 --audio-driver Dummy --script res://tests/pixel_actor_visual.gd 2>&1 | tee /tmp/actor-visual.log
+          grep -q 'ACTOR VISUAL CAPTURE: 20 frames' /tmp/actor-visual.log
+          test "$(find build/actor-visual -name '*.png' | wc -l)" -eq 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-actor-render-frames
+          path: |
+            build/actor-visual/*.png
+            /tmp/actor-*.log
+          if-no-files-found: warn
