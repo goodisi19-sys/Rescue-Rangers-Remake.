@@ -44,6 +44,8 @@ var boss: Dictionary = {}
 var shots: Array[Dictionary] = []
 var reset_requested = false
 var pause_in_game = false
+var menu_notice = ""
+var menu_index = 0
 var used_checkpoints: Dictionary = {}
 var gate_x = INF
 var world_width = 256.0
@@ -884,17 +886,51 @@ func _notification(what: int) -> void:
 		prev_action = false
 		prev_up = false
 
+func classic_available() -> bool:
+	return OS.has_feature("android") and Engine.has_singleton("AndroidRuntime") and Engine.has_singleton("JavaClassWrapper")
+
+func open_classic() -> void:
+	if not classic_available():
+		menu_notice = "Классическая кампания доступна в объединённой Android-сборке."
+		return
+	var java = Engine.get_singleton("JavaClassWrapper")
+	var runtime = Engine.get_singleton("AndroidRuntime")
+	var launcher = java.wrap("org.rescuerangers.expansion.ClassicLaunch")
+	if launcher == null:
+		menu_notice = "Эта сборка пока не содержит ядро оригинальной игры."
+		return
+	var activity = runtime.getActivity()
+	if activity == null:
+		menu_notice = "Не удалось получить Android Activity."
+		return
+	fingers.clear()
+	launcher.open(activity)
+
+func activate_menu(index: int) -> void:
+	match index:
+		0: start_campaign(false)
+		1:
+			if has_save:
+				start_campaign(true)
+		2: dale = not dale
+		3: open_classic()
+
 func ui_click(p: Vector2) -> bool:
 	if not dialogue_lines.is_empty():
 		advance_dialogue()
 		return true
 	if menu or finished:
-		if Rect2(300,215,360,56).has_point(p):
-			start_campaign(false)
-		elif Rect2(300,286,360,56).has_point(p) and has_save:
-			start_campaign(true)
-		elif Rect2(300,357,360,56).has_point(p):
-			dale = not dale
+		for i in range(4):
+			if Rect2(245,214+i*59,470,49).has_point(p):
+				menu_index = i
+				activate_menu(i)
+				break
+		return true
+	if pause_in_game and Rect2(340,318,280,50).has_point(p):
+		pause_in_game = false
+		editing = false
+		menu = true
+		fingers.clear()
 		return true
 	if Rect2(870,7,84,46).has_point(p):
 		editing = not editing
@@ -931,7 +967,11 @@ func _input(event: InputEvent) -> void:
 				pause_in_game = not pause_in_game
 			fingers.clear()
 		elif menu and event.keycode == KEY_ENTER:
-			start_campaign(has_save)
+			activate_menu(menu_index)
+		elif menu and event.keycode == KEY_UP:
+			menu_index = posmod(menu_index-1,4)
+		elif menu and event.keycode == KEY_DOWN:
+			menu_index = posmod(menu_index+1,4)
 		elif menu and event.keycode == KEY_C:
 			dale = not dale
 	if event is InputEventJoypadButton and event.pressed and not menu and event.button_index==JOY_BUTTON_START:
@@ -940,7 +980,11 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventJoypadButton and event.pressed and menu:
 		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
-			start_campaign(has_save)
+			activate_menu(menu_index)
+		elif event.button_index == JOY_BUTTON_DPAD_UP:
+			menu_index = posmod(menu_index-1,4)
+		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+			menu_index = posmod(menu_index+1,4)
 		elif event.button_index == JOY_BUTTON_X:
 			dale = not dale
 	if event is InputEventScreenTouch:
@@ -968,7 +1012,7 @@ func _input(event: InputEvent) -> void:
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
 	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		if menu or finished or pause_in_game:
+		if menu or finished or pause_in_game or not dialogue_lines.is_empty():
 			ui_click(event.position)
 
 func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
@@ -1197,6 +1241,8 @@ func _draw() -> void:
 		draw_rect(Rect2(0,60,960,480),Color(0.1,0.08,0.14,0.65))
 		text_at(Vector2(390,245),"ПАУЗА",42,Color("#ffe3a0"))
 		text_at(Vector2(255,290),"Нажмите Ⅱ или START для продолжения",24)
+		px(Rect2(340,318,280,50),"#6b4c42")
+		text_at(Vector2(412,350),"Главное меню",22)
 
 func draw_dialogue() -> void:
 	var line: Array = dialogue_lines[dialogue_index]
@@ -1263,10 +1309,12 @@ func draw_menu() -> void:
 	text_at(Vector2(250,193),"Операция «Золотой ход»",31,Color("#dfad6d"))
 	if finished:
 		text_at(Vector2(316,202),"Кампания завершена!",24,Color("#f5d9a1"))
-	for i in range(3):
-		var y = 215+i*71
-		px(Rect2(300,y,360,56),"#6b4c42" if i!=1 or has_save else "#403543")
-		px(Rect2(300,y,360,3),"#d4a36a")
-		var title = ["Новая игра","Продолжить","Герой: "+("Дейл" if dale else "Чип")][i]
-		text_at(Vector2(330,y+37),title,25,Color("#f9e3b2"))
-	text_at(Vector2(303,463),"12 уровней • 4 босса • пиксельная кампания",17,Color("#c3ac99"))
+	for i in range(4):
+		var y = 214+i*59
+		px(Rect2(245,y,470,49),"#6b4c42" if i!=1 or has_save else "#403543")
+		px(Rect2(245,y,470,3),"#d4a36a" if menu_index==i else "#927458")
+		if menu_index==i:
+			px(Rect2(245,y,5,49),"#f6d29a")
+		var title = ["Золотой ход — новая игра","Продолжить","Герой: "+("Дейл" if dale else "Чип"),"Оригинальная кампания"][i]
+		text_at(Vector2(273,y+32),title,24,Color("#f9e3b2"))
+	text_at(Vector2(245,485),menu_notice if not menu_notice.is_empty() else "12 новых уровней • 4 босса • оригинальная игра",16,Color("#c3ac99"))
