@@ -7,7 +7,7 @@ on:
       - "android-nes/**"
       - "addons/classic_android/**"
       - "tests/pixel*.gd"
-      - "tests/pixel_bakery_inputs.json"
+      - "tests/pixel_*_inputs.json"
       - "project.godot"
       - "export_presets.cfg"
       - ".github/workflows/unified-android.yml"
@@ -92,8 +92,8 @@ jobs:
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/unified-import.log; then exit 1; fi
           timeout 90s godot --headless --path . --script res://tests/pixel_campaign.gd 2>&1 | tee /tmp/unified-tests.log
           grep -q 'PIXEL CAMPAIGN TESTS PASSED' /tmp/unified-tests.log
-          timeout 90s godot --headless --path . --script res://tests/pixel_bakery_replay.gd 2>&1 | tee /tmp/unified-bakery.log
-          grep -q 'Cellar loaded via keyboard dialogue advance' /tmp/unified-bakery.log
+          timeout 90s godot --headless --path . --script res://tests/pixel_opening_replay.gd 2>&1 | tee /tmp/unified-opening.log
+          grep -q 'Rooftops loaded through live Bakery and Cellar gameplay' /tmp/unified-opening.log
           timeout 90s godot --headless --path . --script res://tests/pixel_input.gd 2>&1 | tee /tmp/unified-input.log
           grep -q 'PIXEL INPUT TESTS PASSED' /tmp/unified-input.log
       - name: Build unified Android APK
