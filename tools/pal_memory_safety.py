@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Private PAL memory diagnostics. No ROM, tiles or save-state bytes exported."""
 import argparse
+from contextlib import redirect_stdout
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 from expand_prg import BANK, HEADER, EXPANDED_SIZE, expand
@@ -155,4 +157,7 @@ if __name__=="__main__":
     p.add_argument("--rooms",action="store_true")
     args=p.parse_args()
     source=args.rom.read_bytes()
-    print(json.dumps(probe_rooms(args.core,source) if args.rooms else probe_wram(args.core,source),indent=2))
+    probe = probe_rooms if args.rooms else probe_wram
+    with redirect_stdout(sys.stderr):
+        result = probe(args.core, source)
+    print(json.dumps(result, indent=2))

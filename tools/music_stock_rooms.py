@@ -6,7 +6,9 @@ core with normal START input. It enters stock rooms directly, not through
 the original route or the expansion dispatcher. Never writes ROM/audio.
 """
 import argparse
+from contextlib import redirect_stdout
 import json
+import sys
 from pathlib import Path
 from inspect_pal_music import CONFIG_SIZE, MUSIC_INDEX, TABLE_ENTRIES
 from restaurant_layout import TABLE, word, read_range
@@ -65,4 +67,6 @@ if __name__=="__main__":
     p.add_argument("core",type=Path)
     p.add_argument("rom",type=Path)
     a=p.parse_args()
-    print(json.dumps(replay_room_cues(a.core,a.rom.read_bytes()),indent=2))
+    with redirect_stdout(sys.stderr):
+        result = replay_room_cues(a.core, a.rom.read_bytes())
+    print(json.dumps(result, indent=2))

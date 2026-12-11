@@ -5,8 +5,10 @@ Exact local Europe ROM only. Diagnostic reset is used in memory, never
 installed into the playable cartridge. No ROM, audio, or graphics are written.
 """
 import argparse
+from contextlib import redirect_stdout
 import hashlib
 import json
+import sys
 from pathlib import Path
 from inspect_pal_music import inspect_music, MUSIC_INDEX
 from nes_core_smoke import run
@@ -95,4 +97,6 @@ if __name__=="__main__":
     p.add_argument("core",type=Path)
     p.add_argument("rom",type=Path)
     a=p.parse_args()
-    print(json.dumps(verify(a.core,a.rom.read_bytes()),indent=2))
+    with redirect_stdout(sys.stderr):
+        result = verify(a.core, a.rom.read_bytes())
+    print(json.dumps(result, indent=2))
