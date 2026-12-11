@@ -295,3 +295,27 @@ These 34 geometry rows are separate from the inherited campaign dispatcher's
 46 segments. The probe uses one verified tileset, empty object and prize
 streams, and empty pits as the explicit diagnostic replacement for hazard cells.
 Continuous routing, gameplay hazards and actors require separate runtime tests.
+
+## Authored geometry with all 46 campaign configs installed
+
+The private integration links the inherited campaign segment order to the 34
+installed native layout rows. Each config contains its original-format
+layout and scroll pointers, authored or diagnostic spawn, and verified stock
+music command. The stock PAL reader uses the pages in banks 0–1. The installer
+uses the native active tick and leaves the custom screen hook, actor tables,
+dialogue and font disabled. Object and prize streams are empty.
+
+```bash
+python tools/pal_campaign_geometry_image.py "$PAL_ROM" design/blueprints/*.json \
+  --diagnostic-pits --core "$NESTOPIA_CORE" --probe-slots $(seq 0 45)
+```
+
+The replay boots slot 0 normally. For other probes it uses an in-memory copy
+of the same installed image and temporarily selects the corresponding slot
+through the production selector arithmetic. All 46 slots reached their
+expected camera position and spawn at frame 692 with the expected layout
+pointer, scroll pointer and stock music command. The six intro checkpoints
+matched the stock cartridge. These direct starts exercise the installed
+config table. They leave continuous progression and conditional gameplay
+triggers unverified. An optional `--out` writes only the private base image
+before the probe substitutions.

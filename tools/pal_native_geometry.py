@@ -186,6 +186,10 @@ def verify_intro(core, source, geometry):
     """Compare title and story-frame hashes against the original cartridge."""
     first = next(iter(geometry.configs.values()))
     image = build_entry(source, [first], cartridge=expand(geometry.cartridge))
+    return verify_intro_frames(core, source, image)
+
+
+def verify_intro_frames(core, source, image):
     stock = run(core, source, 650, False, restaurant_probe=True)["frames"]
     repacked = run(core, image, 650, False, restaurant_probe=True)["frames"]
     if not stock or repacked != stock:

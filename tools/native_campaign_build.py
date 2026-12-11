@@ -114,7 +114,7 @@ def config_template(source):
 
 
 def build_campaign(blueprints, bindings_profile, native_ids, template, music=None,
-                   actors=None, dialogue=True, *, source_rom=None):
+                   actors=None, dialogue=True, *, source_rom=None, native_pages=None):
     """Compile the campaign and resolve stock cues from the exact PAL ROM when provided."""
     _, catalog = compile_catalog(blueprints, "1-1", native_screen_ids=native_ids)
     bonus_music = None
@@ -127,14 +127,17 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
         bonus_music = resolve_room_cues(source_rom)["bonus"]
     _, layouts = bind_campaign_layout(catalog, native_ids)
     bundles = {bp["stage"]: compile_blueprint(bp) for bp in blueprints}
-    profile = {}
-    for symbol, entry in bindings_profile.items():
-        if isinstance(entry, dict):
-            tile, kind = entry["metatile"], entry["collision"]
-        else:
-            tile, kind = entry
-        profile[symbol] = {"metatile": tile, "collision": kind}
-    bindings = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
+    if native_pages is None:
+        profile = {}
+        for symbol, entry in bindings_profile.items():
+            if isinstance(entry, dict):
+                tile, kind = entry["metatile"], entry["collision"]
+            else:
+                tile, kind = entry
+            profile[symbol] = {"metatile": tile, "collision": kind}
+        native_pages = {stage: bind_metatiles(bundle, profile) for stage, bundle in bundles.items()}
+    elif bindings_profile is not None or source_rom is None:
+        raise InstallError("Prebound native pages require the exact PAL source and no symbolic profile")
     actor_tables = None
     boss_rows = None
     if actors is not None:
@@ -143,7 +146,7 @@ def build_campaign(blueprints, bindings_profile, native_ids, template, music=Non
     if music is None:
         music = stock_music.resolve(blueprints)
     assets = dialogue_assets.load_defaults(catalog["order"]) if dialogue else None
-    image = pack_campaign(catalog, layouts, bindings, bundles, template, music=music, bonus_music=bonus_music,
+    image = pack_campaign(catalog, layouts, native_pages, bundles, template, music=music, bonus_music=bonus_music,
                           actor_tables=actor_tables, boss_rows=boss_rows,
                           dialogue=assets)
     if assets is not None:
