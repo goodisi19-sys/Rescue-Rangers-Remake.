@@ -44,22 +44,29 @@ def replay_room_cues(core,source):
         image=bytearray(source)
         image[TABLE:TABLE+2]=source[TABLE+2*slot:TABLE+2*slot+2]
         changes=[]
+        audible=[]
         def observe(frame,ram):
             value=(ram[0x40],ram[0x72],ram[0x73],ram[0xb6])
             if not changes or changes[-1][1:]!=value:
                 changes.append((frame,*value))
         run(core,bytes(image),1200,False,
             input_schedule=lambda f:{3} if 120<=f<=640 and f%90<12 else (),
-            observe_ram=observe)
+            observe_ram=observe,
+            observe_audio=lambda frame,pcm: audible.append(any(pcm)))
         actual=[(f,cue) for f,state,area,step,cue in changes if state==4 and area==0 and step==0]
         expected=cues["bonus"] if slot in BONUS_SLOTS else cues["boss_intro"]
         if not any(cue==expected for f,cue in actual):
             raise RuntimeError(f"Slot {slot}: missing stock entry cue")
+        start=next(f for f,cue in actual if cue==expected)
+        if len(audible)!=1200 or not any(audible[start+2:start+100]):
+            raise RuntimeError(f"Slot {slot}: no audible PCM after room cue")
         if slot in OBSERVED_BOSS_FIGHT:
-            start=next(f for f,cue in actual if cue==expected)
-            if not any(f>start and cue==OBSERVED_BOSS_FIGHT[slot] for f,cue in actual):
+            fight=next((f for f,cue in actual if f>start and cue==OBSERVED_BOSS_FIGHT[slot]),None)
+            if fight is None:
                 raise RuntimeError(f"Slot {slot}: missing stock fight cue")
-        report.append({"slot":slot,"active_gameplay_changes":actual})
+            if not any(audible[fight+2:fight+100]):
+                raise RuntimeError(f"Slot {slot}: silent PCM after fight cue")
+        report.append({"slot":slot,"active_gameplay_changes":actual,"nonzero_pcm_frames":sum(audible[start:])})
     return {"cues":cues,"rooms":report,"scope":"direct stock-room selection, not normal campaign completion"}
 
 if __name__=="__main__":
