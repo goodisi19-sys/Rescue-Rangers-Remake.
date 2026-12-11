@@ -13,6 +13,7 @@ const ROOM_ART = [
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const ACTOR_MOTION_ART = preload("res://pixel/art/actors_pixel_v2.svg")
 const ThemedEnemies = preload("res://pixel/themed_enemies.gd")
+const EnemyProfiles = preload("res://pixel/enemy_profiles.gd")
 const VIEW_W = 480.0
 const WORLD_H = 240.0
 const CELL = 16
@@ -285,7 +286,14 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 					"~": pits.append(Rect2(tile,Vector2(16,16)))
 					"P": spawn = foot
 					"b": crates.append({"p":foot-Vector2(0,7),"v":Vector2.ZERO,"thrown":false})
-					"e": enemies.append({"p":foot,"home":foot,"dir":-1,"kind":(stage_index+x+y)%4,"phase":float(x)*0.43,"fire":1.0+float(x%3)*0.4,"warning":false})
+					"e":
+						var kind = (stage_index+x+y)%4
+						# Two previously unused thematic designs replace duplicate encounters.
+						if stage_index==3 and str(screen["id"])=="S08":
+							kind = 2
+						if stage_index==8 and str(screen["id"])=="S08":
+							kind = 3
+						enemies.append({"p":foot,"home":foot,"dir":-1,"kind":kind,"phase":float(x)*0.43,"fire":1.0+float(x%3)*0.4,"warning":false,"attack_time":0.0})
 					"*": bonuses.append(tile+Vector2(8,8))
 					"C": checkpoints.append(foot)
 					"D":
@@ -608,8 +616,8 @@ func tick_shots(dt: float) -> void:
 		var shot: Dictionary = shots[i]
 		var p: Vector2 = shot["p"]
 		var v: Vector2 = shot["v"]
-		if str(shot["kind"]) in ["rock","bolt"]:
-			v.y += 230*dt
+		var gravity = float(shot.get("gravity",230.0 if str(shot["kind"]) in ["rock","bolt"] else 0.0))
+		v.y += gravity*dt
 		p += v*dt
 		shot["p"] = p
 		shot["v"] = v
@@ -637,43 +645,50 @@ func tick_enemies(dt: float) -> void:
 		if absf(p.x-target.x)>VIEW_W+40:
 			continue
 		var kind = int(e["kind"])
+		var profile = EnemyProfiles.profile(stage_index,kind)
+		var effect = str(profile[9])
 		var distance = absf(p.x-target.x)
-		var in_attack_range = kind != 0 and distance<124 and absf(target.y-p.y)<65
-		# Banking at least the warning window keeps an offscreen enemy from firing on entry.
-		var ready_floor = 0.33 if not in_attack_range else 0.0
+		var in_attack_range = distance<float(profile[2]) and absf(target.y-p.y)<float(profile[3])
+		var warning_time = float(profile[4])
+		var cooldown = float(profile[5])
+		var ready_floor = warning_time if not in_attack_range else 0.0
 		e["fire"] = maxf(ready_floor,float(e.get("fire",1.0))-dt)
+		e["attack_time"] = maxf(0.0,float(e.get("attack_time",0.0))-dt)
 		e["warning"] = false
-		var speed = 30.0+float(kind)*4
-		if kind==0 and distance<68 and absf(target.y-p.y)<24:
-			e["dir"] = 1 if target.x>p.x else -1
-			speed = 65.0
+		var speed = float(profile[0])
+		# Contact enemies now announce a short rush; other actors use a
+		# profile-specific shot and pause briefly during the release pose.
 		if in_attack_range:
 			var cd = float(e["fire"])
-			e["warning"] = cd>0 and cd<0.33
-			if cd<=0:
-				var aim = signf(target.x-p.x)
-				if kind==1:
-					add_shot(p-Vector2(0,13),Vector2(aim*82,-105),"bolt")
-				elif kind==2:
-					add_shot(p-Vector2(0,13),Vector2(aim*105,0),"spark")
-				else:
-					add_shot(p-Vector2(0,8),Vector2(aim*25,80),"spark")
-				e["fire"] = 2.3 if kind==2 else 2.8
-		var step = float(e["dir"])*speed*dt
-		var nx = p.x+step
-		if absf(nx-home.x)>26 or (int(e["kind"])!=3 and not support_near(Vector2(nx,p.y))):
+			e["warning"] = cd>0.0 and cd<warning_time
+			if cd<=0.0:
+				e["dir"] = 1 if target.x>=p.x else -1
+				e["attack_time"] = 0.42 if kind==0 else 0.22
+				e["fire"] = cooldown
+				if kind!=0:
+					var v = EnemyProfiles.projectile(effect,kind,float(profile[1]),float(e["dir"]))
+					var before = shots.size()
+					add_shot(p-Vector2(0,8 if kind==3 else 13),v,"bolt" if kind==1 else "spark",2.0)
+					if shots.size()>before:
+						shots.back()["effect"] = effect
+						shots.back()["gravity"] = EnemyProfiles.gravity_for(effect,kind)
+		if kind==0 and float(e["attack_time"])>0.0:
+			speed = float(profile[1])
+		elif bool(e["warning"]) or (kind!=0 and float(e["attack_time"])>0.0):
+			speed *= 0.45
+		var nx = p.x+float(e["dir"])*speed*dt
+		if absf(nx-home.x)>float(profile[6]) or (kind!=3 and not support_near(Vector2(nx,p.y))):
 			e["dir"] = -int(e["dir"])
 		else:
 			p.x = nx
-		if int(e["kind"])==3:
-			p.y = home.y+sin(elapsed*3+float(e["phase"]))*7
+		if kind==3:
+			p.y = home.y+sin(elapsed*float(profile[8])+float(e["phase"]))*float(profile[7])
 		e["p"] = p
 		for runner in runners():
 			if body(runner.pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
 				damage(false,runner)
 				if reset_requested:
 					return
-
 
 func boss_bounds() -> Rect2:
 	var p: Vector2 = boss.get("p",Vector2.ZERO)
@@ -1336,6 +1351,35 @@ func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
 	draw_texture_rect_region(OBJECT_ART,destination,Rect2(id*48,0,48,48),tint)
 
 # Dedicated pixel poses: no collision geometry or animation-dependent hitboxes.
+func draw_enemy_projectile(p: Vector2, effect: String, color: String) -> void:
+	match effect:
+		"pastry":
+			px(Rect2(p-Vector2(4,2),Vector2(9,5)),"#754846")
+			px(Rect2(p-Vector2(3,3),Vector2(7,3)),"#e8ba81")
+			px(Rect2(p-Vector2(2,2),Vector2(4,1)),"#fff0c8")
+		"cream", "flour", "steam", "echo", "wind":
+			px(Rect2(p-Vector2(3,2),Vector2(7,5)),"#d1d6c9")
+			px(Rect2(p-Vector2(2,3),Vector2(4,5)),"#fff1d0")
+			px(Rect2(p+Vector2(2,-1),Vector2(2,2)),"#97b6bc")
+		"bubble", "soap", "droplet":
+			px(Rect2(p-Vector2(3,3),Vector2(7,7)),"#416b99")
+			px(Rect2(p-Vector2(2,2),Vector2(5,5)),"#80c9d1")
+			px(Rect2(p-Vector2(2,2),Vector2(2,2)),"#fff1d0")
+		"ticket", "bag", "crate":
+			px(Rect2(p-Vector2(3,3),Vector2(7,7)),"#754846")
+			px(Rect2(p-Vector2(2,2),Vector2(5,5)),"#e8ba81")
+			px(Rect2(p-Vector2(1,1),Vector2(3,1)),"#fff0c8")
+		"nut", "wrench", "cog", "scrap", "fork", "hammer":
+			px(Rect2(p-Vector2(3,3),Vector2(7,7)),"#354658")
+			px(Rect2(p-Vector2(2,2),Vector2(5,5)),"#a4bacd")
+			px(Rect2(p-Vector2(1,1),Vector2(3,3)),"#354658")
+		"tongue":
+			px(Rect2(p-Vector2(4,1),Vector2(9,3)),"#b85c68")
+			px(Rect2(p-Vector2(2,1),Vector2(5,1)),"#f1aba0")
+		_:
+			px(Rect2(p-Vector2(3,3),Vector2(7,7)),color)
+			px(Rect2(p-Vector2(1,2),Vector2(4,3)),"#fff0bd")
+
 func actor_sprite(id: int, destination: Rect2, frame: int, direction: int = 1, tint: Color = Color.WHITE) -> void:
 	var row = clampi(frame,0,5) + (6 if direction<0 else 0)
 	var source = Rect2(id*48,row*48,48,48)
@@ -1667,11 +1711,9 @@ func _draw() -> void:
 		var kind = int(e["kind"])
 		var cadence = 4.0 if kind==3 else 8.0
 		var frame = floori((PalHero.pal_time(elapsed)*50.0+float(e["phase"])*cadence)/cadence)%2
-		if kind==0 and absf(p.x-nearest_runner(p).pos.x)<68 and absf(p.y-nearest_runner(p).pos.y)<24:
-			frame = 3
 		if bool(e.get("warning",false)):
 			frame = 2
-		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
+		elif float(e.get("attack_time",0.0))>0.0:
 			frame = 3
 		ThemedEnemies.draw(self,stage_index,kind,Rect2(p.round()-Vector2(16,26),Vector2(32,28)),frame,int(e["dir"]))
 		if bool(e.get("warning",false)):
@@ -1692,8 +1734,7 @@ func _draw() -> void:
 	for shot in shots:
 		var p: Vector2 = Vector2(shot["p"]).round()
 		var color = "#c29a68" if str(shot["kind"])=="rock" else ("#a5bac1" if str(shot["kind"])=="bolt" else "#f38b43")
-		px(Rect2(p-Vector2(3,3),Vector2(7,7)),color)
-		px(Rect2(p-Vector2(1,2),Vector2(4,3)),"#fff0bd")
+		draw_enemy_projectile(p,str(shot.get("effect","")),color)
 	draw_boss()
 	draw_player(lead,dale)
 	if partner != null:
