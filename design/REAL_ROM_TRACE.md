@@ -202,3 +202,43 @@ readable.
 Immediate next step: generate the 1-1 object stream with ID 33 at the final
 cell instead of inheriting the restaurant stream, and derive the layout cell
 width from the object coordinates (the 126/128 boundary is a cell edge).
+
+## Controller replay of the authored horizontal prefix
+
+The pinned PAL core reached Bakery S02 at frame 908 and S03 at frame 1084
+using RIGHT and two A presses. The temporary S03 exit reached the native stage
+completion routine at frame 1132, and the Cellar S01 spawn appeared at frame
+1161. Disabling the exit, holding RIGHT without jumping, and leaving movement
+idle each kept the route on step 0. Removing the second screen's above-floor
+obstacles let the walking-only camera advance from column 35 to 43. Removing
+the third screen's corresponding obstacles moved its camera entry to frame
+1036.
+
+The verified lookup treats zero as a blank cell. For nonzero IDs, `$CA5B`
+and `$CA5C` load X and decrement it before indexing the bank-0 pointer
+tables. IDs 5 through 8 resolve to bank-0 addresses `$85C0`, `$86B0`,
+`$87A0` and `$8890`. These agree with the first four pages used by the
+private repack.
+
+In the repacker at `7e9d170`, the raw blueprint provides `rows`. The
+compiled bundle derives its `markers` from those rows. The raw marker
+lookup raised `StopIteration` on the checked-in Bakery. Supplying the
+derived marker in a scratch caller exposed a hard-coded initial foot Y of
+240. Reading the marker's row gives the verified initial foot Y of 208.
+The same repack scrolled through S03 with the short jump replay. The camera
+kept moving to column 54 while the player remained near screen X=126.
+Using a three-cell scroll table stopped the camera at column 48 and let the
+player reach X=214 by frame 1160. The earlier conclusion that a door is
+necessary to cross this horizontal area is superseded by this replay.
+
+```bash
+python tools/pal_authored_transition.py "$PAL_ROM" "$NESTOPIA_CORE" \
+  design/blueprints/1-1-bakery.json design/blueprints/1-2-cellar.json \
+  --bakery-prefix
+```
+
+The replay uses empty object and prize streams, a temporary X-coordinate
+exit, and only the four authored screens covered above. Its second Bakery
+screen uses the banked tile reader. Other screens use a direct private
+overlay. Hazard, door, checkpoint, and full-level progression tests remain
+open.
