@@ -68,6 +68,7 @@ var hp = 3
 var lives = 3
 var score = 0
 var immunity = 0.0
+var recoil_time = 0.0
 var carrying = false
 var cover = false
 var dale = false
@@ -90,6 +91,8 @@ var saved_stage = 0
 var saved_score = 0
 var saved_lives = 3
 var has_save = false
+var saved_finished = false
+var save_path = SAVE_PATH
 var checkpoint_flash = 0.0
 var message = ""
 var message_time = 0.0
@@ -109,28 +112,41 @@ func _ready() -> void:
 
 func read_progress() -> void:
 	var cfg = ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	has_save = cfg.load(save_path) == OK
+	if has_save:
 		saved_stage = clampi(int(cfg.get_value("campaign","stage",0)),0,11)
 		saved_score = maxi(0,int(cfg.get_value("campaign","score",0)))
 		saved_lives = clampi(int(cfg.get_value("campaign","lives",3)),1,9)
 		dale = bool(cfg.get_value("campaign","dale",false))
-		has_save = true
+		saved_finished = bool(cfg.get_value("campaign","finished",false))
 
-func save_progress() -> void:
+func save_progress() -> Error:
 	var cfg = ConfigFile.new()
 	cfg.set_value("campaign","stage",stage_index)
 	cfg.set_value("campaign","score",score)
 	cfg.set_value("campaign","lives",lives)
 	cfg.set_value("campaign","dale",dale)
-	cfg.save(SAVE_PATH)
+	cfg.set_value("campaign","finished",finished)
+	var temporary_path = save_path + ".tmp"
+	var error = cfg.save(temporary_path)
+	if error == OK:
+		error = DirAccess.rename_absolute(temporary_path,save_path)
+		if error != OK:
+			DirAccess.remove_absolute(temporary_path)
+	if error != OK:
+		push_error("Campaign save failed: " + error_string(error))
+		show_message("Не удалось сохранить игру")
+		return error
 	has_save = true
+	saved_finished = finished
 	saved_stage = stage_index
 	saved_score = score
 	saved_lives = lives
+	return OK
 
 func start_campaign(resume: bool) -> void:
 	menu = false
-	finished = false
+	finished = resume and has_save and saved_finished
 	pause_in_game = false
 	dialogue_lines.clear()
 	score = saved_score if resume and has_save else 0
@@ -138,9 +154,9 @@ func start_campaign(resume: bool) -> void:
 	hp = 3
 	main_snapshot.clear()
 	load_stage(saved_stage if resume and has_save else 0)
-	save_progress()
 	if not resume:
 		begin_dialogue("intro",false)
+		save_progress()
 
 func art_offset(index: int) -> int:
 	var result = 0
@@ -180,6 +196,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	prev_action = false
 	prev_up = false
 	immunity = 0.0
+	recoil_time = 0.0
 	var spawn = Vector2(24,208)
 	var base = art_offset(stage_index)
 	var all_screens: Array = level["screens"]
@@ -438,9 +455,12 @@ func damage(fall: bool = false) -> void:
 		pos = checkpoint
 		velocity = Vector2.ZERO
 		carrying = false
+		cover = false
 		grounded = false
+		recoil_time = 0.0
 	else:
 		velocity = Vector2(-facing*112,-150)
+		recoil_time = 0.16
 
 func show_message(s: String) -> void:
 	message = s
@@ -452,6 +472,7 @@ func use_crate(up: bool) -> void:
 		var p = pos + (Vector2(0,-32) if up else Vector2(facing*14,-15))
 		crates.append({"p":p,"v":v,"thrown":true})
 		carrying = false
+		cover = false
 		return
 	for i in range(crates.size()):
 		if not bool(crates[i]["thrown"]) and pos.distance_to(Vector2(crates[i]["p"])+Vector2(0,7)) < 30:
@@ -716,12 +737,13 @@ func advance_stage() -> void:
 	if stage_index==11:
 		finished = true
 		score += 1000
+		save_progress()
 		return
 	hp = mini(3,hp+1)
 	main_snapshot.clear()
 	load_stage(stage_index+1)
-	save_progress()
-	show_message(str(level["title"]))
+	if save_progress() == OK:
+		show_message(str(level["title"]))
 
 func tick_markers(up_edge: bool) -> bool:
 	for i in range(bonuses.size()-1,-1,-1):
@@ -811,23 +833,26 @@ func tick(dt: float, controls: Array) -> void:
 	var action = bool(controls[3])
 	var up = bool(controls[4])
 	var crouch = bool(controls[5])
-	cover = carrying and grounded and crouch
-	if direction!=0:
-		facing = direction
-	velocity.x = move_toward(velocity.x,float(0 if cover else direction)*SPEED,650*dt)
+	var recoiling = recoil_time > 0.0
+	recoil_time = maxf(0.0,recoil_time-dt)
+	cover = not recoiling and carrying and grounded and crouch
+	if not recoiling:
+		if direction!=0:
+			facing = direction
+		velocity.x = move_toward(velocity.x,float(0 if cover else direction)*SPEED,650*dt)
 	coyote = 0.095 if grounded else maxf(0,coyote-dt)
-	jump_buffer = 0.11 if jump and not prev_jump else maxf(0,jump_buffer-dt)
-	if jump_buffer>0 and coyote>0 and not cover:
+	jump_buffer = 0.11 if not recoiling and jump and not prev_jump else maxf(0,jump_buffer-dt)
+	if jump_buffer>0 and coyote>0 and not cover and not recoiling:
 		velocity.y = JUMP
 		jump_buffer = 0.0
 		coyote = 0.0
 		grounded = false
-	if not jump and prev_jump and velocity.y < -115:
+	if not recoiling and not jump and prev_jump and velocity.y < -115:
 		velocity.y = -115
 	velocity.y += GRAVITY*dt
 	move_h(velocity.x*dt)
 	move_v(velocity.y*dt)
-	if action and not prev_action:
+	if not recoiling and action and not prev_action:
 		use_crate(up)
 	prev_action = action
 	prev_jump = jump

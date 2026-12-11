@@ -22,6 +22,8 @@ func frames(g, n: int, controls: Array) -> void:
 
 func run() -> void:
 	var g = GAME.instantiate()
+	g.save_path = "user://golden_move_test.cfg"
+	DirAccess.remove_absolute(g.save_path)
 	root.add_child(g)
 	await process_frame
 	g.set_physics_process(false)
@@ -106,6 +108,10 @@ func run() -> void:
 	check(g.hp==2,"damage")
 	g.damage(false)
 	check(g.hp==2,"invulnerability")
+	var damage_x = g.pos.x
+	frames(g,6,right)
+	check(g.pos.x<damage_x-7 and g.velocity.x<0,
+		"held movement does not cancel damage recoil")
 	g.immunity = 0
 	g.hp = 1
 	g.damage(false)
@@ -205,6 +211,21 @@ func run() -> void:
 	check(g.reset_requested,"last-life restart scheduled safely")
 	g.tick(1.0/60.0,neutral)
 	check(not g.reset_requested and g.lives==3 and g.hp==3,"last-life restart restores level safely")
+	g.load_stage(11)
+	g.score = 700
+	g.advance_stage()
+	var reload = GAME.instantiate()
+	reload.save_path = g.save_path
+	root.add_child(reload)
+	reload.set_physics_process(false)
+	reload.start_campaign(true)
+	check(reload.finished and reload.score==1700 and reload.stage_index==11,
+		"campaign completion and final score survive reload")
+	reload.start_campaign(false)
+	reload.read_progress()
+	check(not reload.finished and not reload.saved_finished and reload.saved_stage==0,
+		"new game replaces completed checkpoint")
+	DirAccess.remove_absolute(g.save_path)
 	if failed==0:
 		print("PIXEL CAMPAIGN TESTS PASSED: "+str(checks))
 		quit(0)
