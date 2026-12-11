@@ -1,7 +1,7 @@
 name: Unified Android campaign
 on:
   push:
-    branches: ["remake/pixel-campaign"]
+    branches: ["remake/pixel-campaign", "remake/codex-final-polish"]
     paths:
       - "pixel/**"
       - "android-nes/**"
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      GODOT_VERSION: "4.4.1"
+      GODOT_VERSION: "4.5.1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,10 +40,10 @@ jobs:
       - name: Install Android SDK and pinned NDK
         run: |
           set -eux
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;27.2.12479018" "ndk;28.1.13356709"
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
           keytool -genkeypair -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<EOF
+          cat > "$HOME/.config/godot/editor_settings-4.5.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
@@ -96,6 +96,10 @@ jobs:
           grep -q 'Rooftops loaded through live Bakery and Cellar gameplay' /tmp/unified-opening.log
           timeout 90s godot --headless --path . --script res://tests/pixel_input.gd 2>&1 | tee /tmp/unified-input.log
           grep -q 'PIXEL INPUT TESTS PASSED' /tmp/unified-input.log
+          if test -f tests/pixel_verified_solo_replay.gd; then
+            timeout 120s godot --headless --path . --script res://tests/pixel_verified_solo_replay.gd 2>&1 | tee /tmp/unified-solo.log
+            grep -q 'FIXED SOLO REPLAY PASSED: 12 stages' /tmp/unified-solo.log
+          fi
       - name: Build unified Android APK
         run: |
           set -o pipefail
@@ -108,6 +112,8 @@ jobs:
           for name in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libretro.so lib/arm64-v8a/libnesbridge.so assets/licenses/Nestopia-COPYING.txt; do grep -Fxq "$name" /tmp/unified-files.txt; done
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree build/unified/rescue-unified.apk --file AndroidManifest.xml > /tmp/unified-manifest.txt
           grep -Fq 'org.rescuerangers.expansion.MainActivity' /tmp/unified-manifest.txt
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 build/unified/rescue-unified.apk > /tmp/unified-zipalign.log
+          python3 tools/verify_apk_alignment.py build/unified/rescue-unified.apk | tee /tmp/unified-elf.log
           git -C .core-src archive --format=tar.gz --prefix=nestopia/ HEAD > build/unified/nestopia-source.tar.gz
           git archive --format=tar.gz --prefix=rescue-frontend/ HEAD android-nes addons/classic_android .github/workflows/unified-android.yml > build/unified/frontend-source.tar.gz
           cp .core-src/COPYING build/unified/COPYING
