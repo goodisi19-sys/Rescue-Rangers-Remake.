@@ -46,6 +46,14 @@ var reset_requested = false
 var pause_in_game = false
 var menu_notice = ""
 var menu_index = 0
+var music_bridge = null
+var music_checked = false
+var music_poll = 0.0
+var music_cue = -1
+var app_focused = true
+# Approved stock-only PAL area assignments, in authored stage order.
+const STAGE_CUES = [3,7,8,4,11,5,7,6,9,6,5,12]
+const FIGHT_CUES = {2:0x1e,5:0x1e,8:0x0e,11:0x1f}
 var used_checkpoints: Dictionary = {}
 var gate_x = INF
 var world_width = 256.0
@@ -851,8 +859,59 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
 
+func desired_music_cue() -> int:
+	if not app_focused or pause_in_game or editing:
+		return -1
+	if finished:
+		return 0x1a
+	if menu:
+		return 1
+	if not bonus_id.is_empty():
+		return 0x1c
+	if not boss.is_empty():
+		if int(boss["hp"])<=0:
+			return 0x18 if stage_index==11 else 0x1b
+		if bool(boss["active"]):
+			return int(FIGHT_CUES.get(stage_index,0x1e)) if float(boss["timer"])>=0.5 else 0x0d
+	if stage_index==0 and not dialogue_lines.is_empty() and not dialogue_next:
+		return 0x0f
+	return int(STAGE_CUES[stage_index])
+
+func stop_music() -> void:
+	if music_bridge != null:
+		music_bridge.stop()
+	music_cue = -1
+
+func sync_music(dt: float) -> void:
+	if not classic_available():
+		return
+	music_poll -= dt
+	if music_poll>0:
+		return
+	music_poll = 0.5
+	if not music_checked:
+		music_checked = true
+		var java = Engine.get_singleton("JavaClassWrapper")
+		music_bridge = java.wrap("org.rescuerangers.expansion.MusicSession")
+	if music_bridge == null:
+		return
+	var desired = desired_music_cue()
+	if desired<0:
+		if music_cue>=0:
+			stop_music()
+		return
+	if music_cue==desired and music_bridge.isPlaying():
+		return
+	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
+	if activity != null and music_bridge.play(activity,desired):
+		music_cue = desired
+	else:
+		music_cue = -1
+		music_poll = 4.0
+
 func _physics_process(dt: float) -> void:
 	tick(dt,read_input())
+	sync_music(dt)
 	queue_redraw()
 
 func load_controls() -> void:
@@ -880,11 +939,16 @@ func reset_controls() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		app_focused = false
+		stop_music()
 		fingers.clear()
 		drag.clear()
 		prev_jump = false
 		prev_action = false
 		prev_up = false
+	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		app_focused = true
+		music_poll = 0.0
 
 func classic_available() -> bool:
 	return OS.has_feature("android") and Engine.has_singleton("AndroidRuntime") and Engine.has_singleton("JavaClassWrapper")
@@ -904,6 +968,8 @@ func open_classic() -> void:
 		menu_notice = "Не удалось получить Android Activity."
 		return
 	fingers.clear()
+	app_focused = false
+	stop_music()
 	launcher.open(activity)
 
 func activate_menu(index: int) -> void:
