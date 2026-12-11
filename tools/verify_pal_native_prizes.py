@@ -11,7 +11,7 @@ from native_stage_records import encode_screens
 from nes_core_smoke import run
 
 PAL_SHA = "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da"
-CARRY = 0xBA
+CARRY = 0x347  # Observed held-object marker in this isolated probe, not a general ABI.
 X = 0xC0
 GAME_STATE = 0x40
 CELL = 0x4FE  # Observed in the isolated row-2 first-screen diagnostic only.
@@ -71,8 +71,8 @@ def verify(core,source):
     if any(t[779][GAME_STATE]!=4 or t[779][CELL]!=0xF4 for t in (no_pick,carry,thrown)):
         raise RuntimeError("Crate not observed at its diagnostic cell")
     if not (no_pick[814][X]==58 and no_pick[814][CARRY]==0
-            and carry[814][X]==124 and carry[814][CARRY]==0xFE
-            and carry[869][CARRY]==0xFE and thrown[814][CARRY]==0xFE
+            and carry[814][X]==124 and carry[814][CARRY]==12
+            and carry[869][CARRY]==12 and thrown[814][CARRY]==12
             and thrown[820][CARRY]==0 and thrown[869][CARRY]==0
             and thrown[814][CELL]==0x93 and no_pick[814][CELL]==0xF4):
         raise RuntimeError("Pickup/throw did not distinguish the controls")
