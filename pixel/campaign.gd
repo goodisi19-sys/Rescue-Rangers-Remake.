@@ -3,6 +3,7 @@ extends Node2D
 # rendering is 2x nearest-neighbour; no emulator or ROM runs in the app.
 const Data = preload("res://pixel/campaign_data.gd")
 const EnvironmentBackdrop = preload("res://pixel/environment_backdrop.gd")
+const EnvironmentMotion = preload("res://pixel/environment_motion.gd")
 const OriginalHero = preload("res://pixel/original_hero.gd")
 const Dialogue = preload("res://pixel/dialogue_ru.gd")
 const EXIT_DIALOGUE = {0:"bakery_trail",1:"cellar_exit",2:"mole_defeated",3:"sewer_exit",4:"station_exit",5:"zipper_rescue",6:"scrapyard_exit",7:"assembly_exit",8:"robot_defeated",9:"tower_exit",10:"airship_exit",11:"finale"}
@@ -1302,6 +1303,7 @@ func fan_anim(center: Vector2, radius: float, seed: int) -> void:
 func draw_decor(room: Dictionary) -> void:
 	var x = float(room["offset"])
 	var i = int(room["original_index"])
+	EnvironmentMotion.draw(self, stage_index, x, i, elapsed)
 	if stage_index == 0:
 		match i:
 			3:
