@@ -32,37 +32,41 @@ def validate_variant(old,new):
         assert all((rows[13][x]=="~")== (rows[14][x]=="~") for x in range(16))
     print("PASS: redesigned route structure, supported markers, open pits, unchanged stage links")
 
+def route_controller(blueprint, history, *, objects):
+    grid = [screen["rows"] for screen in blueprint["screens"][:8]]
+    last_jump=-100
+    prev=None
+    stuck=0
+    def tile(x,y):
+        if not (0<=x<2048 and 0<=y<15):return "."
+        return grid[x//256][y][(x%256)//16]
+    def controller(f):
+        nonlocal last_jump,prev,stuck
+        if 120<=f<=640 and f%90<12:return {3}
+        if f<750 or not history or history[-1][0x40]!=4:return ()
+        r=history[-1]
+        wx=r[0x13]*256+r[0x10]+r[0xc0]
+        y=r[0xc2]
+        keys={7}
+        if objects and (f-750)%37<14:keys.add(0)
+        stuck=stuck+1 if prev==wx else 0
+        prev=wx
+        row=(y+1)//16
+        supported=0<=row<15 and abs(y-row*16)<=2 and any(tile(wx+dx,row) in "#=" for dx in (-5,0,5))
+        ahead=any(tile(wx+dx,row) not in "#=" or tile(wx+dx,row-1)=="#" for dx in (12,34))
+        if f-last_jump>31 and supported and (ahead or stuck>5 or (f-750)%89<4):last_jump=f
+        if f-last_jump<28:keys.add(8)
+        return keys
+    return controller
+
 def verify(core,source,new):
     from bakery_route_art import build
     from nes_core_smoke import run
-    grid=[s["rows"] for s in new["screens"][:8]]
     result={}
     for objects in (False,True):
         image,stats=build(source,new,NAMES,objects=objects)
         history=[]
-        last_jump=-100
-        prev=None
-        stuck=0
-        def tile(x,y):
-            if not (0<=x<2048 and 0<=y<15):return "."
-            return grid[x//256][y][(x%256)//16]
-        def controller(f):
-            nonlocal last_jump,prev,stuck
-            if 120<=f<=640 and f%90<12:return {3}
-            if f<750 or not history or history[-1][0x40]!=4:return ()
-            r=history[-1]
-            wx=r[0x13]*256+r[0x10]+r[0xc0]
-            y=r[0xc2]
-            keys={7}
-            if objects and (f-750)%37<14:keys.add(0)
-            stuck=stuck+1 if prev==wx else 0
-            prev=wx
-            row=(y+1)//16
-            supported=0<=row<15 and abs(y-row*16)<=2 and any(tile(wx+dx,row) in "#=" for dx in (-5,0,5))
-            ahead=any(tile(wx+dx,row) not in "#=" or tile(wx+dx,row-1)=="#" for dx in (12,34))
-            if f-last_jump>31 and supported and (ahead or stuck>5 or (f-750)%89<4):last_jump=f
-            if f-last_jump<28:keys.add(8)
-            return keys
+        controller = route_controller(new, history, objects=objects)
         run(core,image,1850,False,input_schedule=controller,observe_ram=lambda f,r:history.append(r))
         reached={}
         for f,r in enumerate(history):

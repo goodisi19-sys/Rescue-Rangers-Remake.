@@ -30,11 +30,20 @@ SUPPORTING_TILE = 0xA7  # Diagnostic grounding control for the authored gaps.
 GAP_JUMPS = ((1155, 1185), (1268, 1301), (1530, 1555), (1565, 1595), (1670, 1700), (1725, 1755))
 
 
-def build_geometry_route(source, bakery, cellar, *, hazard_tile, boundary=True, exit_object=NATIVE_EXIT_OBJECT):
+def build_geometry_route(source, bakery, cellar, *, hazard_tile, boundary=True,
+                         exit_object=NATIVE_EXIT_OBJECT, first_row=None):
     """Return a private three-config cartridge and the authored exit record."""
     if bakery["exitTo"] != "1-2" or cellar["stage"] != "1-2":
         raise ValueError("Expected the authored Bakery-to-Cellar route")
     packed, plan = pack(source, bakery, screens=ROW_WIDTH, hazard_tile=hazard_tile)
+    if first_row is not None:
+        reference = packed
+        packed = first_row(source, bakery, tuple(plan["screens"]))
+        stage = first_stage(source)
+        for field in ("layout", "scroll"):
+            start = stage["pointers"][field]
+            if packed[start:start + 64] != reference[start:start + 64]:
+                raise ValueError(f"Decorated first row changes the native {field}")
     original_ids = plan["screens"]
     boundary_edges = [
         (start, end) for start, end, action in plan["transitions_requiring_dispatch"]
@@ -92,8 +101,14 @@ def build_geometry_route(source, bakery, cellar, *, hazard_tile, boundary=True, 
     )["objects"]
     if len(exit_records) != 1:
         raise ValueError("Expected one authored exit on S09")
+    empty_offset = stage["pointers"]["prizes"] + 2 * stage["prizes"]
+    empty_pointer = (empty_offset - BANK_BIAS).to_bytes(2, "little")
+    for config in configs[1:]:
+        config[13:17] = empty_pointer * 2
     if exit_object is not None:
-        exit_offset = stage["pointers"]["prizes"] + 1
+        exit_offset = empty_offset + 1
+        if exit_offset + 4 > 0xFFF0:
+            raise ValueError("The diagnostic streams leave no room for the authored exit")
         _write_reserved(cartridge, exit_offset, bytes(exit_records[0]) + b"\xff")
         configs[1][15:17] = (exit_offset - BANK_BIAS).to_bytes(2, "little")
     image = build_entry(source, [bytes(config) for config in configs], cartridge=expand(cartridge))

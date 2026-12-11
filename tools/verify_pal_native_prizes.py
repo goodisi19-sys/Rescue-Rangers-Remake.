@@ -85,11 +85,19 @@ def verify(core,source):
         if mid!=0xF0+t:
             raise RuntimeError(f"Unexpected native overlay for type {t}: {mid:#x}")
         types[t]=mid
-    return {"record":records[0],"observed_overlay":types,
+    collected = trace([(4, 0x9C)], 870)
+    untouched = []
+    run(core, make_probe(source, [(4, 0x9C)]), 870, False,
+        input_schedule=lambda f: {3} if 120<=f<=640 and f%90<12 else (),
+        observe_ram=lambda f, ram: untouched.append(ram))
+    if (collected[739][CELL] != 0xF9 or collected[779][CELL] != 0x93
+            or collected[779][X] <= 64 or untouched[779][CELL] != 0xF9):
+        raise RuntimeError("The PAL type-9 prize was not collected by normal contact")
+    return {"record":records[0],"observed_overlay":types,"contact_collectible_type":9,
             "reserved_chr_tiles":stock_prize_tile_ids(source),
             "pickup_x":carry[814][X],"blocked_without_pickup_x":no_pick[814][X],
             "carry_before_throw":thrown[814][CARRY],"carry_after_throw":thrown[820][CARRY],
-            "scope":"original stock graphic diagnostic; not proof of full art integration or collectible pickup"}
+            "scope":"original stock graphic diagnostic; not proof of full art integration or bonus value"}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)

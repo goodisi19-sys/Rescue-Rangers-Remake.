@@ -28,8 +28,8 @@ def shape(mid):
         for x in (2,10):d.point((x,7),fill=3)
     return im
 
-def decorate(source,blueprint,names,*,objects=True):
-    original,stats=build_route(source,blueprint,names,objects=objects)
+def decorate(source,blueprint,names,*,objects=True,collectibles=False):
+    original,stats=build_route(source,blueprint,names,objects=objects,collectibles=collectibles)
     out=bytearray(original);base=CHR+PAGE*4096
     offsets=[]
     for i in range(len(names)):

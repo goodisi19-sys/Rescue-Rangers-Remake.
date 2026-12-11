@@ -53,7 +53,7 @@ def fixture():
     return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
-        input_schedule=None, observe_ram=None, observe_state=None):
+        input_schedule=None, observe_ram=None, observe_state=None, capture_frames=()):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
@@ -61,6 +61,9 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
         f=getattr(lib,name);f.restype=restype;f.argtypes=list(args);return f
     state={"video":0,"audio":0,"last":None,"pressed":False,"format":0,"keys":set()}
     checkpoints={}
+    captures = {}
+    capture_frames = frozenset(capture_frames)
+    frame_index = -1
     samples={100,200,300,400,500,600,700,719,750,800,850,900,950,1000,1100,1200,1249}
     with tempfile.TemporaryDirectory() as tmp:
         folder=tmp.encode()
@@ -86,7 +89,10 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
         def video(p,w,h,pitch):
             if p and w and h:
                 state["video"]+=1
-                state["last"]=(w,h,pitch,hashlib.sha256(C.string_at(p,pitch*h)).hexdigest())
+                pixels = C.string_at(p, pitch * h)
+                state["last"]=(w,h,pitch,hashlib.sha256(pixels).hexdigest())
+                if frame_index in capture_frames:
+                    captures[frame_index] = (w, h, pitch, state["format"], pixels)
         @AUDIO
         def audio(l,r): state["audio"]+=1
         @BATCH
@@ -126,6 +132,7 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 state_buffer = C.create_string_buffer(state_size)
                 serialize = bind("retro_serialize", C.c_bool, C.c_void_p, C.c_size_t)
             for i in range(frames):
+                frame_index = i
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
                 elif input_schedule is not None:
@@ -164,6 +171,8 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
             assert bind("retro_unserialize",C.c_bool,C.c_void_p,C.c_size_t)(saved,n)
             if synthetic: assert C.string_at(ptr,1)==b"\x01","save state did not restore CPU RAM"
             print("PASS: real PAL/MMC1 core, video",state["video"],"audio samples",state["audio"],"fps",av.timing.fps,"state bytes",n,"last frame",state["last"])
+            if capture_frames:
+                return captures
             if restaurant_probe:
                 return {"fps":av.timing.fps,"rom_sha256":hashlib.sha256(rom).hexdigest(),"frames":checkpoints}
         finally:

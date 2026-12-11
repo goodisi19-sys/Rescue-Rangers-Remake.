@@ -1,16 +1,20 @@
 """Ten-room warm-art private PAL diagnostic. Reuses stock prize graphics."""
 from hashlib import sha256
 from PIL import Image, ImageDraw
+from compile_level_blueprint import compile_blueprint
+from native_stage_records import encode_screens
 from bakery_warm_objects import (PAL_SHA,BLOCK,CHR,PALETTE,PAGE,tile_bytes,picture,
     molding,shelf,arch,oven,counter,utensils,floor,platform)
 
-WARM=bytes((15,0x17,0x27,0x37,15,0x07,0x27,0x37))
+WARM = bytes((0x0F, 0x27, 0x17, 0x37, 0x0F, 0x07, 0x18, 0x38))
 PIT=0x40  # sampled passable ID; full collision proof pending
 
 def wall():
     im,d=picture(1,1,1)
-    d.line((0,15,15,15),fill=2);d.line((0,7,15,7),fill=2)
-    d.line((7,0,7,6),fill=2);d.line((2,8,2,14),fill=2)
+    # Sparse plaster seams leave the route surfaces visually dominant.
+    d.line((0, 15, 15, 15), fill=2)
+    d.line((7, 11, 7, 14), fill=2)
+    d.point((4, 5), fill=2)
     return im
 
 def flour():
@@ -63,7 +67,7 @@ SCENES={
 'B01':[(shelf,2,1,1),(shelf,2,6,1),(shelf,2,11,1),(counter,2,1,5),(flour,2,13,8),(door,3,1,10)]}
 
 
-def build(source,blueprint,names,*,objects=True,art=True,scene_map=None):
+def build(source,blueprint,names,*,objects=True,art=True,scene_map=None,collectibles=False):
     scene_map=SCENES if scene_map is None else scene_map
     if sha256(source).hexdigest()!=PAL_SHA or blueprint['stage']!='1-1':raise ValueError('Wrong source')
     if not 1<=len(names)<=8 or len(set(names))!=len(names) or set(names)-SCENES.keys():raise ValueError('Expected 1–8 distinct rooms')
@@ -100,7 +104,7 @@ def build(source,blueprint,names,*,objects=True,art=True,scene_map=None):
         if 'S08' in names:
             for k,mid in enumerate(cart_ids):
                 x,y=k%3*16,k//3*16;register(im.crop((x,y,x+16,y+16)),3,mid)
-    rooms={s['id']:s['rows'] for s in blueprint['screens']};layout=bytearray(64);scroll=bytearray(64);enemies=[];prizes=[];pages=[]
+    rooms={s['id']:s['rows'] for s in blueprint['screens']};layout=bytearray(64);scroll=bytearray(64);pages=[]
     for i,name in enumerate(names):
         rows=rooms[name]
         if len(rows)!=15 or any(len(row)!=16 for row in rows):raise ValueError('Bad geometry')
@@ -118,10 +122,8 @@ def build(source,blueprint,names,*,objects=True,art=True,scene_map=None):
                 if art and name=='S08' and y in (11,12) and (3<=x<=5 or 12<=x<=14):grid[k]=cart_ids[(y-11)*3+(x-3 if x<=5 else x-12)]
                 else:grid[k]=0xd3
             elif ch=='=':grid[k]=0xc0
-            elif ch=='b':
+            elif ch=='b' or (ch=='*' and collectibles):
                 grid[k]=0x93
-                if objects:prizes.append((i*16+x,0x40|y))
-            elif ch=='e' and objects:enemies.append((i*16+x,0x20|y,39))
             elif ch=='~':grid[k]=PIT if art else 0x93
         solid={0xd3,0xd1,0xd2,0xd4,0xd5,0xd6,0xd7}
         if any((v in solid)!=(ch=='#') or (v==0xc0)!=(ch=='=') for v,ch in zip(grid,''.join(rows))):raise ValueError('Changed terrain')
@@ -139,6 +141,16 @@ def build(source,blueprint,names,*,objects=True,art=True,scene_map=None):
     if spawn is None:spawn=next((x*16+8,y*16) for y in range(13,1,-1) for x in range(1,15) if rows[y][x] in '#=' and rows[y-1][x]=='.' and rows[y-2][x]=='.')
     if names[0]=='B01':spawn=(152,208)
     out[0xb9c7:0xb9cb]=bytes((0,2,*spawn))
+    bindings = {}
+    if objects:
+        bindings.update(b=("prizes", 4), e=("objects", 39))
+    if collectibles:
+        bindings["*"] = ("prizes", 9)
+    bundle = compile_blueprint(blueprint)
+    for screen in bundle["screens"]:
+        screen["markers"] = [marker for marker in screen["markers"] if marker["kind"] in bindings]
+    streams = encode_screens(bundle, {name: (i, 2, i) for i, name in enumerate(names)}, bindings)
+    enemies, prizes = streams["objects"], streams["prizes"]
     start,end=0xff3e,0xfff0
     if source[start:end]!=b'\xff'*(end-start):raise ValueError('Occupied stream space')
     for field,records in ((15,sorted(enemies)),(13,sorted(prizes))):
