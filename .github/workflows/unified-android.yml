@@ -109,3 +109,18 @@ jobs:
           name: rescue-unified-android-with-source
           path: build/unified/
           if-no-files-found: error
+      - name: Export private local packaging utilities
+        run: |
+          set -eux
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p /tmp/private-pack-tools/lib
+          cp "$bt/lib/apksigner.jar" /tmp/private-pack-tools/lib/
+          cp "$bt/zipalign" /tmp/private-pack-tools/
+          if test -d "$bt/lib64"; then cp -r "$bt/lib64" /tmp/private-pack-tools/; fi
+          chmod +x /tmp/private-pack-tools/zipalign
+          (cd /tmp/private-pack-tools && sha256sum zipalign lib/apksigner.jar > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: private-packaging-tools-linux
+          path: /tmp/private-pack-tools/
+          if-no-files-found: error
