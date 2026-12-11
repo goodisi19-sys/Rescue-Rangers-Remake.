@@ -59,26 +59,73 @@ var used_checkpoints: Dictionary = {}
 var enemy_defeats: Array[Dictionary] = []
 var gate_x = INF
 var world_width = 256.0
-var pos = Vector2(24,208)
-var velocity = Vector2.ZERO
+class Runner:
+	var pos := Vector2(24,208)
+	var velocity := Vector2.ZERO
+	var grounded := false
+	var facing := 1
+	var coyote := 0.0
+	var jump_buffer := 0.0
+	var hp := 3
+	var immunity := 0.0
+	var recoil_time := 0.0
+	var carrying := false
+	var cover := false
+	var prev_jump := false
+	var prev_action := false
+	var prev_up := false
+
+var lead := Runner.new()
+var partner: Runner
+
+var pos: Vector2:
+	get: return lead.pos
+	set(value): lead.pos = value
+var velocity: Vector2:
+	get: return lead.velocity
+	set(value): lead.velocity = value
+var grounded: bool:
+	get: return lead.grounded
+	set(value): lead.grounded = value
+var facing: int:
+	get: return lead.facing
+	set(value): lead.facing = value
+var coyote: float:
+	get: return lead.coyote
+	set(value): lead.coyote = value
+var jump_buffer: float:
+	get: return lead.jump_buffer
+	set(value): lead.jump_buffer = value
+var hp: int:
+	get: return lead.hp
+	set(value): lead.hp = value
+var immunity: float:
+	get: return lead.immunity
+	set(value): lead.immunity = value
+var recoil_time: float:
+	get: return lead.recoil_time
+	set(value): lead.recoil_time = value
+var carrying: bool:
+	get: return lead.carrying
+	set(value): lead.carrying = value
+var cover: bool:
+	get: return lead.cover
+	set(value): lead.cover = value
+var prev_jump: bool:
+	get: return lead.prev_jump
+	set(value): lead.prev_jump = value
+var prev_action: bool:
+	get: return lead.prev_action
+	set(value): lead.prev_action = value
+var prev_up: bool:
+	get: return lead.prev_up
+	set(value): lead.prev_up = value
 var checkpoint = Vector2(24,208)
-var grounded = false
-var facing = 1
-var coyote = 0.0
-var jump_buffer = 0.0
-var hp = 3
 var lives = 3
 var score = 0
-var immunity = 0.0
-var recoil_time = 0.0
-var carrying = false
-var cover = false
 var dale = false
 var camera_x = 0.0
 var elapsed = 0.0
-var prev_jump = false
-var prev_action = false
-var prev_up = false
 var menu = true
 var finished = false
 var editing = false
@@ -251,6 +298,8 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 		load_boss()
 	pos = spawn_override if spawn_override.x >= 0 else spawn
 	checkpoint = pos
+	if partner != null:
+		reset_partner()
 	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
 	queue_redraw()
 
@@ -348,12 +397,14 @@ func load_boss() -> void:
 func body(p: Vector2) -> Rect2:
 	return Rect2(p-Vector2(6,21),Vector2(12,21))
 
-func move_h(amount: float) -> void:
+func move_h(amount: float, runner: Runner = null) -> void:
+	if runner == null:
+		runner = lead
 	if absf(amount) < 0.0001:
 		return
-	var start = body(pos)
-	var target_x = pos.x+amount
-	# Resolve against the closest face on the swept path. Mutating pos while
+	var start = body(runner.pos)
+	var target_x = runner.pos.x+amount
+	# Resolve against the closest face on the swept path. Mutating runner.pos while
 	# scanning adjacent blocks can turn a local overlap into a room-wide push.
 	for b in blocks:
 		if start.end.y<=b.position.y or start.position.y>=b.end.y:
@@ -362,44 +413,67 @@ func move_h(amount: float) -> void:
 			target_x = minf(target_x,b.position.x-6)
 		elif amount<0 and start.position.x>=b.end.x:
 			target_x = maxf(target_x,b.end.x+6)
-	if not is_equal_approx(target_x,pos.x+amount):
-		velocity.x = 0
-	pos.x = target_x
+	if not is_equal_approx(target_x,runner.pos.x+amount):
+		runner.velocity.x = 0
+	runner.pos.x = target_x
 	var right_bound = world_width-7
 	if not boss.is_empty() and int(boss["hp"])>0:
 		right_bound = minf(right_bound,gate_x-7)
-	pos.x = clampf(pos.x,7,right_bound)
+	var left_bound = 7.0
+	if partner != null:
+		var other = partner if runner == lead else lead
+		left_bound = maxf(left_bound, minf(runner.pos.x, other.pos.x - (VIEW_W-40)))
+		right_bound = minf(right_bound, maxf(runner.pos.x, other.pos.x + (VIEW_W-40)))
+	runner.pos.x = clampf(runner.pos.x,left_bound,right_bound)
 
-func move_v(amount: float) -> void:
-	var old = pos.y
-	var target = pos.y+amount
-	grounded = false
+func move_v(amount: float, runner: Runner = null) -> void:
+	if runner == null:
+		runner = lead
+	var old = runner.pos.y
+	var target = runner.pos.y+amount
+	runner.grounded = false
 	if amount >= 0:
 		var land = INF
 		for b in blocks:
-			if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+			if runner.pos.x+6>b.position.x and runner.pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
 				land = minf(land,b.position.y)
 		for b in ledges:
-			if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+			if runner.pos.x+6>b.position.x and runner.pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
 				land = minf(land,b.position.y)
 		for m in mechanisms:
 			if m["kind"] == "moving_platform":
 				var b: Rect2 = m["rect"]
-				if pos.x+6>b.position.x and pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
+				if runner.pos.x+6>b.position.x and runner.pos.x-6<b.end.x and old<=b.position.y+0.12 and target>=b.position.y:
 					land = minf(land,b.position.y)
 		if land < INF:
 			target = land
-			velocity.y = 0
-			grounded = true
+			runner.velocity.y = 0
+			runner.grounded = true
 	else:
 		var limit = -INF
 		for b in blocks:
-			if pos.x+6>b.position.x and pos.x-6<b.end.x and old-21>=b.end.y-0.1 and target-21<=b.end.y:
+			if runner.pos.x+6>b.position.x and runner.pos.x-6<b.end.x and old-21>=b.end.y-0.1 and target-21<=b.end.y:
 				limit = maxf(limit,b.end.y+21)
 		if limit > -INF:
 			target = limit
-			velocity.y = 0
-	pos.y = target
+			runner.velocity.y = 0
+	runner.pos.y = target
+
+func reset_partner() -> void:
+	partner = Runner.new()
+	partner.pos = pos + Vector2(0,-24)
+	partner.immunity = 0.8
+
+func runners() -> Array[Runner]:
+	var active: Array[Runner] = [lead]
+	if partner != null:
+		active.append(partner)
+	return active
+
+func nearest_runner(point: Vector2) -> Runner:
+	if partner != null and partner.pos.distance_squared_to(point) < pos.distance_squared_to(point):
+		return partner
+	return lead
 
 func tick_mechanisms(dt: float) -> void:
 	for m in mechanisms:
@@ -417,25 +491,28 @@ func tick_mechanisms(dt: float) -> void:
 				var distance = clampf(float(params[2]),14,34)
 				var shift = sin(elapsed*1.35+float(n)*0.33)*distance
 				r.position = origin + (Vector2(0,shift) if int(params[0])==1 else Vector2(shift,0))
-				if grounded and absf(pos.y-old_rect.position.y)<1.5 and pos.x+5>old_rect.position.x and pos.x-5<old_rect.end.x:
-					var delta = r.position-old_rect.position
-					# Publish new rect before vertical sweep, or old top blocks downward carry.
-					m["rect"] = r
-					move_h(delta.x)
-					if absf(delta.y)>0.001:
-						move_v(delta.y)
-					# Keep feet on the new top when the ceiling did not stop the carry.
-					if absf(pos.y-r.position.y)<2:
-						pos.y = r.position.y
-						grounded = true
+				for runner in runners():
+					if runner.grounded and absf(runner.pos.y-old_rect.position.y)<1.5 and runner.pos.x+5>old_rect.position.x and runner.pos.x-5<old_rect.end.x:
+						var delta = r.position-old_rect.position
+						# Publish new rect before vertical sweep, or old top blocks downward carry.
+						m["rect"] = r
+						move_h(delta.x,runner)
+						if absf(delta.y)>0.001:
+							move_v(delta.y,runner)
+						# Keep feet on the new top when the ceiling did not stop the carry.
+						if absf(runner.pos.y-r.position.y)<2:
+							runner.pos.y = r.position.y
+							runner.grounded = true
 				m["active"] = true
 			"conveyor":
 				m["active"] = true
-				if grounded and pos.x+5>r.position.x and pos.x-5<r.end.x and absf(pos.y-r.end.y)<2:
-					move_h((1.0 if int(params[0])==0 else -1.0)*float(params[1])*12.0*dt)
+				for runner in runners():
+					if runner.grounded and runner.pos.x+5>r.position.x and runner.pos.x-5<r.end.x and absf(runner.pos.y-r.end.y)<2:
+						move_h((1.0 if int(params[0])==0 else -1.0)*float(params[1])*12.0*dt,runner)
 			"wind_gust":
-				if m["active"] and body(pos).intersects(r):
-					move_h((1.0 if int(params[2])==0 else -1.0)*45*dt)
+				for runner in runners():
+					if m["active"] and body(runner.pos).intersects(r):
+						move_h((1.0 if int(params[2])==0 else -1.0)*45*dt,runner)
 			"press":
 				r.position.y = origin.y-32.0+(32.0 if m["active"] else 0.0)
 			"rising_water":
@@ -450,46 +527,50 @@ func tick_mechanisms(dt: float) -> void:
 				m["active"] = true
 		m["rect"] = r
 
-func damage(fall: bool = false) -> void:
-	if not fall and (immunity>0 or cover):
+func damage(fall: bool = false, runner: Runner = null) -> void:
+	if runner == null:
+		runner = lead
+	if not fall and (runner.immunity>0 or runner.cover):
 		return
-	hp -= 1
-	immunity = 1.25
-	if hp <= 0:
+	runner.hp -= 1
+	runner.immunity = 1.25
+	if runner.hp <= 0:
 		lives -= 1
-		hp = 3
+		runner.hp = 3
 		fall = true
 		if lives <= 0:
 			reset_requested = true
 			return
 	if fall:
 		shots.clear()
-		pos = checkpoint
-		velocity = Vector2.ZERO
-		carrying = false
-		cover = false
-		grounded = false
-		recoil_time = 0.0
+		runner.pos = checkpoint
+		runner.velocity = Vector2.ZERO
+		runner.carrying = false
+		runner.cover = false
+		runner.grounded = false
+		runner.recoil_time = 0.0
 	else:
-		velocity = Vector2(-facing*112,-150)
-		recoil_time = 0.16
+		runner.velocity = Vector2(-runner.facing*112,-150)
+		runner.recoil_time = 0.16
 
 func show_message(s: String) -> void:
 	message = s
 	message_time = 2.0
 
-func use_crate(up: bool) -> void:
-	if carrying:
-		var v = Vector2(0,-270) if up else Vector2(facing*208,-58)
-		var p = pos + (Vector2(0,-32) if up else Vector2(facing*14,-15))
+func use_crate(up: bool, runner: Runner = null) -> void:
+	if runner == null:
+		runner = lead
+	if runner.carrying:
+		var v = Vector2(0,-270) if up else Vector2(runner.facing*208,-58)
+		var p = runner.pos + (Vector2(0,-32) if up else Vector2(runner.facing*14,-15))
 		crates.append({"p":p,"v":v,"thrown":true})
-		carrying = false
-		cover = false
+		runner.carrying = false
+		runner.cover = false
 		return
 	for i in range(crates.size()):
-		if not bool(crates[i]["thrown"]) and pos.distance_to(Vector2(crates[i]["p"])+Vector2(0,7)) < 30:
+		if not bool(crates[i]["thrown"]) and runner.pos.distance_to(Vector2(crates[i]["p"])+Vector2(0,7)) < 30:
 			crates.remove_at(i)
-			carrying = true
+			runner.carrying = true
 			return
 
 func support_near(p: Vector2) -> bool:
@@ -523,37 +604,39 @@ func tick_shots(dt: float) -> void:
 			if b.has_point(p):
 				hit = true
 				break
-		if body(pos).grow(2).has_point(p):
-			shots.remove_at(i)
-			damage()
-			if reset_requested:
-				return
-			continue
-		if hit or float(shot["life"])<=0 or p.y>250 or p.y<0:
+		for runner in runners():
+			if body(runner.pos).grow(2).has_point(p):
+				damage(false,runner)
+				hit = true
+				break
+		if reset_requested:
+			return
+		if i<shots.size() and (hit or float(shot["life"])<=0 or p.y>250 or p.y<0):
 			shots.remove_at(i)
 
 func tick_enemies(dt: float) -> void:
 	for e in enemies:
 		var p: Vector2 = e["p"]
 		var home: Vector2 = e["home"]
-		if absf(p.x-pos.x)>VIEW_W+40:
+		var target = nearest_runner(p).pos
+		if absf(p.x-target.x)>VIEW_W+40:
 			continue
 		var kind = int(e["kind"])
-		var distance = absf(p.x-pos.x)
-		var in_attack_range = kind != 0 and distance<124 and absf(pos.y-p.y)<65
+		var distance = absf(p.x-target.x)
+		var in_attack_range = kind != 0 and distance<124 and absf(target.y-p.y)<65
 		# Banking at least the warning window keeps an offscreen enemy from firing on entry.
 		var ready_floor = 0.33 if not in_attack_range else 0.0
 		e["fire"] = maxf(ready_floor,float(e.get("fire",1.0))-dt)
 		e["warning"] = false
 		var speed = 30.0+float(kind)*4
-		if kind==0 and distance<68 and absf(pos.y-p.y)<24:
-			e["dir"] = 1 if pos.x>p.x else -1
+		if kind==0 and distance<68 and absf(target.y-p.y)<24:
+			e["dir"] = 1 if target.x>p.x else -1
 			speed = 65.0
 		if in_attack_range:
 			var cd = float(e["fire"])
 			e["warning"] = cd>0 and cd<0.33
 			if cd<=0:
-				var aim = signf(pos.x-p.x)
+				var aim = signf(target.x-p.x)
 				if kind==1:
 					add_shot(p-Vector2(0,13),Vector2(aim*82,-105),"bolt")
 				elif kind==2:
@@ -570,10 +653,12 @@ func tick_enemies(dt: float) -> void:
 		if int(e["kind"])==3:
 			p.y = home.y+sin(elapsed*3+float(e["phase"]))*7
 		e["p"] = p
-		if body(pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
-			damage()
-			if reset_requested:
-				return
+		for runner in runners():
+			if body(runner.pos).intersects(Rect2(p-Vector2(9,17),Vector2(18,17))):
+				damage(false,runner)
+				if reset_requested:
+					return
+
 
 func boss_bounds() -> Rect2:
 	var p: Vector2 = boss.get("p",Vector2.ZERO)
@@ -583,7 +668,7 @@ func tick_boss(dt: float) -> void:
 	if boss.is_empty() or int(boss["hp"])<=0:
 		return
 	var arena = float(boss["arena"])
-	if pos.x < arena-20:
+	if maxf(pos.x,partner.pos.x if partner != null else pos.x) < arena-20:
 		return
 	if stage_index==11 and not shown_final_intro:
 		shown_final_intro = true
@@ -622,7 +707,7 @@ func tick_boss(dt: float) -> void:
 				p.y -= sin((u-0.15)/0.37*PI)*38
 	boss["p"] = p
 	if previous<0.34 and u>=0.34:
-		var aim = signf(pos.x-p.x)
+		var aim = signf(nearest_runner(p).pos.x-p.x)
 		match kind:
 			"mole":
 				add_shot(p-Vector2(0,15),Vector2(-55,-125),"rock")
@@ -637,14 +722,17 @@ func tick_boss(dt: float) -> void:
 					add_shot(p-Vector2(0,13),Vector2(aim*95,0),"spark")
 			"fat_cat":
 				add_shot(p-Vector2(0,30),Vector2(aim*75,-70),"rock")
-	if body(pos).intersects(boss_bounds()) and not (kind=="mole" and u<0.12):
-		damage()
+	if not (kind=="mole" and u<0.12):
+		for runner in runners():
+			if body(runner.pos).intersects(boss_bounds()):
+				damage(false,runner)
 	if kind=="fat_cat" and u>=0.52 and u<0.82:
 		var wave_distance = (u-0.52)*250
 		for side in [-1,1]:
 			var wave = Rect2(home+Vector2(side*wave_distance-8,-10),Vector2(16,10))
-			if body(pos).intersects(wave):
-				damage()
+			for runner in runners():
+				if body(runner.pos).intersects(wave):
+					damage(false,runner)
 	# Always make throwable ammunition available; no soft lock after missed throws.
 	if float(boss["ammo"])>2.5:
 		boss["ammo"] = 0.0
@@ -697,9 +785,11 @@ func tick_crates(dt: float) -> void:
 			c["p"] = p
 			c["v"] = v
 
-func enter_door() -> void:
+func enter_door(runner: Runner = null) -> void:
+	if runner == null:
+		runner = lead
 	for d in doors:
-		if pos.distance_to(Vector2(d["p"]))>25:
+		if runner.pos.distance_to(Vector2(d["p"]))>25:
 			continue
 		if not bonus_id.is_empty() and not main_snapshot.is_empty():
 			var s = main_snapshot.duplicate(true)
@@ -713,12 +803,15 @@ func enter_door() -> void:
 			boss = s["boss"]
 			elapsed = float(s["elapsed"])
 			carrying = bool(s["carrying"])
+			if partner != null:
+				partner.carrying = bool(s.get("partner_carrying",false))
 			immunity = 0.8
 			show_message("Возвращение")
 			return
 		for link in level["links"]:
 			if str(link["from"])==str(d["room"]) and str(link["type"])=="optional":
 				main_snapshot = {"used_checkpoints":used_checkpoints.duplicate(),"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
+				main_snapshot["partner_carrying"] = partner != null and partner.carrying
 				load_stage(stage_index,str(link["to"]))
 				show_message("Секретная комната")
 				return
@@ -764,30 +857,36 @@ func advance_stage() -> void:
 	if save_progress() == OK:
 		show_message(str(level["title"]))
 
-func tick_markers(up_edge: bool) -> bool:
+func tick_markers(up_edge: bool, partner_up: bool = false) -> bool:
 	for i in range(bonuses.size()-1,-1,-1):
-		if body(pos).grow(4).has_point(bonuses[i]):
-			score += 50
-			bonuses.remove_at(i)
-	for p in checkpoints:
-		if grounded and pos.distance_to(p)<18 and checkpoint.distance_to(p)>3:
-			checkpoint = p
-			checkpoint_flash = 1.0
-			if not used_checkpoints.has(p):
-				used_checkpoints[p] = true
-				hp = mini(3,hp+1)
-			show_message("Контрольная точка")
-	if up_edge:
-		var old_bonus = bonus_id
-		enter_door()
-		if old_bonus != bonus_id:
-			prev_up = true
-			return true
-	if bonus_id.is_empty() and (boss.is_empty() or int(boss["hp"])<=0):
-		for p in exits:
-			if pos.distance_to(p)<24 and (grounded or up_edge):
-				next_stage()
+		for runner in runners():
+			if body(runner.pos).grow(4).has_point(bonuses[i]):
+				score += 50
+				bonuses.remove_at(i)
+				break
+	for runner in runners():
+		var pressed_up = up_edge if runner == lead else partner_up
+		for p in checkpoints:
+			if runner.grounded and runner.pos.distance_to(p)<18 and checkpoint.distance_to(p)>3:
+				checkpoint = p
+				checkpoint_flash = 1.0
+				if not used_checkpoints.has(p):
+					used_checkpoints[p] = true
+					runner.hp = mini(3,runner.hp+1)
+				show_message("Контрольная точка")
+		if pressed_up:
+			var old_bonus = bonus_id
+			enter_door(runner)
+			if old_bonus != bonus_id:
+				lead.prev_up = true
+				if partner != null:
+					partner.prev_up = true
 				return true
+		if bonus_id.is_empty() and (boss.is_empty() or int(boss["hp"])<=0):
+			for p in exits:
+				if runner.pos.distance_to(p)<24 and (runner.grounded or pressed_up):
+					next_stage()
+					return true
 	return false
 
 func down(i: int) -> bool:
@@ -826,7 +925,7 @@ func read_input() -> Array:
 	return [left,right,jump,action,up,crouch]
 
 # Separable deterministic gameplay step used by controller-driven CI tests.
-func tick(dt: float, controls: Array) -> void:
+func tick(dt: float, controls: Array, partner_controls: Array = []) -> void:
 	if reset_requested:
 		lives = 3
 		main_snapshot.clear()
@@ -838,6 +937,8 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	if not dialogue_lines.is_empty():
 		var pressed_now = bool(controls[2]) or bool(controls[3]) or bool(controls[4])
+		if partner != null and not partner_controls.is_empty():
+			pressed_now = pressed_now or bool(partner_controls[2]) or bool(partner_controls[3]) or bool(partner_controls[4])
 		if pressed_now and not dialogue_pressed:
 			advance_dialogue()
 		dialogue_pressed = pressed_now
@@ -845,50 +946,17 @@ func tick(dt: float, controls: Array) -> void:
 	elapsed += dt
 	while not enemy_defeats.is_empty() and elapsed-float(enemy_defeats[0]["start"])>=0.28:
 		enemy_defeats.pop_front()
-	immunity = maxf(0,immunity-dt)
 	checkpoint_flash = maxf(0,checkpoint_flash-dt)
 	message_time = maxf(0,message_time-dt)
+	for runner in runners():
+		runner.immunity = maxf(0,runner.immunity-dt)
 	tick_mechanisms(dt)
-	var direction = int(bool(controls[1]))-int(bool(controls[0]))
-	var jump = bool(controls[2])
-	var action = bool(controls[3])
-	var up = bool(controls[4])
-	var crouch = bool(controls[5])
-	var recoiling = recoil_time > 0.0
-	recoil_time = maxf(0.0,recoil_time-dt)
-	cover = not recoiling and carrying and grounded and crouch
-	if not recoiling:
-		if direction!=0:
-			facing = direction
-		velocity.x = move_toward(velocity.x,float(0 if cover else direction)*SPEED,650*dt)
-	coyote = 0.095 if grounded else maxf(0,coyote-dt)
-	jump_buffer = 0.11 if not recoiling and jump and not prev_jump else maxf(0,jump_buffer-dt)
-	if jump_buffer>0 and coyote>0 and not cover and not recoiling:
-		velocity.y = JUMP
-		jump_buffer = 0.0
-		coyote = 0.0
-		grounded = false
-	if not recoiling and not jump and prev_jump and velocity.y < -115:
-		velocity.y = -115
-	velocity.y += GRAVITY*dt
-	move_h(velocity.x*dt)
-	move_v(velocity.y*dt)
-	if not recoiling and action and not prev_action:
-		use_crate(up)
-	prev_action = action
-	prev_jump = jump
-	var up_edge = up and not prev_up
-	prev_up = up
-	if pos.y>245:
-		damage(true)
+	var lead_step = tick_runner(lead,dt,controls)
+	if lead_step < 0 and partner == null:
 		return
-	for p in pits:
-		if body(pos).intersects(p) and pos.y>=p.position.y+3:
-			damage(true)
-			return
-	for m in mechanisms:
-		if bool(m["active"]) and m["kind"] not in ["moving_platform","conveyor","wind_gust"] and body(pos).intersects(m["rect"]):
-			damage()
+	var partner_step = 0
+	if partner != null:
+		partner_step = tick_runner(partner,dt,partner_controls)
 	if reset_requested:
 		return
 	tick_enemies(dt)
@@ -901,9 +969,57 @@ func tick(dt: float, controls: Array) -> void:
 	if reset_requested:
 		return
 	tick_crates(dt)
-	if tick_markers(up_edge):
+	if tick_markers(lead_step == 1,partner_step == 1):
 		return
-	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
+	var focus_x = pos.x-VIEW_W*0.42
+	if partner != null:
+		focus_x = (pos.x+partner.pos.x-VIEW_W)*0.5
+	camera_x = clampf(focus_x,0,maxf(0,world_width-VIEW_W))
+
+func tick_runner(runner: Runner, dt: float, controls: Array) -> int:
+	if controls.is_empty():
+		controls = [false,false,false,false,false,false]
+	var direction = int(bool(controls[1]))-int(bool(controls[0]))
+	var jump = bool(controls[2])
+	var action = bool(controls[3])
+	var up = bool(controls[4])
+	var crouch = bool(controls[5])
+	var recoiling = runner.recoil_time > 0.0
+	runner.recoil_time = maxf(0.0,runner.recoil_time-dt)
+	runner.cover = not recoiling and runner.carrying and runner.grounded and crouch
+	if not recoiling:
+		if direction!=0:
+			runner.facing = direction
+		runner.velocity.x = move_toward(runner.velocity.x,float(0 if runner.cover else direction)*SPEED,650*dt)
+	runner.coyote = 0.095 if runner.grounded else maxf(0,runner.coyote-dt)
+	runner.jump_buffer = 0.11 if not recoiling and jump and not runner.prev_jump else maxf(0,runner.jump_buffer-dt)
+	if runner.jump_buffer>0 and runner.coyote>0 and not runner.cover and not recoiling:
+		runner.velocity.y = JUMP
+		runner.jump_buffer = 0.0
+		runner.coyote = 0.0
+		runner.grounded = false
+	if not recoiling and not jump and runner.prev_jump and runner.velocity.y < -115:
+		runner.velocity.y = -115
+	runner.velocity.y += GRAVITY*dt
+	move_h(runner.velocity.x*dt,runner)
+	move_v(runner.velocity.y*dt,runner)
+	if not recoiling and action and not runner.prev_action:
+		use_crate(up,runner)
+	runner.prev_action = action
+	runner.prev_jump = jump
+	var up_edge = up and not runner.prev_up
+	runner.prev_up = up
+	if runner.pos.y>245:
+		damage(true,runner)
+		return -1
+	for p in pits:
+		if body(runner.pos).intersects(p) and runner.pos.y>=p.position.y+3:
+			damage(true,runner)
+			return -1
+	for m in mechanisms:
+		if bool(m["active"]) and m["kind"] not in ["moving_platform","conveyor","wind_gust"] and body(runner.pos).intersects(m["rect"]):
+			damage(false,runner)
+	return int(up_edge)
 
 func desired_music_cue() -> int:
 	if not app_focused or pause_in_game or editing:
@@ -955,8 +1071,32 @@ func sync_music(dt: float) -> void:
 		music_cue = -1
 		music_poll = 4.0
 
+func read_partner_input() -> Array:
+	var pads = Input.get_connected_joypads()
+	if pads.size()<2:
+		return []
+	var device = pads[1]
+	var x = Input.get_joy_axis(device,JOY_AXIS_LEFT_X)
+	var y = Input.get_joy_axis(device,JOY_AXIS_LEFT_Y)
+	return [
+		x < -0.25 or Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_LEFT),
+		x > 0.25 or Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_RIGHT),
+		Input.is_joy_button_pressed(device,JOY_BUTTON_A),
+		Input.is_joy_button_pressed(device,JOY_BUTTON_X),
+		y < -0.5 or Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_UP),
+		y > 0.5 or Input.is_joy_button_pressed(device,JOY_BUTTON_DPAD_DOWN),
+	]
+
 func _physics_process(dt: float) -> void:
-	tick(dt,read_input())
+	var second = read_partner_input()
+	if second.is_empty() and partner != null:
+		if partner.carrying:
+			use_crate(false,partner)
+		partner = null
+	elif partner == null and second.has(true) and not menu and not finished and not pause_in_game and dialogue_lines.is_empty():
+		reset_partner()
+		show_message("Второй игрок присоединился")
+	tick(dt,read_input(),second)
 	sync_music(dt)
 	queue_redraw()
 
@@ -1279,29 +1419,29 @@ func draw_boss() -> void:
 				px(Rect2(w-Vector2(8,0),Vector2(16,10)),"#bb5d43")
 				px(Rect2(w-Vector2(5,2),Vector2(10,4)),"#e9b05f")
 
-func draw_player() -> void:
-	if cover:
-		sprite(8,Rect2(pos.round()-Vector2(14,26),Vector2(28,28)))
+func draw_player(runner: Runner, use_dale: bool) -> void:
+	if runner.cover:
+		sprite(8,Rect2(runner.pos.round()-Vector2(14,26),Vector2(28,28)))
 		return
-	if immunity>0 and int(elapsed*14)%2==1:
+	if runner.immunity>0 and int(elapsed*14)%2==1:
 		return
 	var frame = 0
-	if carrying:
+	if runner.carrying:
 		frame = 4
-	elif not grounded:
+	elif not runner.grounded:
 		frame = 2
-	elif absf(velocity.x)>12:
+	elif absf(runner.velocity.x)>12:
 		frame = [0,1,3,1][int(elapsed*12)%4]
-	var src = Rect2(frame*32,32 if dale else 0,32,32)
+	var src = Rect2(frame*32,32 if use_dale else 0,32,32)
 	if hero_texture!=null:
-		if facing==1:
-			draw_texture_rect_region(hero_texture,Rect2(pos.round()-Vector2(16,32),Vector2(32,32)),src)
+		if runner.facing==1:
+			draw_texture_rect_region(hero_texture,Rect2(runner.pos.round()-Vector2(16,32),Vector2(32,32)),src)
 		else:
-			draw_set_transform(Vector2((pos.x-camera_x)*2+world_left(),60+pos.y*2),0,Vector2(-2,2))
+			draw_set_transform(Vector2((runner.pos.x-camera_x)*2+world_left(),60+runner.pos.y*2),0,Vector2(-2,2))
 			draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),src)
 			draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
-	if carrying:
-		sprite(8,Rect2(pos.round()-Vector2(14,49),Vector2(28,28)))
+	if runner.carrying:
+		sprite(8,Rect2(runner.pos.round()-Vector2(14,49),Vector2(28,28)))
 
 func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
@@ -1355,7 +1495,9 @@ func _draw() -> void:
 		px(Rect2(p-Vector2(3,3),Vector2(7,7)),color)
 		px(Rect2(p-Vector2(1,2),Vector2(4,3)),"#fff0bd")
 	draw_boss()
-	draw_player()
+	draw_player(lead,dale)
+	if partner != null:
+		draw_player(partner,not dale)
 	draw_set_transform(Vector2.ZERO)
 	draw_hud()
 	if not pad_active or editing:
@@ -1391,6 +1533,8 @@ func draw_hud() -> void:
 		px(Rect2(x+3,28,16,6),c)
 		px(Rect2(x+7,34,8,5),c)
 	text_at(Vector2(110,36),"×%d  %06d"%[lives,score],22,Color("#f5d6a0"))
+	if partner != null:
+		text_at(Vector2(253,35),"P2  %d/3" % partner.hp,18,Color("#f5d6a0"))
 	text_at(Vector2(270,25),str(level.get("stage",""))+"  "+str(level.get("title","")),20,Color("#f9e3b2"))
 	text_at(Vector2(270,46),"Дейл" if dale else "Чип",17,Color("#c1b6a4"))
 	var room_no = clampi(int(pos.x/256),0,maxi(0,rooms.size()-1))

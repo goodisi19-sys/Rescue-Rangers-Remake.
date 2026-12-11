@@ -249,6 +249,31 @@ func run() -> void:
 	check(not reload.finished and not reload.saved_finished and reload.saved_stage==0,
 		"new game replaces completed checkpoint")
 	DirAccess.remove_absolute(g.save_path)
+	# Exercise independent input, collision and health on the shared stage.
+	g.finished = false
+	g.dialogue_lines.clear()
+	g.load_stage(0)
+	g.enemies.clear()
+	g.mechanisms.clear()
+	g.reset_partner()
+	g.partner.immunity = 0.0
+	var first_x: float = g.pos.x
+	var second_x: float = g.partner.pos.x
+	for frame in range(20):
+		g.tick(1.0/60.0,neutral,right)
+	check(is_equal_approx(g.pos.x,first_x) and g.partner.pos.x>second_x+10,
+		"second controller moves the partner independently")
+	g.damage(false,g.partner)
+	check(g.hp==3 and g.partner.hp==2,"partner damage leaves lead health intact")
+	var phase: Array = [false,false,true,false,false,false]
+	g.partner.recoil_time = 0.0
+	g.partner.velocity = Vector2.ZERO
+	g.partner.grounded = true
+	g.tick(1.0/60.0,neutral,phase)
+	check(g.partner.velocity.y<0 and g.velocity.y>=0,"only the partner jumps")
+	g.load_stage(1)
+	check(g.partner!=null and absf(g.partner.pos.x-g.pos.x)<=24.0,
+		"joined partner spawns with the lead after a stage transition")
 	if failed==0:
 		print("PIXEL CAMPAIGN TESTS PASSED: "+str(checks))
 		quit(0)
