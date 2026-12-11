@@ -8,6 +8,7 @@ on:
       - "addons/classic_android/**"
       - "tests/pixel*.gd"
       - "tests/pixel_*_inputs.json"
+      - "tools/verify_apk_alignment.py"
       - "project.godot"
       - "export_presets.cfg"
       - ".github/workflows/unified-android.yml"
