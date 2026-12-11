@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "note": "Per-stage native visual themes. area selects a stock PAL config for CHR banks, block table and palette; background lists non-solid stock block IDs; solid/platform are stock block IDs copied onto the engine IDs 0xD3/0xC0 so collision stays the verified one.",
+  "themes": {
+    "1-1": {"area": 0, "pattern": "bricks", "background": [82, 39, 53, 54], "solid": 62, "platform": 148},
+    "1-2": {"area": 1, "pattern": "windows", "background": [39, 82, 54, 53], "solid": 62, "platform": 148},
+    "2-1": {"area": 3, "pattern": "stars", "background": [82, 53, 39, 54], "solid": 62, "platform": 148},
+    "2-2": {"area": 5, "pattern": "pipes", "background": [54, 53, 82, 39], "solid": 62, "platform": 148},
+    "3-1": {"area": 6, "pattern": "windows", "background": [33, 219, 32, 3], "solid": 62, "platform": 148},
+    "3-2": {"area": 6, "pattern": "stripes", "background": [33, 219, 32, 3], "solid": 62, "platform": 148},
+    "4-1": {"area": 5, "pattern": "bricks", "background": [54, 39, 82, 53], "solid": 62, "platform": 148},
+    "4-2": {"area": 8, "pattern": "pipes", "background": [33, 32, 219, 3], "solid": 62, "platform": 148},
+    "5-1": {"area": 8, "pattern": "stars", "background": [33, 32, 219, 3], "solid": 62, "platform": 148},
+    "5-2": {"area": 7, "pattern": "windows", "background": [33, 219, 32, 3], "solid": 62, "platform": 148},
+    "6-1": {"area": 3, "pattern": "stars", "background": [82, 53, 39, 54], "solid": 62, "platform": 148},
+    "6-2": {"area": 6, "pattern": "pipes", "background": [33, 219, 32, 3], "solid": 62, "platform": 148}
+  }
+}

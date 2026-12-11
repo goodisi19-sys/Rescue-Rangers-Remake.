@@ -27,6 +27,7 @@ from stock_music import load_profile
 
 FIRST_GEOMETRY_ID = 14  # Keep the low screen IDs available to the original intro.
 LAYOUT_BANK = 3
+VISUAL_THEMES = Path(__file__).resolve().parents[1] / "design/native_visual_themes.json"
 
 
 @dataclass(frozen=True)
@@ -77,10 +78,55 @@ def _apply_geometry(source, image, patches):
         raise ValueError("Native geometry failed readback")
 
 
-def allocate_geometry(source, blueprints, *, hazard_tile=None):
+def _stock_screens(source, area, limit=8):
+    """Return up to ``limit`` decoded stock screen pages for a visual theme area."""
+    config = word(source, TABLE + 2 * area) + 0x10
+    layout = word(source, config + 7) + BANK_BIAS
+    pages = []
+    seen = set()
+    start = source[config + 3] * ROW_WIDTH + source[config + 2]
+    ordered = [layout + start] + [layout + index for index in range(GRID_SIZE)]
+    for address in ordered:
+            screen_id = source[address]
+            if not screen_id or screen_id in seen:
+                continue
+            seen.add(screen_id)
+            bank, address = page_for(source, screen_id)
+            offset = HEADER + bank * BANK + address - 0x8000
+            pages.append(source[offset:offset + PAGE_SIZE])
+            if len(pages) == limit:
+                return pages
+    return pages
+
+
+def _load_visuals(path=None):
+    path = Path(path) if path is not None else VISUAL_THEMES
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("schema") != 1 or not isinstance(data.get("themes"), dict):
+        raise ValueError("Invalid visual theme profile")
+    return data["themes"]
+
+
+def _retarget_block(rom, offset, dst, src):
+    """Copy the four tiles and palette bits of a stock block onto an engine block."""
+    for plane in range(4):
+        rom[offset + plane * 256 + dst] = rom[offset + plane * 256 + src]
+    dst_byte, src_byte = dst // 4, src // 4
+    shift, source_shift = (dst % 4) * 2, (src % 4) * 2
+    value = rom[offset + 0x400 + dst_byte]
+    value = (value & ~(3 << shift)) | (((rom[offset + 0x400 + src_byte] >> source_shift) & 3) << shift)
+    rom[offset + 0x400 + dst_byte] = value
+
+
+def allocate_geometry(source, blueprints, *, hazard_tile=None, visual_themes=None,
+                      visual_path=None):
     """Replace stock geometry locally. Each authored row can be probed independently."""
     validate_rom(source)
     blueprints = list(blueprints)
+    visuals = visual_themes if visual_themes is not None else _load_visuals(visual_path)
+    if hazard_tile is None:
+        # Authored hazard cells become pits until a stock hazard block is verified.
+        hazard_tile = EMPTY
     _, campaign = build(blueprints, "1-1")
     bundles = {blueprint["stage"]: compile_blueprint(blueprint) for blueprint in blueprints}
     screen_count = sum(len(bundle["screens"]) for bundle in bundles.values())
@@ -101,8 +147,7 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
         raise ValueError(f"Need {row_count} layout rows; bank 3 has {len(row_slots)} row slots")
 
     empty_streams = install_for_replay(source, {"objects": [], "prizes": []})
-    template_offset = first_stage(source)["config"]
-    template = empty_streams[template_offset:template_offset + CONFIG_SIZE]
+    block_tables = {}
     area_music = inspect_music(source)
     music_profile, _ = load_profile()
     patches = {}
@@ -111,7 +156,19 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
     free_rows = iter(row_slots)
     for stage in campaign["order"]:
         bundle = bundles[stage]
-        pages = build_native_pages(source, bundle, screen_ids[stage], hazard_tile=hazard_tile)
+        theme = visuals.get(stage, {"area": 0, "pattern": "bricks",
+                                    "background": [82, 39, 53, 54], "solid": 62, "platform": 148})
+        donors = _stock_screens(source, theme.get("area", 0))
+        background_screens = {
+            name: donors[index % len(donors)]
+            for index, name in enumerate(screen_ids[stage])
+        } if donors else None
+        pages = build_native_pages(
+            source, bundle, screen_ids[stage], hazard_tile=hazard_tile,
+            background=theme.get("background"), pattern=theme.get("pattern", "bricks"),
+            solid=theme.get("solid"), platform=theme.get("platform"),
+            background_screens=background_screens,
+        )
         if patches.keys() & pages.keys():
             raise ValueError(f"{stage}: repeated native page offset")
         patches.update(pages)
@@ -125,6 +182,11 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
             for offset, data in ((layout_offset, row.layout), (scroll_offset, row.scroll)):
                 offset += y * ROW_WIDTH
                 patches[offset] = data[y * ROW_WIDTH:(y + 1) * ROW_WIDTH]
+            area = theme.get("area", 0)
+            if type(area) is not int or not 0 <= area < 9:
+                raise ValueError(f"{stage}: invalid stock visual area {area!r}")
+            template_offset = word(source, TABLE + 2 * area) + 0x10
+            template = source[template_offset:template_offset + CONFIG_SIZE]
             config = bytearray(template)
             spawn = _probe_spawn(compiled_screens[names[0]])
             config[2:6] = bytes((0, y, *spawn))
@@ -134,14 +196,26 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
             )
             config[MUSIC_INDEX] = area_music[music_profile[cue]]["music_byte"]
             configs[route_id] = bytes(config)
+            block_offset = word(source, template_offset + 11) + BANK_BIAS
+            sources = (theme.get("solid"), theme.get("platform"))
+            previous = block_tables.get(block_offset)
+            if previous is not None and previous != sources:
+                raise ValueError(f"{route_id}: one block table is requested with two visual themes")
+            block_tables[block_offset] = sources
             entries[route_id] = {
                 "screens": names, "slots": row.slots, "spawn": spawn,
                 "layout_table": layout_offset, "scroll_table": scroll_offset,
             }
 
     image = bytearray(empty_streams)
-    # Only the probe configs use the empty streams. Keep the underlying stock config intact.
-    image[template_offset:template_offset + CONFIG_SIZE] = source[template_offset:template_offset + CONFIG_SIZE]
+    # Retarget the stock block graphics onto the engine collision IDs.
+    for block_offset, sources in block_tables.items():
+        solid, platform = sources
+        table = bytearray(source[block_offset:block_offset + 0x440])
+        for dst, src in ((0xD3, solid), (0xC0, platform)):
+            if src is not None:
+                _retarget_block(table, 0, dst, src)
+        patches[block_offset] = bytes(table)
     _apply_geometry(source, image, patches)
     return GeometryImage(bytes(image), configs, {
         "screen_pages": screen_ids,

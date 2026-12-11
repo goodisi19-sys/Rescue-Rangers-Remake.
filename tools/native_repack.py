@@ -36,7 +36,29 @@ def page_for(data, screen_id):
     return bank, address
 
 
-def build_native_pages(rom, bundle, screen_ids, *, hazard_tile=None):
+def _background_blocks(pattern, x, y, values, seed):
+    """Pick a non-solid stock block for an empty authored cell."""
+    if not values:
+        return None
+    v = values
+    if pattern == "bricks":
+        return v[1] if (y % 3 == 2 or (x + y) % 9 == 0) else v[0]
+    if pattern == "windows":
+        return v[1] if (x % 4 in (0, 1) and y % 4 in (1, 2)) else v[0]
+    if pattern == "pipes":
+        if x % 6 == 0:
+            return v[1]
+        return v[2] if y % 7 == 0 else v[0]
+    if pattern == "stripes":
+        return v[(y // 3) % len(v)]
+    if pattern == "stars":
+        return v[1] if (x * 7 + y * 11 + seed) % 17 == 0 else v[0]
+    return v[(x + y + seed) % len(v)]
+
+
+def build_native_pages(rom, bundle, screen_ids, *, hazard_tile=None, background=None,
+                       pattern="bricks", solid=None, platform=None,
+                       background_screens=None, background_rows=8):
     """Map authored screens to their verified native page offsets and bytes."""
     if hazard_tile is not None and (type(hazard_tile) is not int or not 0 <= hazard_tile <= 255):
         raise ValueError("Expected a byte for the explicit hazard profile")
@@ -47,19 +69,36 @@ def build_native_pages(rom, bundle, screen_ids, *, hazard_tile=None):
         bundle["terrain_codes"][symbol]: tile
         for symbol, (tile, _) in PROBE_TILES.items()
     }
+    if solid is not None:
+        terrain[bundle["terrain_codes"]["#"]] = solid
+    if platform is not None:
+        terrain[bundle["terrain_codes"]["="]] = platform
     if hazard_tile is not None:
         terrain[bundle["terrain_codes"]["~"]] = hazard_tile
     pages = {}
-    for screen, native_id in screen_ids.items():
+    for index, (screen, native_id) in enumerate(screen_ids.items()):
         bank, address = page_for(rom, native_id)
         offset = 0x10 + bank * 0x4000 + address - 0x8000
         if any(abs(offset - other) < PAGE_SIZE for other in pages):
             raise ValueError(f"{screen}: native screen pages overlap")
         read_range(rom, offset, PAGE_SIZE)
-        try:
-            pages[offset] = bytes(terrain[value] for value in bytes.fromhex(authored[screen]["terrain_hex"]))
-        except KeyError as error:
-            raise ValueError(f"{screen}: terrain code {error.args[0]} has no native collision binding") from error
+        raw = bytes.fromhex(authored[screen]["terrain_hex"])
+        donor = (background_screens or {}).get(screen)
+        base = None
+        if donor is not None:
+            from collections import Counter
+            base = Counter(donor[:16]).most_common(1)[0][0]
+        page = bytearray()
+        for cell, value in enumerate(raw):
+            x, y = cell % 16, cell // 16
+            if value == 0 and donor is not None:
+                decorative = (x * 5 + y * 7) % 13 == 0 or (y <= 1 and x % 4 == 0)
+                source = donor[min(y, background_rows) * 16 + x] if decorative else base
+                page.append(source)
+                continue
+            decorative = _background_blocks(pattern, x, y, background, index) if value == 0 else None
+            page.append(decorative if decorative is not None else terrain[value])
+        pages[offset] = bytes(page)
     return pages
 
 
