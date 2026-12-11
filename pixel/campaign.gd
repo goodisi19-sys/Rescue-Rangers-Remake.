@@ -12,6 +12,7 @@ const ROOM_ART = [
 	preload("res://pixel/art/classic_rooms_2.svg"), preload("res://pixel/art/classic_rooms_3.svg")]
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const ACTOR_MOTION_ART = preload("res://pixel/art/actors_pixel_v2.svg")
+const ThemedEnemies = preload("res://pixel/themed_enemies.gd")
 const VIEW_W = 480.0
 const WORLD_H = 240.0
 const CELL = 16
@@ -1672,7 +1673,7 @@ func _draw() -> void:
 			frame = 2
 		elif kind!=0 and float(e.get("fire",0))> (2.1 if kind==2 else 2.6):
 			frame = 3
-		actor_sprite(kind,Rect2(p.round()-Vector2(16,26),Vector2(32,28)),frame,int(e["dir"]))
+		ThemedEnemies.draw(self,stage_index,kind,Rect2(p.round()-Vector2(16,26),Vector2(32,28)),frame,int(e["dir"]))
 		if bool(e.get("warning",false)):
 			px(Rect2(p.x-1,p.y-29,3,6),"#f4cd74")
 			px(Rect2(p.x-1,p.y-21,3,2),"#f4cd74")
@@ -1680,7 +1681,7 @@ func _draw() -> void:
 		var age = clampf((elapsed-float(effect["start"]))/0.28,0.0,1.0)
 		var p: Vector2 = effect["p"]
 		p += Vector2(float(effect["dir"])*age*17,-sin(age*PI)*13)
-		actor_sprite(int(effect["kind"]),Rect2(p.round()-Vector2(16,26),Vector2(32,28)),5,
+		ThemedEnemies.draw(self,stage_index,int(effect["kind"]),Rect2(p.round()-Vector2(16,26),Vector2(32,28)),5,
 			-1 if float(effect["dir"])<0 else 1, Color(1.0,0.84,0.56,1.0-age))
 		for j in range(4):
 			var q = (Vector2(effect["p"])-Vector2(0,10)+Vector2.from_angle(j*PI/2+0.4)*(3+age*15)).round()
