@@ -10,6 +10,7 @@ from build_engine import build
 from expand_prg import BANK, HEADER
 from nes_core_smoke import run
 from pal_campaign_geometry_image import build_private_image, verify_intro_frames
+from verify_bakery_route_v2 import NEW as BAKERY_ROUTE, route_controller
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,10 +84,11 @@ def verify(core, source):
     palette, _ = image(0, only="background_palette")
     verify_background_palette(core, palette, without_actors)
     player_two = verify_second_player(core, vertical, conveyor, steam)
+    connected = verify_connected_bakery(core, source, maps, json.loads(actor_path.read_bytes()))
     return {"horizontal_pixels": [min(horizontal_x), max(horizontal_x)],
             "vertical_pixels": [min(y_samples), max(y_samples)],
             "matched_intro_frames": intro, "oam_failure_trajectory_equal": True,
-            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects, **player_two}
+            "jump_off_verified": True, "stock_vblank_palette_verified": True, **effects, **player_two, **connected}
 
 
 def verify_effects(core, conveyor, steam, control):
@@ -171,6 +173,48 @@ def verify_second_player(core, image, conveyor, steam):
             "second_player_jump_off_verified": True,
             "second_player_conveyor_idle_x": [belt[774][1], belt[-1][1]],
             "second_player_steam_respawn_verified": True}
+
+
+def verify_connected_bakery(core, source, maps, actors):
+    bakery = json.loads(BAKERY_ROUTE.read_bytes())
+    blueprints = [bakery if bp["stage"] == "1-1" else bp for bp in maps]
+    cart, manifest = build_private_image(
+        source, blueprints, diagnostic_pits=True, actors=actors, tick_hook=True,
+    )
+    tail = next(slot for slot, config in manifest["segments"].items()
+                if config["row"] == "1-1/layout/1")
+    cellar = next(slot for slot, config in manifest["segments"].items()
+                  if config["row"] == "1-2/layout/0")
+    history = []
+    first_controller = route_controller(bakery, history, objects=False)
+
+    def controller(frame):
+        if not history or history[-1][0x73] == 0:
+            return first_controller(frame)
+        if history[-1][0x73] == tail:
+            return {7, 8} if history[-1][0xC0] < 145 and frame % 52 < 27 else {7}
+        return ()
+
+    run(core, cart, 2100, False, input_schedule=controller,
+        observe_ram=lambda _, r: history.append(r))
+    row = manifest["segments"][0]["start"][1]
+    visited = {}
+    cellar_frame = None
+    tail_frame = None
+    for frame, r in enumerate(history):
+        if frame < 686 or r[0x40] != 4 or r[0x72] != 0:
+            continue
+        step, camera, camera_y, x, y = (r[a] for a in (0x73, 0x13, 0x19, 0xC0, 0xC2))
+        if step == 0 and camera_y == row:
+            visited.setdefault(camera, frame)
+        if tail_frame is None and step == tail and (camera, camera_y, x, y) == manifest["segments"][tail]["start"]:
+            tail_frame = frame
+        if cellar_frame is None and step == cellar and (camera, camera_y, x, y) == manifest["segments"][cellar]["start"]:
+            cellar_frame = frame
+    if list(visited) != list(range(8)) or tail_frame is None or cellar_frame is None:
+        raise RuntimeError(f"Connected native Bakery route failed: {visited}, {tail_frame=}, {cellar_frame=}")
+    return {"mechanics_route_bakery_camera_entries": visited, "mechanics_route_s09": tail_frame,
+            "mechanics_route_cellar": cellar_frame}
 
 
 def main():

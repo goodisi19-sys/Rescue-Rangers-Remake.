@@ -61,6 +61,7 @@ ACT_TABLE = 0x9300
 ACT_ROWS = 0x9A00
 ACT_BOSS = 0x9B00
 KIND_NONE, KIND_BOUNDARY, KIND_CELL, KIND_FINISH, KIND_BOSS_EXIT = 0, 1, 2, 3, 4
+NATIVE_BOUNDARY_X = 236  # The stock right edge stops the player at X238.
 FLAG_ENTRY, FLAG_BONUS, FLAG_BOSS, FLAG_FINAL = 1, 2, 4, 8
 
 
@@ -243,7 +244,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None, bonus
         following = index + 1
         if index == total - 1:
             camera = max(0, len(segment["screens"]) - 1)
-            segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, 248, FINISH_STEP, camera)]
+            segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, NATIVE_BOUNDARY_X, FINISH_STEP, camera)]
             continue
         if segment["kind"] == "bonus":
             cell = segment["exit_cell"]
@@ -254,7 +255,7 @@ def build(catalog, layouts, bindings, blueprints, template, *, music=None, bonus
         else:
             target = following
         camera = max(0, len(segment["screens"]) - 1)
-        segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, 248, target, camera)]
+        segment["triggers"] = [_trigger(KIND_BOUNDARY, 0, NATIVE_BOUNDARY_X, target, camera)]
         if segment.get("doors"):
             source, _target = segment["doors"][0]
             cell = _door_cells(blueprints[segment["stage"]], source)
@@ -496,7 +497,7 @@ def self_test():
     image = build(catalog, layouts, bindings, blueprints, bytes(25))
     segments = image["segments"]
     assert [seg["kind"] for seg in segments] == ["entry", "bonus", "main", "main", "entry"], segments
-    assert segments[0]["triggers"][0][:5] == (KIND_BOUNDARY, 0, 248, 3, 1)
+    assert segments[0]["triggers"][0][:5] == (KIND_BOUNDARY, 0, NATIVE_BOUNDARY_X, 3, 1)
     assert segments[0]["triggers"][1][:5] == (KIND_CELL, 13, 12, 1, 1)
     assert segments[1]["triggers"][0][:4] == (KIND_CELL, 13, 12, 2)
     assert image["total"] == 5

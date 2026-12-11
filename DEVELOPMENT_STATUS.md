@@ -194,3 +194,13 @@ Verify the experimental IPS with a real PAL/MMC1 emulator; decode screen data an
   row-configurable two-color animation.
 - IN_PROGRESS: integration with the full author route, multiple simultaneous
   platforms, tile animations, four real boss fights and the release APK.
+- VERIFIED on the exact PAL core: the redesigned Bakery main route traverses
+  S01–S09 with the native mechanic runtime enabled, reaching the first Cellar
+  spawn on frame 1950. The packer now emits an attainable right-boundary X236
+  trigger; the stock right edge stops at X238 in this replay. This run uses
+  native-loader geometry and empty standard object/prize streams, with the
+  separately verified mechanism fixtures exercising interactions.
+- IMPLEMENTED and built for ARM64: Android assigns its first two active
+  physical controllers to distinct Nestopia ports, preserves the surviving
+  player's port on disconnect, and clears both masks on pause or load.
+  JVM tests and local ROM-free packaging passed. Device testing remains open.

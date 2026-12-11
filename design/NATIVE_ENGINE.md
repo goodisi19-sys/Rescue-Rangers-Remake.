@@ -93,7 +93,7 @@ the entry cell, the `D` on the bonus screen is the exit cell (and the return
 spawn).  Checkpoint cells use the authored `C` markers; the stage table records
 the segment that owns the first `C` marker as its checkpoint.  If a screen has
 no marker, the cells fall back to `(13,12)` and the right-boundary threshold
-`player X >= 248`, so door and boundary can never fire together.  A blueprint
+`player X >= 236` in the final camera cell. The native right edge stops at X238 in the observed Bakery replay.  A blueprint
 may also declare `"doors": [{"screen": "S03", "cell": [5, 11]}]` to override the
 marker.
 
