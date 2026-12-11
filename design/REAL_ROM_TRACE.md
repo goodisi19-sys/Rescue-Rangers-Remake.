@@ -270,3 +270,28 @@ on its first step.
 `--diagnostic-hazard-tile 0xa7` uses neutral supporting ground for the same
 geometry and exit checks. Steam behavior, bonus rooms, checkpoints, and
 other Bakery object and prize records remain outside these replays.
+
+## All authored geometry in native pages
+
+`pal_native_geometry.py` allocates the 121 authored screens from all 12
+blueprints to native IDs 14–134 in banks 0–1. It keeps IDs 1–13 available
+to the original intro and uses 34 of the 72 row slots found in nine disjoint
+layout and scroll table pairs in bank 3. It reads every written page and row
+back. The original source ROM stays immutable.
+
+```bash
+python tools/pal_native_geometry.py "$PAL_ROM" design/blueprints/*.json \
+  --diagnostic-pits --core "$NESTOPIA_CORE"
+```
+
+Independent runs on the pinned PAL Nestopia core reach the expected start
+cell and spawn position for all 34 rows at frame 691 or 692. Six title and
+story frame hashes agree with the original. Blanking one allocated entry
+page per geometry bank changes its rendering at frames 700 and 719 in
+Bakery row 0 and Express row 1.
+
+The probe selects one row at a time through the guarded PAL config selector.
+These 34 geometry rows are separate from the inherited campaign dispatcher's
+46 segments. The probe uses one verified tileset, empty object and prize
+streams, and empty pits as the explicit diagnostic replacement for hazard cells.
+Continuous routing, gameplay hazards and actors require separate runtime tests.
