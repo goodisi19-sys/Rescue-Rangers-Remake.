@@ -61,15 +61,24 @@ def _exit_code(screen_x, screen_y, exit_x, stub_address):
 
 def install_exit(source, cartridge, *, screen_x, screen_y, exit_x, stub_address=EXIT_STUB):
     """Add a guarded first-slot boundary hook at a caller-selected fixed-bank span."""
-    validate_rom(source)
     if not (0 <= screen_x < 8 and 0 <= screen_y < 8 and 1 <= exit_x <= 255):
         raise ValueError("Invalid native exit coordinates")
+    code = _exit_code(screen_x, screen_y, exit_x, stub_address)
+    return install_tick_hook(source, cartridge, code, stub_address)
+
+
+def install_tick_hook(source, cartridge, code, stub_address):
+    validate_rom(source)
+    end = stub_address + len(code)
+    fallback_end = EXIT_FALLBACK + 5
+    if (not 0xFEDF <= stub_address < end <= 0xFFE0
+            or stub_address < fallback_end and EXIT_FALLBACK < end):
+        raise ValueError("Diagnostic tick code crosses its fixed-bank reservation")
     output = bytearray(cartridge)
     original_call = _call(ORIGINAL_TICK)
     original_site = _rom_offset(7, EXIT_SITE, 0xC000)
     if source[original_site:original_site + len(original_call)] != original_call:
         raise ValueError("Unexpected original PAL active tick")
-    code = _exit_code(screen_x, screen_y, exit_x, stub_address)
     _write_reserved(output, _rom_offset(FIXED_BANK, stub_address, 0xC000), code)
     _write_reserved(output, _rom_offset(FIXED_BANK, EXIT_FALLBACK, 0xC000), b"\x68\x28" + _jump(ORIGINAL_TICK))
     _apply_checked(output, _rom_offset(FIXED_BANK, EXIT_SITE, 0xC000), original_call, _call(stub_address))
