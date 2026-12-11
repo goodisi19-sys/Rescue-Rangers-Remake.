@@ -6,7 +6,7 @@ on:
       - "pixel/**"
       - "android-nes/**"
       - "addons/classic_android/**"
-      - "tests/pixel_input.gd"
+      - "tests/pixel*.gd"
       - "project.godot"
       - "export_presets.cfg"
       - ".github/workflows/unified-android.yml"
@@ -94,6 +94,7 @@ jobs:
           test -s build/unified/rescue-unified.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/unified/rescue-unified.apk
           unzip -Z1 build/unified/rescue-unified.apk > /tmp/unified-files.txt
+          if grep -Ei "\.(nes|fds|nsf)$" /tmp/unified-files.txt; then exit 1; fi
           for name in lib/arm64-v8a/libgodot_android.so lib/arm64-v8a/libretro.so lib/arm64-v8a/libnesbridge.so assets/licenses/Nestopia-COPYING.txt; do grep -Fxq "$name" /tmp/unified-files.txt; done
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree build/unified/rescue-unified.apk --file AndroidManifest.xml > /tmp/unified-manifest.txt
           grep -Fq 'org.rescuerangers.expansion.MainActivity' /tmp/unified-manifest.txt
