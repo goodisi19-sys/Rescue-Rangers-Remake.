@@ -12,3 +12,6 @@ is available. The PAL slot/config contract is in `test/pal_1-1.json`.
 For local acceptance use `PAL_ROM=/path/to/private/pal.nes
 tools/run_bakery_acceptance.sh`. Captures belong in a local, untracked folder;
 commercial ROMs and extracted stock resources must not be committed.
+
+Headless full-map preview:
+`python tools/render_level_map.py --blueprint design/blueprints/1-1-bakery.json --chr art/bakery/build/bakery.chr --palette art/bakery/build/palette.json --metatiles art/bakery/build/metatiles.json --out art/bakery/previews/1-1-full-map-preview.png`

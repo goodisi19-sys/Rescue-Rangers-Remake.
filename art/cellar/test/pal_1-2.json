@@ -1,0 +1,5 @@
+{
+  "stage": "1-2", "title": "Погреб", "source_config_offsets": ["0xb9de", "0xb9f7"],
+  "preserve_native_config": true, "source_plan": "design/stock_campaign/plan.json",
+  "art_only": true, "collision_and_objects": "native"
+}
