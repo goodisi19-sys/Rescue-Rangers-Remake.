@@ -8,6 +8,7 @@ const ROOFTOPS_INPUTS = "res://tests/pixel_rooftops_inputs.json"
 const SEWERS_INPUTS = "res://tests/pixel_sewers_inputs.json"
 const METRO_INPUTS = "res://tests/pixel_metro_inputs.json"
 const EXPRESS_INPUTS = "res://tests/pixel_express_inputs.json"
+const SCRAPYARD_INPUTS = "res://tests/pixel_scrapyard_inputs.json"
 var current_keys: Array = []
 
 func _initialize() -> void:
@@ -70,11 +71,11 @@ func run() -> void:
 		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10) \
 		and replay_stage(g,SEWERS_INPUTS,9) and replay_stage(g,METRO_INPUTS,8)
 	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
-		passed = replay_stage(g,EXPRESS_INPUTS,10)
+		passed = replay_stage(g,EXPRESS_INPUTS,10) and replay_stage(g,SCRAPYARD_INPUTS,9)
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
 	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
-		print("Scrapyard loaded after the Mole and Mepps fights, spawn=",g.pos)
+		print("Assembly Line loaded after seven live stages, spawn=",g.pos)
 	quit(0 if passed else 1)
 
 func verify_metro_secret(g) -> bool:
