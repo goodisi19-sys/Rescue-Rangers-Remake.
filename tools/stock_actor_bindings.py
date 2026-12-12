@@ -37,7 +37,9 @@ def stock_area(rom, area):
                             "background_bank": c[0],
                             "palette_offset": word(rom, at + 22) + BANK_BIAS,
                             "stock_ids": {r[2] for r in records(
-                                rom, word(rom, at + 15) + BANK_BIAS, 3)}})
+                                rom, word(rom, at + 15) + BANK_BIAS, 3)},
+                            "stock_prize_types": sorted({r[1] >> 4 for r in records(
+                                rom, word(rom, at + 13) + BANK_BIAS, 2)})})
     if len(matches) != 1:
         raise ValueError(f"{area}: expected one original PAL config, got {len(matches)}")
     return matches[0]
@@ -58,6 +60,8 @@ def audit(profile, rom):
             raise ValueError(f"{stage}: invalid / foreign bank / exit stock ID")
         if len(set(ids)) != len(ids):
             raise ValueError(f"{stage}: duplicate native enemy ID")
+        if not {4, 5, 9}.issubset(source["stock_prize_types"]):
+            raise ValueError(f"{stage}: required stock prize types absent from source area")
         catalog[stage] = {key: value for key, value in source.items() if key != "stock_ids"}
         catalog[stage]["native_enemy_ids"] = list(ids)
     return catalog
@@ -88,13 +92,21 @@ def bind_stage(stage, blueprint, slots, profile, rom, *, allow_candidate_bonus=F
     bp = copy.deepcopy(blueprint)
     overrides = bp.setdefault("assignments", {}).setdefault("objects", {})
     names = {f"stock-{i:02x}": ("objects", i) for i in ids}
+    names["stock-crate05"] = ("prizes", 5)
     cursor = 0
+    crate_cursor = 0
     has_bonus = False
     for screen in bp["screens"]:
         for y, row in enumerate(screen["rows"]):
             for x, marker in enumerate(row):
                 if marker == "*":
                     has_bonus |= screen["id"] in slots
+                elif marker == "b":
+                    if crate_cursor % 3 == 2 and screen["id"] in slots:
+                        if any(item["x"] == x and item["y"] == y for item in overrides.get(screen["id"], [])):
+                            raise ValueError("Cannot overwrite an existing crate assignment")
+                        overrides.setdefault(screen["id"], []).append({"x": x, "y": y, "id": "stock-crate05"})
+                    crate_cursor += 1
                 elif marker == "e":
                     tag = f"stock-{ids[cursor % len(ids)]:02x}"
                     cursor += 1
@@ -114,6 +126,8 @@ def bind_stage(stage, blueprint, slots, profile, rom, *, allow_candidate_bonus=F
             "required_sprite_bank": manifest[stage]["sprite_bank"],
             "required_palette_offset": manifest[stage]["palette_offset"],
             "objects": rows["objects"], "prizes": rows["prizes"],
+            "native_crate_types": sorted({r[1] >> 4 for r in rows["prizes"]
+                                          if r[1] >> 4 in (4, 5)}),
             "candidate_bonus_unverified": has_bonus}
 
 
