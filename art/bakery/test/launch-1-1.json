@@ -1,0 +1,8 @@
+{
+  "name": "Bakery 1-1 art acceptance",
+  "emulator": "nestopia",
+  "rom": "${PAL_ROM}",
+  "config": "art/bakery/test/pal_1-1.json",
+  "capture_frames": [180, 420, 660, 900, 1140, 1380, 1620, 1860, 2100, 2340],
+  "note": "Requires a locally supplied PAL ROM; no ROM is stored in this repository."
+}

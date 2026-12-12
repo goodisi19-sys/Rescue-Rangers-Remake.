@@ -1,0 +1,9 @@
+{
+  "stage": "1-1",
+  "title": "Ночная пекарня",
+  "source_config_offset": "0xb9c5",
+  "preserve_native_config": true,
+  "collision_source": "design/blueprints/1-1-bakery.json",
+  "screens": ["S01", "S02", "S03", "S04", "S05", "S06", "S07"],
+  "launch": {"start_screen": "S01", "player_x": 24, "player_y": 176, "music": "native-pal"}
+}
