@@ -68,36 +68,46 @@ func run() -> void:
 	g.queue_free()
 	await process_frame
 	g = start_game()
-	var passed = not g.menu and advance_dialogue(g) and replay_stage(g,BAKERY_INPUTS,9) \
-		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10) \
-		and replay_stage(g,SEWERS_INPUTS,9) and replay_stage(g,METRO_INPUTS,8)
-	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
-		passed = replay_stage(g,EXPRESS_INPUTS,10) and replay_stage(g,SCRAPYARD_INPUTS,9) \
-			and replay_stage(g,ASSEMBLY_INPUTS,9)
+	var secret_stage = -1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--secret-stage="):
+			secret_stage = int(arg.get_slice("=",1)) - 1
+	var passed = not g.menu and advance_dialogue(g)
+	var routes = [
+		[BAKERY_INPUTS,9], [CELLAR_INPUTS,8], [ROOFTOPS_INPUTS,10],
+		[SEWERS_INPUTS,9], [METRO_INPUTS,8], [EXPRESS_INPUTS,10],
+		[SCRAPYARD_INPUTS,9], [ASSEMBLY_INPUTS,9],
+	]
+	for i in range(routes.size()):
+		if not passed:
+			break
+		passed = replay_stage(g,routes[i][0],routes[i][1],secret_stage)
+		if i == secret_stage:
+			break
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
-	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
-		print("Test Range loaded after eight live stages, spawn=",g.pos)
+	if passed and secret_stage < 0:
+		print("Reached stage ", g.stage_index+1, " through keyboard gameplay, spawn=",g.pos)
 	quit(0 if passed else 1)
 
-func verify_metro_secret(g) -> bool:
+func verify_secret(g, stage_index: int) -> bool:
 	for keys in [[],[KEY_UP]]:
 		set_keys(keys)
 		g._physics_process(1.0/60.0)
-	if g.stage_index != 4 or g.bonus_id != "B01":
-		push_error("Metro secret door did not open")
+	if g.stage_index != stage_index or g.bonus_id != "B01":
+		push_error("Secret door did not open")
 		return false
 	for keys in [[],[KEY_UP]]:
 		set_keys(keys)
 		g._physics_process(1.0/60.0)
-	var returned = g.stage_index == 4 and g.bonus_id.is_empty()
+	var returned = g.stage_index == stage_index and g.bonus_id.is_empty()
 	if returned:
-		print("Metro secret room entered and exited through keyboard input")
+		print("Secret room entered and exited through keyboard input in stage %d" % (stage_index+1))
 	else:
-		push_error("Could not return from Metro secret room")
+		push_error("Could not return from secret room")
 	return returned
 
-func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
+func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int) -> bool:
 	var replay_fixture = JSON.parse_string(FileAccess.get_file_as_string(route_path))
 	if not replay_fixture is Dictionary:
 		push_error("Could not read stage replay " + route_path)
@@ -121,9 +131,9 @@ func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 			var lives = g.lives
 			g._physics_process(1.0/60.0)
 			frame += 1
-			if stage_index == 4 and frame == 207 and "--metro-secret" in OS.get_cmdline_user_args():
-				var passed = verify_metro_secret(g)
-				return passed
+			var secret_frame = {0:423,2:402,4:207,5:609}.get(stage_index,-1)
+			if stage_index == secret_stage and frame == int(secret_frame):
+				return verify_secret(g,stage_index)
 			var respawned = (g.hp<hp or g.lives<lives) and g.pos==g.checkpoint
 			if absf(g.pos.x-before.x)>8 and not respawned:
 				push_error("Unexpected horizontal displacement on stage %s, frame %s" % [stage_index+1,frame])
@@ -134,6 +144,9 @@ func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 			if g.hp<hp or g.lives<lives:
 				losses.append([frame,g.pos.x,g.hp,g.lives])
 			if not g.dialogue_lines.is_empty() and g.dialogue_next:
+				if stage_index == secret_stage:
+					push_error("Secret input is missing for stage %d" % (stage_index+1))
+					return false
 				print("Exit stage=",stage_index+1," frame=",frame," visits=",visits," lives=",g.lives," losses=",losses," score=",g.score)
 				if visits.size()==expected_rooms and g.lives>0 and (g.boss.is_empty() or int(g.boss["hp"])==0) and advance_dialogue(g) and g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
 					return true
