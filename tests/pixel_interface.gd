@@ -105,6 +105,7 @@ func run() -> void:
 	g.buttons = g.DEFAULT_BUTTONS.duplicate()
 	g.load_controls()
 	check(g.buttons==expected,"layout restored from disk")
+	check(g.radii[8]>g.DEFAULT_RADII[8] and g.alphas[8]>g.DEFAULT_ALPHA[8],"individual size and opacity restored from disk")
 	g.reset_controls()
 	check(g.buttons==g.DEFAULT_BUTTONS and g.radii==g.DEFAULT_RADII,"reset to default")
 	g.screen_mode = 1

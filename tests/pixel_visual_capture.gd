@@ -65,5 +65,27 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://build/reward-visual/red-ball.png")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/interface-visual"))
+	g.load_stage(0)
+	g.pad_active = false
+	g.touch_mode = 1
+	g.pos = Vector2(260,g.surface_at(260,100))
+	g.camera_x = 0
+	g.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/interface-visual/gameplay.png")
+	g.open_settings()
+	g.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/interface-visual/menu.png")
+	g.activate_setting(5)
+	g.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/interface-visual/layout.png")
+	g.editing = false
+	g.settings_open = false
 	print("PIXEL VISUAL CAPTURE: "+str(count))
 	quit(0 if count==121 else 1)
