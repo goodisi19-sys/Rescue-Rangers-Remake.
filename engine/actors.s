@@ -151,6 +151,8 @@ eng_actors_segment:
         sta S_AUDIO_PREV
         sta S_AUDIO_DELAY
         sta S_WATER
+        sta S_FRAME
+        sta S_FRAME + 1
         lda #1
         sta S_BOSS_PHASE
         jsr eng_stage_of
@@ -791,19 +793,25 @@ mech_platform:
 
 mech_water:
         jsr mech_load
+        lda S_FRAME + 1
+        sta S_TMP1
         lda S_FRAME
         ldx S_P1
         beq .level
 .shift:
-        lsr a
+        lsr S_TMP1
+        ror a
         dex
         bne .shift
 .level:
         sta S_TMP0
+        lda S_TMP1
+        bne .saturated
         lda S_P0
         sec
         sbc S_TMP0
         bcs .positive
+.saturated:
         lda #0
 .positive:
         sta S_WATER
@@ -829,9 +837,17 @@ mech_water:
         lda S_WATER
         sta S_BY
         lda #4
-        jsr act_hazard
+        jsr act_rect_water
 .done:
         rts
+
+; Water contact is a half-plane, not a 32-pixel rectangle above the surface.
+act_rect_water:
+        sta S_TMP0
+        lda #RECT_HAZARD
+        sta S_TMP1
+        jsr act_rect
+        jmp act_damage
 
 mech_conveyor:
         jsr mech_load
