@@ -1,7 +1,7 @@
 name: Unified Android campaign
 on:
   push:
-    branches: ["remake/pixel-campaign", "remake/pixel-campaign-authenticity"]
+    branches: ["remake/pixel-campaign", "remake/pixel-campaign-authenticity", "remake/pixel-campaign-classic-fullscreen"]
     paths:
       - "pixel/**"
       - "android-nes/**"
