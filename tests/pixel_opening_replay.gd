@@ -1,7 +1,7 @@
 extends SceneTree
 
 const GAME = preload("res://pixel/campaign.tscn")
-const Q = preload("res://pixel/quick_state.gd")
+const SECRET_INPUTS = "res://tests/pixel_secret_inputs.json"
 const SAVE_PATH = "user://golden_move_opening_replay_test.cfg"
 const BAKERY_INPUTS = "res://tests/pixel_bakery_inputs.json"
 const CELLAR_INPUTS = "res://tests/pixel_cellar_inputs.json"
@@ -12,6 +12,7 @@ const EXPRESS_INPUTS = "res://tests/pixel_express_inputs.json"
 const SCRAPYARD_INPUTS = "res://tests/pixel_scrapyard_inputs.json"
 const ASSEMBLY_INPUTS = "res://tests/pixel_assembly_inputs.json"
 var current_keys: Array = []
+var secret_routes: Dictionary = {}
 
 func _initialize() -> void:
 	call_deferred("run")
@@ -70,6 +71,7 @@ func start_game():
 	return g
 
 func run() -> void:
+	secret_routes = JSON.parse_string(FileAccess.get_file_as_string(SECRET_INPUTS))
 	DirAccess.remove_absolute(SAVE_PATH)
 	var g = start_game()
 	if g.menu or not advance_dialogue(g):
@@ -131,105 +133,6 @@ func verify_secret(g, stage_index: int) -> bool:
 		push_error("Could not return from secret room")
 	return returned
 
-# Search on a separate copy of the running game. The accepted replay below
-# never assigns the live player's state: it only submits keyboard input.
-func probe_restore(probe, snapshot: Dictionary) -> void:
-	for key in Q.FIELDS:
-		var value = snapshot.fields[key]
-		if key in Q.ARRAYS:
-			var target: Array = probe.get(key)
-			target.assign(value.duplicate(true))
-		else:
-			probe.set(key,value.duplicate(true) if value is Dictionary else value)
-	for key in Q.ROUND:
-		probe.bonus_round.set(key,snapshot.round[key])
-	probe.crate_breaks.clear()
-	probe.pending_sfx=0
-
-
-func route_rank(probe, target: Vector2, start_hp: int, start_lives: int) -> float:
-	var p: Vector2 = probe.pos
-	return absf(p.x-target.x)*0.75+absf(p.y-target.y)*1.15 \
-		+ (0.0 if probe.grounded else 2.0) \
-		+ maxf(0,start_hp-probe.hp)*3.0+maxf(0,start_lives-probe.lives)*150.0
-
-
-func discover_door_route(g, door: Vector2) -> Array:
-	var probe = GAME.instantiate()
-	probe.save_path = "user://golden_move_secret_probe.cfg"
-	root.add_child(probe)
-	probe.set_physics_process(false)
-	probe.set_process_input(false)
-	if not Q.restore(probe,Q.capture(g)):
-		probe.free()
-		return []
-	var start_hp = int(probe.hp)
-	var start_lives = int(probe.lives)
-	var beam = [{"s":Q.capture(probe),"path":[],"rank":route_rank(probe,door,start_hp,start_lives)}]
-	var result: Array = []
-	var actions = []
-	for dir in [-1,0,1]:
-		for jump in [false,true]:
-			for action in [false,true]:
-				actions.append([dir,jump,action])
-	var seen: Dictionary = {}
-	var best = 100000.0
-	for depth in range(38):
-		var next = []
-		for node in beam:
-			for a in actions:
-				probe_restore(probe,node.s)
-				var keys = [a[0]<0,a[0]>0,a[1],a[2],false,false]
-				var count = 0
-				var valid = true
-				for f in range(7):
-					probe.tick(1.0/60.0,keys)
-					count += 1
-					if probe.reset_requested or probe.lives<start_lives or not probe.dialogue_lines.is_empty() or probe.stage_index!=g.stage_index:
-						valid = false
-						break
-					var p: Vector2 = probe.pos
-					if p.distance_to(door)<=15.0:
-						result = node.path.duplicate(true)
-						result.append([a[0],int(a[1]),int(a[2]),count])
-						break
-				if not result.is_empty():
-					break
-				if not valid or absf(probe.pos.x-door.x)>180:
-					continue
-				var rank = route_rank(probe,door,start_hp,start_lives)
-				best = minf(best,rank)
-				var key = "%d:%d:%d:%d:%d:%d:%d:%d:%d"%[roundi(probe.pos.x/7),roundi(probe.pos.y/7),roundi(probe.velocity.x/45),roundi(probe.velocity.y/65),int(probe.grounded),int(probe.carrying),int(probe.prev_jump),int(probe.prev_action),int(probe.hp)]
-				if seen.has(key) and int(seen[key])<depth-2:
-					continue
-				seen[key]=depth
-				var path = node.path.duplicate(true)
-				path.append([a[0],int(a[1]),int(a[2]),count])
-				next.append({"s":Q.capture(probe),"path":path,"rank":rank})
-			if not result.is_empty():
-				break
-		if not result.is_empty():
-			break
-		next.sort_custom(func(a,b):return float(a.rank)<float(b.rank))
-		beam=[]
-		var diversity: Dictionary = {}
-		for node in next:
-			var p: Vector2 = node.s.fields.pos
-			var key = "%d:%d:%d:%d"%[roundi(p.x/10),roundi(p.y/10),roundi(float(node.s.fields.velocity.y)/90),int(node.s.fields.prev_jump)]
-			if diversity.has(key):
-				continue
-			diversity[key]=true
-			beam.append(node)
-			if beam.size()>=16:
-				break
-		if beam.is_empty():
-			break
-	probe.free()
-	if result.is_empty():
-		print("SECRET SEARCH NO PATH stage=",g.stage_index+1," start=",g.pos," door=",door," best=",best)
-	return result
-
-
 func play_secret_detour(g, route: Array) -> bool:
 	for command in route:
 		var keys = []
@@ -254,8 +157,6 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 	var frame = 0
 	var visits: Array = []
 	var losses: Array = []
-	var secret_attempts = 0
-	var last_secret_attempt = -100
 	for command in replay_fixture.commands:
 		var keys = []
 		if command[0]<0: keys.append(KEY_LEFT)
@@ -274,21 +175,10 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 			if g.reset_requested:
 				push_error("Game over on stage %d, frame %d" % [stage_index+1,frame])
 				return false
-			var secret_frame = {0:423,2:402,4:207,5:609}.get(stage_index,-1)
-			if stage_index == secret_stage and frame == int(secret_frame):
-				return verify_secret(g,stage_index)
-			if stage_index==secret_stage and secret_frame<0 and not g.doors.is_empty():
-				var door: Vector2 = g.doors[0]["p"]
-				if g.pos.distance_to(door)<=15:
-					print("SECRET_ROUTE ",JSON.stringify({"stage":stage_index+1,"frame":frame,"commands":[]}))
-					return verify_secret(g,stage_index)
-				if secret_attempts<3 and frame-last_secret_attempt>40 and g.pos.x>=door.x-105 and g.pos.x<=door.x+40:
-					secret_attempts+=1
-					last_secret_attempt=frame
-					var detour = discover_door_route(g,door)
-					if not detour.is_empty():
-						print("SECRET_ROUTE ",JSON.stringify({"stage":stage_index+1,"frame":frame,"commands":detour}))
-						return play_secret_detour(g,detour) and verify_secret(g,stage_index)
+			if stage_index == secret_stage:
+				var recorded: Dictionary = secret_routes.get(str(stage_index+1),{})
+				if not recorded.is_empty() and frame==int(recorded["frame"]):
+					return play_secret_detour(g,recorded["commands"]) and verify_secret(g,stage_index)
 			var respawned = (g.hp<hp or g.lives<lives) and g.pos==g.checkpoint
 			if absf(g.pos.x-before.x)>8 and not respawned:
 				push_error("Unexpected horizontal displacement on stage %s, frame %s" % [stage_index+1,frame])

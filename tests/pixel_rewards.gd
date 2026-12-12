@@ -121,7 +121,15 @@ func run() -> void:
 	check(g.saved_badges==5 and g.saved_hp==4,"badge and HP saved")
 	g.start_campaign(true)
 	check(g.badges==5 and g.max_hp==5 and g.hp==4,"resume restores expanded health")
+	var canonical_monty_rows: Array = []
 	for stage in [1,3,5,7,9,11]:
+		var secret_rows: Array = []
+		for room in g.data["levels"][stage]["screens"]:
+			if room["id"]=="B01":
+				secret_rows=room["rows"]
+		if canonical_monty_rows.is_empty():
+			canonical_monty_rows=secret_rows.duplicate()
+		check(secret_rows==canonical_monty_rows,"identical Monty parcel geometry "+str(stage+1))
 		g.load_stage(stage,"B01")
 		check(g.monty_pos!=Vector2.INF,"Monty present in optional room "+str(stage+1))
 		g.max_hp=5
@@ -135,6 +143,25 @@ func run() -> void:
 		g.pos=g.monty_pos
 		g.tick_markers(false)
 		check(g.hp==1,"Monty is not farmable on repeat visits "+str(stage+1))
+	# From the actual authored secret spawn, walk and jump up the parcels.
+	g.reward_stage=-1
+	g.load_stage(1,"B01")
+	g.hp=1
+	g.max_hp=3
+	var move_right = [false,true,false,false,false,false]
+	var jump_right = [false,true,true,false,false,false]
+	var still = [false,false,false,false,false,false]
+	for i in range(10):
+		g.tick(1.0/60.0,move_right)
+	for i in range(29):
+		g.tick(1.0/60.0,jump_right)
+	for i in range(32):
+		g.tick(1.0/60.0,still)
+	for i in range(31):
+		g.tick(1.0/60.0,jump_right)
+	for i in range(30):
+		g.tick(1.0/60.0,still)
+	check(g.hp==3,"ordinary controller approach reaches Monty and heals")
 	g.load_stage(0)
 	g.hp=3
 	g.max_hp=3

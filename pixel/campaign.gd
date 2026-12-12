@@ -1655,60 +1655,56 @@ func draw_mechanism(m: Dictionary) -> void:
 					var xx = fposmod(elapsed*50+j*13,36)
 					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
 
+func gift_parcel(origin: Vector2, width: float, height: float, pink: bool) -> void:
+	var r = Rect2(origin,Vector2(width,height))
+	px(r,"#1f1629")
+	px(Rect2(origin,Vector2(width-2,height-2)),"#fff0e3")
+	px(Rect2(origin+Vector2(1,1),Vector2(width-3,3)),"#fffdf7")
+	px(Rect2(origin+Vector2(1,height-6),Vector2(width-3,4)),"#e3b4aa")
+	px(Rect2(origin+Vector2(width-5,4),Vector2(3,height-6)),"#bd626d")
+	var ribbon = "#ea83b6" if pink else "#ee786d"
+	px(Rect2(origin+Vector2(width*0.42,0),Vector2(width*0.24,height-2)),ribbon)
+	px(Rect2(origin+Vector2(width*0.42+1,0),Vector2(1,height-2)),"#ffcfda")
+	px(Rect2(origin+Vector2(width*0.66-2,0),Vector2(1,height-2)),"#fff1f4")
+	px(Rect2(origin+Vector2(0,9),Vector2(width-2,3)),ribbon)
+	px(Rect2(origin+Vector2(0,9),Vector2(width-2,1)),"#fff6ee")
+	# Flat pixel-cluster bow at the ribbon crossing, not a floating platform.
+	var bow = origin+Vector2(width*0.54,10)
+	px(Rect2(bow-Vector2(7,5),Vector2(5,5)),"#bd4d76")
+	px(Rect2(bow+Vector2(2,-5),Vector2(5,5)),"#bd4d76")
+	px(Rect2(bow-Vector2(5,4),Vector2(3,3)),"#ffd4e5")
+	px(Rect2(bow+Vector2(2,-4),Vector2(3,3)),"#ffd4e5")
+	px(Rect2(bow-Vector2(2,2),Vector2(4,4)),"#ef9ac1")
+
+
 func draw_safe_room(room: Dictionary) -> void:
-	# Original PAL reference: royal blue patterned wall, parcel stacks,
-	# white/red ribbons and olive floor. New artwork, not extracted tiles.
-	var origin = Vector2(float(room["offset"]),0)
-	px(Rect2(origin,Vector2(256,240)),"#082b79")
+	# All six rooms share identical actual collision geometry and art. The
+	# parcel staircase is a safe approach to Monty; each gift is solid.
+	var o = Vector2(float(room["offset"]),0)
+	px(Rect2(o,Vector2(256,240)),"#062b81")
 	for y in range(0,208,32):
 		for x in range(-16,256,16):
 			for i in range(16):
 				var xx = x+floori(i*0.5)
 				var yy = y+i
 				if xx>=0 and xx<256:
-					px(Rect2(origin+Vector2(xx,yy),Vector2(1,1)),"#2157a5")
+					px(Rect2(o+Vector2(xx,yy),Vector2(1,1)),"#265db3")
 			for i in range(16):
 				var xx = x+8
-				var yy = y+16+i
 				if xx>=0 and xx<256:
-					px(Rect2(origin+Vector2(xx,yy),Vector2(1,1)),"#164494")
-	# Group gift parcels into the existing platform geometry. Tall portions
-	# use shadow silhouettes; the collision surface remains exactly where it was.
-	var rows: Array = room["screen"]["rows"]
-	for y in range(rows.size()):
-		var line = str(rows[y])
-		var x = 0
-		while x<line.length():
-			var cell = line.substr(x,1)
-			if cell not in ["#","="]:
-				x += 1
-				continue
-			var end = x+1
-			while end<line.length() and line.substr(end,1)==cell:
-				end += 1
-			var tile = origin+Vector2(x*16,y*16)
-			var width = (end-x)*16.0
-			if y>=13:
-				px(Rect2(tile,Vector2(width,16)),"#666307")
-				if y==13:
-					px(Rect2(tile,Vector2(width,3)),"#fff8e0")
-					px(Rect2(tile+Vector2(0,3),Vector2(width,2)),"#b7b63d")
-					px(Rect2(tile+Vector2(0,12),Vector2(width,2)),"#24200e")
-			else:
-				var parcel_height = 16.0 if cell=="#" else 6.0
-				px(Rect2(tile+Vector2(3,3),Vector2(width,parcel_height)),"#171324")
-				px(Rect2(tile,Vector2(width,parcel_height)),"#f8e9de")
-				px(Rect2(tile+Vector2(0,1),Vector2(width,2)),"#fffefa")
-				px(Rect2(tile+Vector2(0,parcel_height-2),Vector2(width,2)),"#bc5460")
-				for j in range(x,end):
-					var parcel = origin+Vector2(j*16,y*16)
-					var ribbon = "#ee83a9" if j%2==0 else "#ef756b"
-					px(Rect2(parcel+Vector2(5,0),Vector2(5,parcel_height)),ribbon)
-					px(Rect2(parcel+Vector2(5,0),Vector2(1,parcel_height)),"#ffd7db")
-					px(Rect2(parcel+Vector2(10,0),Vector2(1,parcel_height)),"#fff7ef")
-					if j==x or j==end-1:
-						px(Rect2(parcel+Vector2(0,parcel_height-1),Vector2(16,1)),"#522836")
-			x = end
+					px(Rect2(o+Vector2(xx,y+16+i),Vector2(1,1)),"#1b4ba0")
+	px(Rect2(o+Vector2(0,208),Vector2(256,32)),"#666307")
+	px(Rect2(o+Vector2(0,208),Vector2(256,3)),"#fff9e6")
+	px(Rect2(o+Vector2(0,211),Vector2(256,2)),"#bab53a")
+	px(Rect2(o+Vector2(0,224),Vector2(256,3)),"#201c12")
+	gift_parcel(o+Vector2(80,176),32,32,true)
+	gift_parcel(o+Vector2(112,176),32,32,false)
+	gift_parcel(o+Vector2(144,176),64,32,false)
+	gift_parcel(o+Vector2(144,144),32,32,true)
+	gift_parcel(o+Vector2(176,144),32,32,false)
+	gift_parcel(o+Vector2(208,176),32,32,true)
+	gift_parcel(o+Vector2(208,144),32,32,false)
+	gift_parcel(o+Vector2(208,112),32,32,true)
 
 func draw_room(room: Dictionary) -> void:
 	if monty_pos!=Vector2.INF and str(room["screen"]["role"])=="bonus":
@@ -1888,7 +1884,7 @@ func draw_bonus_round() -> void:
 		draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),Rect2(frame*32,32 if dale else 0,32,32))
 		draw_set_transform(Vector2.ZERO)
 	if bonus_round.result.is_empty():
-		var b = Vector2(roundf(bonus_round.ball_x),roundf(bonus_round.ball_y*1.15+10))
+		var b = Vector2(roundf(bonus_round.ball_x),416.0 if not bonus_round.holding and not bonus_round.flying else roundf(bonus_round.ball_y*1.15+10))
 		px(Rect2(b-Vector2(14,10),Vector2(28,20)),"#682134")
 		px(Rect2(b-Vector2(10,14),Vector2(20,28)),"#682134")
 		px(Rect2(b-Vector2(10,10),Vector2(20,20)),"#db3e2e")
@@ -1906,13 +1902,18 @@ func draw_settings() -> void:
 	draw_rect(Rect2(0,0,960,540),Color(0.07,0.06,0.10,0.78))
 	px(Rect2(205,39,550,456),"#2c293a")
 	px(Rect2(205,39,550,4),"#d0a16c")
-	text_at(Vector2(230,83),"БЫСТРЫЕ ДЕЙСТВИЯ" if quick_only else "МЕНЮ",28,Color("#ffe3a2"))
+	text_at(Vector2(230,83),"СОСТОЯНИЕ" if quick_only else "МЕНЮ",28,Color("#ffe3a2"))
 	var rows = settings_rows()
 	for i in range(rows.size()):
 		var y = 106+i*48
 		var disabled = i==2 and not FileAccess.file_exists(quick_path)
 		px(Rect2(220,y,520,42),"#40394a" if disabled else ("#745341" if settings_index==i else "#494052"))
 		text_at(Vector2(240,y+28),str(rows[i]),21,Color("#a6a0ad") if disabled else Color("#fff0cc"))
+	if quick_only:
+		text_at(Vector2(243,291),"Дейл" if dale else "Чип",23,Color("#fff0cc"))
+		text_at(Vector2(243,327),"Жизни: %d    Здоровье: %d/%d"%[lives,hp,max_hp],21,Color("#fff0cc"))
+		text_at(Vector2(243,363),"R/R: %d/50    Медали: %d"%[rr_count,badges],21,Color("#fff0cc"))
+		text_at(Vector2(243,399),"Очки: %06d"%score,21,Color("#fff0cc"))
 	if not settings_notice.is_empty():
 		text_at(Vector2(230,473),settings_notice,18,Color("#f5d690"))
 
