@@ -19,6 +19,11 @@
           "shelf",
           11,
           5
+        ],
+        [
+          "bread",
+          12,
+          2
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -41,6 +46,11 @@
           "sack",
           3,
           6
+        ],
+        [
+          "tray",
+          11,
+          7
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -63,6 +73,11 @@
           "window",
           12,
           2
+        ],
+        [
+          "bread",
+          8,
+          7
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -85,6 +100,16 @@
           "shelf",
           1,
           2
+        ],
+        [
+          "vent",
+          11,
+          2
+        ],
+        [
+          "beam",
+          0,
+          0
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -107,6 +132,16 @@
           "shelf",
           1,
           2
+        ],
+        [
+          "vent",
+          11,
+          2
+        ],
+        [
+          "beam",
+          0,
+          0
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -129,6 +164,11 @@
           "window",
           12,
           2
+        ],
+        [
+          "tray",
+          10,
+          6
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -151,6 +191,11 @@
           "sack",
           5,
           7
+        ],
+        [
+          "vent",
+          1,
+          3
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -173,6 +218,11 @@
           "sack",
           5,
           7
+        ],
+        [
+          "vent",
+          1,
+          3
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -195,6 +245,11 @@
           "sack",
           5,
           7
+        ],
+        [
+          "vent",
+          1,
+          3
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"
@@ -217,6 +272,11 @@
           "sack",
           5,
           7
+        ],
+        [
+          "vent",
+          1,
+          3
         ]
       ],
       "geometry_source": "design/blueprints/1-1-bakery.json"

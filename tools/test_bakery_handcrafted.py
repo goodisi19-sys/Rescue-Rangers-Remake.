@@ -10,5 +10,5 @@ def test_uses_real_blueprint():
 
 def test_explicit_multi_tile_resources():
     meta=json.loads(Path('art/bakery-handcrafted/build/metatiles.json').read_text())['metatiles']
-    assert len(meta)==6 and all(v['width']==2 and v['height']==2 for v in meta.values())
-    assert len(set(tile for v in meta.values() for tile in v['tiles'])) >= 8
+    assert len(meta)==11 and all(v['width']==2 and v['height']==2 for v in meta.values())
+    assert len(set(tile for v in meta.values() for tile in v['tiles'])) >= 20

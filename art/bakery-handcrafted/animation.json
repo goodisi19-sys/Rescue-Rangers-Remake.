@@ -1,0 +1,32 @@
+{
+  "engine": "native-nmi-candidate",
+  "preserve_collision": true,
+  "sequences": {
+    "oven_flame": {
+      "frames": [
+        [
+          "flame",
+          "flame"
+        ],
+        [
+          "sack_tag",
+          "flame"
+        ]
+      ],
+      "rate": "native-frame-div2"
+    },
+    "neon_flicker": {
+      "frames": [
+        [
+          "neon",
+          "neon"
+        ],
+        [
+          "glass",
+          "neon"
+        ]
+      ],
+      "rate": "native-frame-div8"
+    }
+  }
+}

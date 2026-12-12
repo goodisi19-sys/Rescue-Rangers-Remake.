@@ -24,6 +24,18 @@ T={
  'pipe_v':["22222222","23333332","23333332","23333332","23333332","23333332","23333332","22222222"],
  'pipe_h':["22222222","22222222","23333333","23333333","23333333","23333333","22222222","22222222"],
  'neon':["00000000","01111110","01222210","01233210","01233210","01222210","01111110","00000000"],
+ 'bread_l':["00000000","00111000","01333100","13333310","13322331","13333331","01333310","00111100"],
+ 'bread_r':["00000000","00011100","00133310","01333331","13322331","13333331","01333310","00111100"],
+ 'tray_l':["22222222","23333332","23111132","23111132","23333332","21111112","21111112","22222222"],
+ 'tray_r':["22222222","23333332","23111132","23111132","23333332","21111112","21111112","22222222"],
+ 'sack_tag':["00000000","00111100","01333310","13322331","13333331","13311331","01333310","00111100"],
+ 'beam_l':["22222222","23333332","23333332","23333332","23333332","23333332","23333332","22222222"],
+ 'beam_r':["22222222","23333332","23333332","23333332","23333332","23333332","23333332","22222222"],
+ 'vent_l':["22222222","23111132","23111132","23111132","23111132","23111132","23111132","22222222"],
+ 'vent_r':["22222222","23111132","23111132","23111132","23111132","23111132","23111132","22222222"],
+ 'platform_l':["22222222","23333332","21111112","21111112","21111112","21111112","21111112","22222222"],
+ 'platform_mid':["22222222","23333332","21111112","21111112","21111112","21111112","21111112","22222222"],
+ 'platform_r':["22222222","23333332","21111112","21111112","21111112","21111112","21111112","22222222"],
 }
 PROPS={
  'oven':[['oven_l','oven_r'],['flame','flame']],
@@ -32,6 +44,11 @@ PROPS={
  'window':[['glass','glass'],['glass','glass']],
  'pipe':[['pipe_v','pipe_v'],['pipe_v','pipe_v']],
  'sign':[['neon','neon'],['wood','wood']],
+ 'bread':[['bread_l','bread_r'],['bread_l','bread_r']],
+ 'tray':[['tray_l','tray_r'],['wood','wood']],
+ 'vent':[['vent_l','vent_r'],['vent_l','vent_r']],
+ 'beam':[['beam_l','beam_r'],['wood','wood']],
+ 'platform':[['platform_l','platform_mid'],['platform_mid','platform_r']],
 }
 def enc(rows):
  out=bytearray()
@@ -55,7 +72,7 @@ def main():
  (root/'build/bakery.chr').write_bytes(raw)
  (root/'build/palette.json').write_text(json.dumps({'hardware':'NES_PAL','colors':PAL,'indices':list(range(16))},indent=2)+'\n')
  metas={n:{'tiles':[ids[x] for row in prop for x in row],'width':2,'height':2,'collision':'background_only'} for n,prop in PROPS.items()}
- (root/'build/metatiles.json').write_text(json.dumps({'format':'nes-2x2-tiles','metatiles':metas},indent=2)+'\n')
+ (root/'build/metatiles.json').write_text(json.dumps({'format':'nes-2x2-tiles','metatiles':metas,'attribute_policy':'one_palette_per_2x2_metatile','global_allocation':'unverified_global_allocation'},indent=2)+'\n')
  layout={'source_blueprint':str(src),'screens':{}}
  all_images=[]
  for si,screen in enumerate(bp['screens']):
@@ -66,14 +83,14 @@ def main():
     tile=tile_img(T['brick_a' if (x//16+y//16)%2 else 'brick_b'],colors,[0,1,2,3]).resize((16,16),Image.Resampling.NEAREST); im.paste(tile,(x,y))
   # Props are placed by screen role/name, never by changing the collision rows.
   placements=[]
-  if si==0: placements=[('window',1,2),('sign',6,2),('shelf',11,5)]
-  elif si==1: placements=[('shelf',1,2),('shelf',9,2),('sack',3,6)]
-  elif si==2: placements=[('sack',1,8),('shelf',6,2),('window',12,2)]
-  elif si in (3,4): placements=[('oven',5,4),('pipe',7,0),('shelf',1,2)]
-  elif si==5: placements=[('shelf',2,3),('sack',7,6),('window',12,2)]
-  else: placements=[('pipe',2,2),('oven',9,4),('sack',5,7)]
+  if si==0: placements=[('window',1,2),('sign',6,2),('shelf',11,5),('bread',12,2)]
+  elif si==1: placements=[('shelf',1,2),('shelf',9,2),('sack',3,6),('tray',11,7)]
+  elif si==2: placements=[('sack',1,8),('shelf',6,2),('window',12,2),('bread',8,7)]
+  elif si in (3,4): placements=[('oven',5,4),('pipe',7,0),('shelf',1,2),('vent',11,2),('beam',0,0)]
+  elif si==5: placements=[('shelf',2,3),('sack',7,6),('window',12,2),('tray',10,6)]
+  else: placements=[('pipe',2,2),('oven',9,4),('sack',5,7),('vent',1,3)]
   for prop,x,y in placements:
-   mapping={'oven':[1,8,6,10],'sack':[1,7,4,11],'shelf':[1,8,9,5],'window':[0,1,14,15],'pipe':[2,3,4,10],'sign':[1,9,12,10]}[prop]
+   mapping={'oven':[1,8,6,10],'sack':[1,7,4,11],'shelf':[1,8,9,5],'window':[0,1,14,15],'pipe':[2,3,4,10],'sign':[1,9,12,10],'bread':[1,7,4,11],'tray':[1,8,9,5],'vent':[1,8,2,15],'beam':[1,8,9,5],'platform':[1,8,4,5]}[prop]
    for dy,row in enumerate(PROPS[prop]):
     for dx,name in enumerate(row): im.paste(tile_img(T[name],colors,mapping).resize((16,16),Image.Resampling.NEAREST),(x*16+dx*16,y*16+dy*16))
   # Terrain/platform overlay comes directly from the real semantic blueprint.
@@ -88,5 +105,6 @@ def main():
  stitched=Image.new('RGB',(256*len(all_images),240));
  for i,im in enumerate(all_images): stitched.paste(im,(i*256,0))
  stitched.save(root/'previews/full-map.png'); (root/'layout.json').write_text(json.dumps(layout,indent=2)+'\n')
+ (root/'animation.json').write_text(json.dumps({'engine':'native-nmi-candidate','preserve_collision':True,'sequences':{'oven_flame':{'frames':[['flame','flame'],['sack_tag','flame']], 'rate':'native-frame-div2'},'neon_flicker':{'frames':[['neon','neon'],['glass','neon']], 'rate':'native-frame-div8'}}},indent=2)+'\n')
  print(f'handcrafted bakery: {len(T)} unique tiles, {len(PROPS)} multi-tile props, {len(all_images)} real blueprint screens')
 if __name__=='__main__': main()
