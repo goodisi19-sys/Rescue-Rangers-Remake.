@@ -1,0 +1,225 @@
+{
+  "source_blueprint": "design/blueprints/1-1-bakery.json",
+  "screens": {
+    "S01": {
+      "preview": "art/bakery-handcrafted/previews/S01.png",
+      "large_preview": "art/bakery-handcrafted/previews/S01-large.png",
+      "placements": [
+        [
+          "window",
+          1,
+          2
+        ],
+        [
+          "sign",
+          6,
+          2
+        ],
+        [
+          "shelf",
+          11,
+          5
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S02": {
+      "preview": "art/bakery-handcrafted/previews/S02.png",
+      "large_preview": "art/bakery-handcrafted/previews/S02-large.png",
+      "placements": [
+        [
+          "shelf",
+          1,
+          2
+        ],
+        [
+          "shelf",
+          9,
+          2
+        ],
+        [
+          "sack",
+          3,
+          6
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S03": {
+      "preview": "art/bakery-handcrafted/previews/S03.png",
+      "large_preview": "art/bakery-handcrafted/previews/S03-large.png",
+      "placements": [
+        [
+          "sack",
+          1,
+          8
+        ],
+        [
+          "shelf",
+          6,
+          2
+        ],
+        [
+          "window",
+          12,
+          2
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S04": {
+      "preview": "art/bakery-handcrafted/previews/S04.png",
+      "large_preview": "art/bakery-handcrafted/previews/S04-large.png",
+      "placements": [
+        [
+          "oven",
+          5,
+          4
+        ],
+        [
+          "pipe",
+          7,
+          0
+        ],
+        [
+          "shelf",
+          1,
+          2
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S05": {
+      "preview": "art/bakery-handcrafted/previews/S05.png",
+      "large_preview": "art/bakery-handcrafted/previews/S05-large.png",
+      "placements": [
+        [
+          "oven",
+          5,
+          4
+        ],
+        [
+          "pipe",
+          7,
+          0
+        ],
+        [
+          "shelf",
+          1,
+          2
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S06": {
+      "preview": "art/bakery-handcrafted/previews/S06.png",
+      "large_preview": "art/bakery-handcrafted/previews/S06-large.png",
+      "placements": [
+        [
+          "shelf",
+          2,
+          3
+        ],
+        [
+          "sack",
+          7,
+          6
+        ],
+        [
+          "window",
+          12,
+          2
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S07": {
+      "preview": "art/bakery-handcrafted/previews/S07.png",
+      "large_preview": "art/bakery-handcrafted/previews/S07-large.png",
+      "placements": [
+        [
+          "pipe",
+          2,
+          2
+        ],
+        [
+          "oven",
+          9,
+          4
+        ],
+        [
+          "sack",
+          5,
+          7
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S08": {
+      "preview": "art/bakery-handcrafted/previews/S08.png",
+      "large_preview": "art/bakery-handcrafted/previews/S08-large.png",
+      "placements": [
+        [
+          "pipe",
+          2,
+          2
+        ],
+        [
+          "oven",
+          9,
+          4
+        ],
+        [
+          "sack",
+          5,
+          7
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "S09": {
+      "preview": "art/bakery-handcrafted/previews/S09.png",
+      "large_preview": "art/bakery-handcrafted/previews/S09-large.png",
+      "placements": [
+        [
+          "pipe",
+          2,
+          2
+        ],
+        [
+          "oven",
+          9,
+          4
+        ],
+        [
+          "sack",
+          5,
+          7
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    },
+    "B01": {
+      "preview": "art/bakery-handcrafted/previews/B01.png",
+      "large_preview": "art/bakery-handcrafted/previews/B01-large.png",
+      "placements": [
+        [
+          "pipe",
+          2,
+          2
+        ],
+        [
+          "oven",
+          9,
+          4
+        ],
+        [
+          "sack",
+          5,
+          7
+        ]
+      ],
+      "geometry_source": "design/blueprints/1-1-bakery.json"
+    }
+  }
+}

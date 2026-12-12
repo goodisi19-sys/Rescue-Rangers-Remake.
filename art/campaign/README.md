@@ -15,3 +15,9 @@ python tools/generate_campaign_art.py
 
 The generated resources are intentionally not ROM patches. Integration must
 later allocate CHR banks and preserve each stage's native PAL configuration.
+
+The former `tools/generate_campaign_art.py` output is retained only as a
+deprecated batch scaffold. It is not the accepted artwork standard. The
+accepted 1-1 work-in-progress is `art/bakery-handcrafted/`, whose explicit
+multi-tile props are authored in `tools/bakery_handcrafted_pack.py` and use the
+actual `design/blueprints/1-1-bakery.json` geometry.
