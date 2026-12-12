@@ -55,7 +55,7 @@ def fixture():
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
         input_schedule=None, observe_ram=None, observe_state=None, observe_audio=None,
-        observe_video=None):
+        observe_video=None, initial_state=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
@@ -137,6 +137,12 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                     raise RuntimeError("Core did not expose a save state")
                 state_buffer = C.create_string_buffer(state_size)
                 serialize = bind("retro_serialize", C.c_bool, C.c_void_p, C.c_size_t)
+            if initial_state is not None:
+                state_size = bind("retro_serialize_size", C.c_size_t)()
+                unserialize = bind("retro_unserialize", C.c_bool, C.c_void_p, C.c_size_t)
+                blob = C.create_string_buffer(initial_state)
+                if len(initial_state) != state_size or not unserialize(blob, state_size):
+                    raise RuntimeError("Could not restore supplied save state")
             for i in range(frames):
                 state["frame"] = i
                 if restaurant_probe:
