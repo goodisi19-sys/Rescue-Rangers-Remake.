@@ -13,6 +13,8 @@ const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const Rewards = preload("res://pixel/reward_rules.gd")
 const BonusRound = preload("res://pixel/bonus_round.gd")
 const REWARD_ART = preload("res://pixel/art/rewards.svg")
+const CRATE_ART = preload("res://pixel/art/crate_pal_style.svg")
+const ActionSound = preload("res://pixel/action_sound.gd")
 const MONTY_ART = preload("res://pixel/art/monty.svg")
 const ENEMY_ART = preload("res://pixel/art/enemy_deluxe.svg")
 const BOSS_ART = preload("res://pixel/art/boss_deluxe.svg")
@@ -79,11 +81,14 @@ var music_bridge = null
 var music_checked = false
 var music_poll = 0.0
 var music_cue = -1
+var pending_sfx = 0
+var crate_breaks: Array[Dictionary] = []
 var app_focused = true
 # Approved stock-only PAL area assignments, in authored stage order.
 const STAGE_CUES = [3,7,8,4,11,5,7,6,9,6,5,12]
-const BONUS_ROOM_CUE = 0x1c
-const MONTY_ROOM_CUE = 0x02
+const BONUS_ROUND_CUE = 0x10 # original state 6, after stage results
+const BONUS_ROOM_CUE = 0x1c # stock co-op/optional-room family
+const MONTY_ROOM_CUE = 0x03 # original stock gift-box room, route slot 3
 const FIGHT_CUES = {2:0x1e,5:0x1e,8:0x0e,11:0x1f}
 var used_checkpoints: Dictionary = {}
 var gate_x = INF
@@ -205,6 +210,8 @@ func art_offset(index: int) -> int:
 
 func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
 	bonus_round.active = false
+	crate_breaks.clear()
+	pending_sfx = 0
 	stage_index = clampi(index,0,11)
 	if reward_stage != stage_index:
 		reward_stage = stage_index
@@ -508,6 +515,7 @@ func tick_mechanisms(dt: float) -> void:
 func damage(fall: bool = false) -> void:
 	if not fall and (immunity>0 or cover):
 		return
+	emit_sfx("damage")
 	hp -= 1
 	immunity = 1.25
 	if hp <= 0:
@@ -535,6 +543,7 @@ func use_crate(up: bool) -> void:
 		var v = Vector2(0,-270) if up else Vector2(facing*208,-58)
 		var p = pos + (Vector2(0,-32) if up else Vector2(facing*14,-15))
 		crates.append({"p":p,"v":v,"thrown":true})
+		emit_sfx("throw")
 		carrying = false
 		return
 	for i in range(crates.size()):
@@ -545,6 +554,7 @@ func use_crate(up: bool) -> void:
 			if not reward_kind.is_empty():
 				spawn_reward(Vector2(picked["p"])-Vector2(0,2),reward_kind,str(picked.get("reward_id","")))
 			carrying = true
+			emit_sfx("pickup")
 			return
 
 func support_near(p: Vector2) -> bool:
@@ -749,12 +759,14 @@ func tick_crates(dt: float) -> void:
 		for j in range(enemies.size()-1,-1,-1):
 			if Rect2(p-Vector2(6,6),Vector2(12,12)).intersects(Rect2(Vector2(enemies[j]["p"])-Vector2(9,18),Vector2(18,18))):
 				enemies.remove_at(j)
+				emit_sfx("impact")
 				score += 100
 				hit = true
 				break
 		if not hit and not boss.is_empty() and bool(boss["active"]) and int(boss["hp"])>0 and Rect2(p-Vector2(6,6),Vector2(12,12)).intersects(boss_bounds()):
 			if bool(boss["vulnerable"]) and float(boss["stun"])<=0:
 				boss["hp"] = int(boss["hp"])-1
+				emit_sfx("impact")
 				boss["stun"] = 0.35
 				score += 250
 				if int(boss["hp"])<=0:
@@ -769,6 +781,8 @@ func tick_crates(dt: float) -> void:
 					hit = true
 					break
 		if hit or p.y>260 or p.x<0 or p.x>world_width:
+			if hit:
+				crate_breaks.append({"p":p,"born":elapsed})
 			crates.remove_at(i)
 		else:
 			c["p"] = p
@@ -823,6 +837,7 @@ func begin_dialogue(id: String, advance: bool) -> void:
 func advance_dialogue() -> void:
 	if dialogue_lines.is_empty():
 		return
+	emit_sfx("confirm")
 	dialogue_index += 1
 	if dialogue_index >= dialogue_lines.size():
 		dialogue_lines = []
@@ -873,6 +888,7 @@ func collect_reward(p: Vector2) -> void:
 	if collected_rewards.has(rid):
 		return
 	collected_rewards[rid] = true
+	emit_sfx("collect")
 	var kind = str(record["kind"])
 	if Rewards.VALUE.has(kind):
 		var value = int(Rewards.VALUE[kind])
@@ -906,6 +922,7 @@ func meet_monty() -> void:
 	if pos.distance_to(monty_pos)>28:
 		return
 	collected_rewards["monty:B01"] = true
+	emit_sfx("collect")
 	hp = max_hp
 	show_message("Рокфор: угощайся сыром! Здоровье восстановлено.")
 
@@ -992,6 +1009,9 @@ func tick(dt: float, controls: Array) -> void:
 		dialogue_pressed = pressed_now
 		return
 	elapsed += dt
+	for i in range(crate_breaks.size()-1,-1,-1):
+		if elapsed-float(crate_breaks[i]["born"])>0.33:
+			crate_breaks.remove_at(i)
 	reward_summary_time = maxf(0,reward_summary_time-dt)
 	immunity = maxf(0,immunity-dt)
 	checkpoint_flash = maxf(0,checkpoint_flash-dt)
@@ -1017,7 +1037,11 @@ func tick(dt: float, controls: Array) -> void:
 		velocity.y = -115
 	velocity.y += GRAVITY*dt
 	move_h(velocity.x*dt)
+	var was_grounded = grounded
+	var falling_speed = velocity.y
 	move_v(velocity.y*dt)
+	if not was_grounded and grounded and falling_speed>80.0:
+		emit_sfx("land")
 	if action and not prev_action:
 		use_crate(up)
 	prev_action = action
@@ -1051,7 +1075,16 @@ func tick(dt: float, controls: Array) -> void:
 	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
 
 func tick_bonus_round(dt: float, controls: Array) -> void:
+	var old_holding = bonus_round.holding
+	var old_flying = bonus_round.flying
+	var old_result = bonus_round.result
 	var prize = bonus_round.step(dt,controls)
+	if not old_holding and bonus_round.holding:
+		emit_sfx("pickup")
+	if not old_flying and bonus_round.flying:
+		emit_sfx("throw")
+	if old_result.is_empty() and bonus_round.result in ["one","two","heart"]:
+		emit_sfx("collect")
 	if prize.is_empty():
 		return
 	match prize:
@@ -1074,7 +1107,7 @@ func desired_music_cue() -> int:
 	if menu:
 		return 1
 	if bonus_round.active:
-		return BONUS_ROOM_CUE
+		return BONUS_ROUND_CUE
 	if monty_pos!=Vector2.INF:
 		return MONTY_ROOM_CUE
 	if not bonus_id.is_empty():
@@ -1089,13 +1122,36 @@ func desired_music_cue() -> int:
 	return int(STAGE_CUES[stage_index])
 
 func stop_music() -> void:
+	pending_sfx = 0
 	if music_bridge != null:
 		music_bridge.stop()
 	music_cue = -1
 
+func emit_sfx(event: String) -> void:
+	pending_sfx = ActionSound.choose(pending_sfx,ActionSound.cue(event))
+
+
+func flush_sfx() -> void:
+	if pending_sfx != 0:
+		if music_bridge != null and music_cue == desired_music_cue():
+			music_bridge.effect(pending_sfx)
+		pending_sfx = 0
+
+
 func sync_music(dt: float) -> void:
 	if not classic_available():
+		pending_sfx = 0
 		return
+	var desired = desired_music_cue()
+	if desired<0:
+		pending_sfx = 0
+		if music_cue>=0:
+			stop_music()
+		return
+	# Effects are dispatched every simulation frame, independent of the
+	# expensive Java availability / playback recovery poll.
+	if music_cue==desired and music_bridge!=null:
+		flush_sfx()
 	music_poll -= dt
 	if music_poll>0:
 		return
@@ -1105,19 +1161,17 @@ func sync_music(dt: float) -> void:
 		var java = Engine.get_singleton("JavaClassWrapper")
 		music_bridge = java.wrap("org.rescuerangers.expansion.MusicSession")
 	if music_bridge == null:
-		return
-	var desired = desired_music_cue()
-	if desired<0:
-		if music_cue>=0:
-			stop_music()
+		pending_sfx = 0
 		return
 	if music_cue==desired and music_bridge.isPlaying():
 		return
 	var activity = Engine.get_singleton("AndroidRuntime").getActivity()
 	if activity != null and music_bridge.play(activity,desired):
 		music_cue = desired
+		flush_sfx()
 	else:
 		music_cue = -1
+		pending_sfx = 0
 		music_poll = 4.0
 
 func _physics_process(dt: float) -> void:
@@ -1602,37 +1656,59 @@ func draw_mechanism(m: Dictionary) -> void:
 					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
 
 func draw_safe_room(room: Dictionary) -> void:
+	# Original PAL reference: royal blue patterned wall, parcel stacks,
+	# white/red ribbons and olive floor. New artwork, not extracted tiles.
 	var origin = Vector2(float(room["offset"]),0)
-	px(Rect2(origin,Vector2(256,240)),"#262842")
-	px(Rect2(origin+Vector2(12,21),Vector2(232,187)),"#373650")
-	px(Rect2(origin+Vector2(17,26),Vector2(222,178)),"#47435d")
-	for side in [24,216]:
-		var post = origin+Vector2(side,44)
-		px(Rect2(post,Vector2(16,164)),"#33314a")
-		px(Rect2(post+Vector2(3,0),Vector2(3,164)),"#61536b")
-		px(Rect2(post-Vector2(3,3),Vector2(22,5)),"#827080")
-		px(Rect2(post+Vector2(4,17),Vector2(8,12)),"#d1a26d")
-		px(Rect2(post+Vector2(6,19),Vector2(4,7)),"#ffe2a3")
-	for x in [57,110,163]:
-		var panel = origin+Vector2(x,71)
-		px(Rect2(panel,Vector2(36,75)),"#302e49")
-		px(Rect2(panel+Vector2(3,3),Vector2(30,68)),"#3d3c59")
-		px(Rect2(panel+Vector2(4,66),Vector2(28,2)),"#65566d")
+	px(Rect2(origin,Vector2(256,240)),"#082b79")
+	for y in range(0,208,32):
+		for x in range(-16,256,16):
+			for i in range(16):
+				var xx = x+floori(i*0.5)
+				var yy = y+i
+				if xx>=0 and xx<256:
+					px(Rect2(origin+Vector2(xx,yy),Vector2(1,1)),"#2157a5")
+			for i in range(16):
+				var xx = x+8
+				var yy = y+16+i
+				if xx>=0 and xx<256:
+					px(Rect2(origin+Vector2(xx,yy),Vector2(1,1)),"#164494")
+	# Group gift parcels into the existing platform geometry. Tall portions
+	# use shadow silhouettes; the collision surface remains exactly where it was.
 	var rows: Array = room["screen"]["rows"]
 	for y in range(rows.size()):
 		var line = str(rows[y])
-		for x in range(line.length()):
+		var x = 0
+		while x<line.length():
 			var cell = line.substr(x,1)
+			if cell not in ["#","="]:
+				x += 1
+				continue
+			var end = x+1
+			while end<line.length() and line.substr(end,1)==cell:
+				end += 1
 			var tile = origin+Vector2(x*16,y*16)
-			match cell:
-				"#","=":
-					var height = 16 if cell=="#" else 6
-					px(Rect2(tile,Vector2(16,height)),"#575167")
-					px(Rect2(tile,Vector2(16,2)),"#bc9c85")
-					px(Rect2(tile+Vector2(0,height-1),Vector2(16,1)),"#302d46")
-				"~":
-					px(Rect2(tile,Vector2(16,16)),"#22233a")
-
+			var width = (end-x)*16.0
+			if y>=13:
+				px(Rect2(tile,Vector2(width,16)),"#666307")
+				if y==13:
+					px(Rect2(tile,Vector2(width,3)),"#fff8e0")
+					px(Rect2(tile+Vector2(0,3),Vector2(width,2)),"#b7b63d")
+					px(Rect2(tile+Vector2(0,12),Vector2(width,2)),"#24200e")
+			else:
+				var parcel_height = 16.0 if cell=="#" else 6.0
+				px(Rect2(tile+Vector2(3,3),Vector2(width,parcel_height)),"#171324")
+				px(Rect2(tile,Vector2(width,parcel_height)),"#f8e9de")
+				px(Rect2(tile+Vector2(0,1),Vector2(width,2)),"#fffefa")
+				px(Rect2(tile+Vector2(0,parcel_height-2),Vector2(width,2)),"#bc5460")
+				for j in range(x,end):
+					var parcel = origin+Vector2(j*16,y*16)
+					var ribbon = "#ee83a9" if j%2==0 else "#ef756b"
+					px(Rect2(parcel+Vector2(5,0),Vector2(5,parcel_height)),ribbon)
+					px(Rect2(parcel+Vector2(5,0),Vector2(1,parcel_height)),"#ffd7db")
+					px(Rect2(parcel+Vector2(10,0),Vector2(1,parcel_height)),"#fff7ef")
+					if j==x or j==end-1:
+						px(Rect2(parcel+Vector2(0,parcel_height-1),Vector2(16,1)),"#522836")
+			x = end
 
 func draw_room(room: Dictionary) -> void:
 	if monty_pos!=Vector2.INF and str(room["screen"]["role"])=="bonus":
@@ -1728,7 +1804,7 @@ func draw_boss() -> void:
 
 func draw_player() -> void:
 	if cover:
-		sprite(8,Rect2(pos.round()-Vector2(14,26),Vector2(28,28)))
+		draw_texture_rect(CRATE_ART,Rect2(pos.round()-Vector2(8,16),Vector2(16,16)),false)
 		return
 	if immunity>0 and int(elapsed*14)%2==1:
 		return
@@ -1748,71 +1824,83 @@ func draw_player() -> void:
 			draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),src)
 			world_transform()
 	if carrying:
-		sprite(8,Rect2(pos.round()-Vector2(14,49),Vector2(28,28)))
+		draw_texture_rect(CRATE_ART,Rect2(pos.round()-Vector2(8,39),Vector2(16,16)),false)
 
 func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
 
 func draw_bonus_round() -> void:
-	px(Rect2(0,0,960,540),"#162e45")
-	px(Rect2(104,72,752,335),"#284b5c")
-	px(Rect2(114,82,732,312),"#34576d")
-	# Low-contrast equipment behind the moving targets keeps their track readable.
-	for x in [130,302,474,646]:
-		px(Rect2(x,136,146,101),"#29465f")
-		px(Rect2(x+4,140,138,4),"#56758b")
-		px(Rect2(x+12,223,122,3),"#20394e")
-	for x in [117,284,455,626,797]:
-		px(Rect2(x,252,11,BonusRound.FLOOR_Y-252),"#274456")
-		px(Rect2(x+2,252,3,BonusRound.FLOOR_Y-252),"#608396")
-		px(Rect2(x-4,252,19,5),"#789bae")
-	px(Rect2(104,72,752,9),"#8bacb2")
-	px(Rect2(104,BonusRound.FLOOR_Y,752,28),"#526776")
-	px(Rect2(104,BonusRound.FLOOR_Y,752,4),"#d0b988")
-	px(Rect2(104,BonusRound.FLOOR_Y+28,752,8),"#283f54")
-	for x in range(108,834,38):
-		px(Rect2(x,BonusRound.FLOOR_Y+18,33,2),"#3b5267")
-	text_at(Vector2(260,42),"БОНУСНАЯ ИГРА",34,Color("#ffe6a5"))
-	text_at(Vector2(135,116),"R/R: %d / 50"%int(reward_summary.get("rr",0)),20,Color("#fff0bd"))
-	text_at(Vector2(505,116),"Медали: %d"%badges,20,Color("#fff0bd"))
-	text_at(Vector2(710,42),"%02d"%maxi(0,ceili(10.0-bonus_round.clock)),30,Color("#ffe6a5"))
+	# The original single-player intermission is a night-city scene, not
+	# the green two-player basketball room. Keep tested round coordinates
+	# and map the visuals vertically to the stock-style floor composition.
+	px(Rect2(0,0,960,540),"#082a78")
+	for i in range(38):
+		var star_x = (i*163+19)%960
+		var star_y = 123+(i*47)%138
+		px(Rect2(star_x,star_y,2,2),"#f2ebff" if i%5==0 else "#6e91c6")
+	for i in range(18):
+		var x = i*58-15
+		var h = 63+(i*43)%174
+		var w = 34+(i*13)%31
+		var y = 430-h
+		px(Rect2(x+6,y-5,w-12,5),"#050a19")
+		px(Rect2(x,y,w,h),"#050a19")
+		for wy in range(y+12,423,13):
+			for wx in range(x+6,x+w-5,8):
+				if (wx*3+wy+i)%7<4:
+					px(Rect2(wx,wy,2,4),["#5474cb","#cacb51","#8133c8"][(i+wx+wy)%3])
+	# Neon header and bright horizontal floor strips, constant for every stage.
+	px(Rect2(0,8,960,83),"#552481")
+	px(Rect2(0,12,960,5),"#e0e9fb")
+	px(Rect2(0,20,960,63),"#a51abb")
+	for x in range(0,960,8):
+		for y in range(23,80,8):
+			px(Rect2(x,y,2,2),"#e783d6")
+	px(Rect2(0,83,960,4),"#fff0f8")
+	text_at(Vector2(312,63),"БОНУСНАЯ ИГРА",34,Color("#fff6fd"))
+	text_at(Vector2(454,119),"%02d"%maxi(0,ceili(10.0-bonus_round.clock)),25,Color("#ffffff"))
+	px(Rect2(0,430,960,110),"#7325e6")
+	px(Rect2(0,430,960,3),"#fff9ff")
+	px(Rect2(0,437,960,3),"#bd95fb")
+	px(Rect2(0,443,960,4),"#f4cbff")
+	for x in range(8,960,24):
+		px(Rect2(x,419,3,4),"#f7f3ff")
 	for i in range(3):
 		var x = roundf(bonus_round.target_x(i))
-		var y = BonusRound.TARGET_Y
-		px(Rect2(x-24,y-31,48,62),"#34263d")
-		px(Rect2(x-21,y-28,42,55),["#7894b0","#d9a24c","#c45b64"][i])
-		px(Rect2(x-19,y-27,38,3),"#fce4b4")
-		px(Rect2(x-19,y+23,38,3),"#493548")
+		var y = roundf(BonusRound.TARGET_Y*1.15+10)
+		var ribbon_color = ["#d9e7ff","#ffdb69","#ff9c99"][i]
+		# A ribbon with a compact prize, rather than a large UI card.
+		px(Rect2(x-24,y-6,48,7),"#220f3a")
+		px(Rect2(x-22,y-5,44,4),"#e88a47")
+		px(Rect2(x-22,y-5,12,1),"#fff1c6")
 		if i<2:
-			draw_texture_rect_region(REWARD_ART,Rect2(x-18,y-25,36,36),Rect2(160,0,40,40))
-			text_at(Vector2(x-12,y+25),"+%d"%(i+1),17,Color("#fff7d7"))
+			draw_texture_rect_region(REWARD_ART,Rect2(x-17,y-39,34,34),Rect2(160,0,40,40),Color(ribbon_color))
+			text_at(Vector2(x-6,y+19),str(i+1),17,Color("#fff8e9"))
 		else:
-			px(Rect2(x-14,y-10,12,11),"#ffd7bc")
-			px(Rect2(x+2,y-10,12,11),"#ffd7bc")
-			px(Rect2(x-10,y+1,20,8),"#f37b73")
-			px(Rect2(x-5,y+9,10,5),"#f37b73")
-	var foot = Vector2(roundf(bonus_round.x),BonusRound.FLOOR_Y)
+			px(Rect2(x-12,y-27,10,9),"#ffae9f")
+			px(Rect2(x+2,y-27,10,9),"#ffae9f")
+			px(Rect2(x-10,y-18,20,7),"#f36a66")
+			px(Rect2(x-5,y-11,10,5),"#f36a66")
+	var foot = Vector2(roundf(bonus_round.x),430)
 	if hero_texture!=null:
 		var frame = 4 if bonus_round.holding else 0
 		draw_set_transform(foot,0,Vector2(2*bonus_round.facing,2))
 		draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),Rect2(frame*32,32 if dale else 0,32,32))
 		draw_set_transform(Vector2.ZERO)
 	if bonus_round.result.is_empty():
-		var b = Vector2(roundf(bonus_round.ball_x),roundf(bonus_round.ball_y))
-		px(Rect2(b-Vector2(14,10),Vector2(28,20)),"#702b3d")
-		px(Rect2(b-Vector2(10,14),Vector2(20,28)),"#702b3d")
-		px(Rect2(b-Vector2(10,10),Vector2(20,20)),"#d75449")
-		px(Rect2(b-Vector2(6,9),Vector2(8,5)),"#ffb48c")
-		px(Rect2(b+Vector2(0,7),Vector2(8,3)),"#ab3a43")
-		text_at(Vector2(225,273),"Бери шар кнопкой B и бросай вверх!",23,Color("#ffe7be"))
-		text_at(Vector2(321,433),"↑ — пропустить раунд",18,Color("#e2ba90"))
+		var b = Vector2(roundf(bonus_round.ball_x),roundf(bonus_round.ball_y*1.15+10))
+		px(Rect2(b-Vector2(14,10),Vector2(28,20)),"#682134")
+		px(Rect2(b-Vector2(10,14),Vector2(20,28)),"#682134")
+		px(Rect2(b-Vector2(10,10),Vector2(20,20)),"#db3e2e")
+		px(Rect2(b-Vector2(6,9),Vector2(8,5)),"#ffbe8e")
+		if bonus_round.clock<2.0:
+			text_at(Vector2(306,476),"B — взять / бросить   ↑ — пропустить",18,Color("#f9eaff"))
 	else:
 		var result_text = {"one":"+1 жизнь","two":"+2 жизни","heart":"+1 сердце","miss":"В другой раз!","skip":"Продолжаем!"}
-		text_at(Vector2(340,265),str(result_text.get(bonus_round.result,"")),30,Color("#ffdd8f"))
+		text_at(Vector2(340,280),str(result_text.get(bonus_round.result,"")),27,Color("#fff7db"))
 	if bool(reward_summary.get("badge",false)):
-		draw_texture_rect_region(REWARD_ART,Rect2(182,185,48,48),Rect2(200,0,40,40))
-		text_at(Vector2(238,216),"Медаль получена!",20,Color("#ffe6a5"))
-
+		draw_texture_rect_region(REWARD_ART,Rect2(34,98,36,36),Rect2(200,0,40,40))
+		text_at(Vector2(78,123),str(badges),19,Color("#fff6e2"))
 
 func draw_settings() -> void:
 	draw_rect(Rect2(0,0,960,540),Color(0.07,0.06,0.10,0.78))
@@ -1883,7 +1971,15 @@ func _draw() -> void:
 	for e in enemies:
 		draw_enemy(e)
 	for c in crates:
-		sprite(8,Rect2(Vector2(c["p"]).round()-Vector2(14,14),Vector2(28,28)))
+		draw_texture_rect(CRATE_ART,Rect2(Vector2(c["p"]).round()-Vector2(8,8),Vector2(16,16)),false)
+	for fragment in crate_breaks:
+		var age = elapsed-float(fragment["born"])
+		var center: Vector2 = fragment["p"]
+		for i in range(6):
+			var dx = float(i-3)*34.0
+			var dy = -45.0-float(i%3)*26.0
+			var p = (center+Vector2(dx*age,dy*age+220.0*age*age)).round()
+			px(Rect2(p,Vector2(3,2)),["#fcad72","#c84931","#fff1d2"][i%3])
 	for shot in shots:
 		var p: Vector2 = Vector2(shot["p"]).round()
 		var color = "#c29a68" if str(shot["kind"])=="rock" else ("#a5bac1" if str(shot["kind"])=="bolt" else "#f38b43")

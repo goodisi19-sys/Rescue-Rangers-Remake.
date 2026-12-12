@@ -6,6 +6,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioTrack;
 import java.io.*;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Original PAL sound-driver playback, separate from the classic Activity process. */
 public final class MusicSession {
@@ -40,11 +41,25 @@ public final class MusicSession {
     }
     public static synchronized boolean isPlaying(){return worker!=null&&worker.isAlive()&&worker.running;}
     public static String error(){return lastError;}
+    private static native boolean submitEffect(int cue);
+    public static synchronized boolean effect(int cue){
+        if(!SoundRom.supportedEffect(cue)||worker==null||!worker.running)return false;
+        worker.enqueue(cue);return true;
+    }
+    private static int priority(int cue){
+        switch(cue){case 0x25:return 7;case 0x2d:return 6;case 0x22:return 5;case 0x24:return 4;case 0x52:return 3;case 0x72:return 2;case 0x32:return 1;default:return 0;}
+    }
     private static final class Worker extends Thread {
         volatile boolean running=true;
         final String dir;
         final byte[] image;
         final int cue;
+        final AtomicInteger pendingEffect=new AtomicInteger(0);
+        void enqueue(int next){
+            int old;
+            do {old=pendingEffect.get();if(priority(old)>priority(next))return;}
+            while(!pendingEffect.compareAndSet(old,next));
+        }
         Worker(String dir,byte[] image,int cue){super("PAL music");this.dir=dir;this.image=image;this.cue=cue;}
         @Override public void run(){
             AudioTrack track=null;
@@ -64,6 +79,8 @@ public final class MusicSession {
                 short[] pcm=new short[16384];
                 long next=System.nanoTime();
                 while(running){
+                    int effect=pendingEffect.getAndSet(0);
+                    if(effect!=0&&!submitEffect(effect))enqueue(effect);
                     int count=MainActivity.step(0,pixels,pcm);
                     int off=0;
                     while(running&&off<count){

@@ -145,12 +145,12 @@ func run() -> void:
 	for stage in range(12):
 		g.load_stage(stage)
 		var stage_music = g.desired_music_cue()
-		check(stage_music != g.BONUS_ROOM_CUE and stage_music != g.MONTY_ROOM_CUE,"stage music uses its own cue "+str(stage+1))
+		check(stage_music == g.STAGE_CUES[stage],"stage music uses its authored cue "+str(stage+1))
 		g.load_stage(stage,"B01")
 		if g.monty_pos != Vector2.INF:
 			check(g.desired_music_cue()==g.MONTY_ROOM_CUE,"Monty room cue "+str(stage+1))
 		g.bonus_round.begin()
-		check(g.desired_music_cue()==g.BONUS_ROOM_CUE,"bonus round cue "+str(stage+1))
+		check(g.desired_music_cue()==g.BONUS_ROUND_CUE,"original between-stage cue 10 "+str(stage+1))
 		g.bonus_round.active = false
 		g.load_stage(stage)
 		check(g.desired_music_cue()==stage_music,"stage cue resumes "+str(stage+1))

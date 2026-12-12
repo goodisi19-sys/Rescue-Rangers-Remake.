@@ -127,3 +127,15 @@ extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MainActiv
     keys=0;audio.clear();return retro_unserialize(s.data(),n)?JNI_TRUE:JNI_FALSE;
 }
 extern "C" JNIEXPORT void JNICALL Java_org_rescuerangers_expansion_MainActivity_close(JNIEnv *,jclass){closeCore();}
+
+// Called solely by MusicSession's sound worker between core frames. The classic
+// Activity has its own process and never invokes this entry point.
+extern "C" JNIEXPORT jboolean JNICALL Java_org_rescuerangers_expansion_MusicSession_submitEffect(JNIEnv *,jclass,jint cue){
+    if(!loaded || !(cue==0x22||cue==0x24||cue==0x25||cue==0x2d||cue==0x32||cue==0x52||cue==0x72))return JNI_FALSE;
+    // The verified private reset harness starts at FEF0 and owns the mailbox.
+    const size_t reset=16+7*16384+0x3ffc;
+    if(rom.size()!=262160||rom[reset]!=0xf0||rom[reset+1]!=0xfe)return JNI_FALSE;
+    auto *ram=static_cast<uint8_t *>(retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    if(!ram||retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM)!=2048||ram[0x7ff]!=0)return JNI_FALSE;
+    ram[0x7ff]=static_cast<uint8_t>(cue);return JNI_TRUE;
+}
