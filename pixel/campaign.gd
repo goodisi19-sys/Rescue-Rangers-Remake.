@@ -341,11 +341,20 @@ func body(p: Vector2) -> Rect2:
 func move_h(amount: float) -> void:
 	if absf(amount) < 0.0001:
 		return
-	pos.x += amount
+	var start = body(pos)
+	var target_x = pos.x+amount
+	# Resolve against the closest face on the swept path. Mutating pos while
+	# scanning adjacent blocks can turn a local overlap into a room-wide push.
 	for b in blocks:
-		if body(pos).intersects(b):
-			pos.x = b.position.x-6 if amount > 0 else b.end.x+6
-			velocity.x = 0
+		if start.end.y<=b.position.y or start.position.y>=b.end.y:
+			continue
+		if amount>0 and start.end.x<=b.position.x:
+			target_x = minf(target_x,b.position.x-6)
+		elif amount<0 and start.position.x>=b.end.x:
+			target_x = maxf(target_x,b.end.x+6)
+	if not is_equal_approx(target_x,pos.x+amount):
+		velocity.x = 0
+	pos.x = target_x
 	var right_bound = world_width-7
 	if not boss.is_empty() and int(boss["hp"])>0:
 		right_bound = minf(right_bound,gate_x-7)
@@ -517,14 +526,16 @@ func tick_enemies(dt: float) -> void:
 			continue
 		var kind = int(e["kind"])
 		var distance = absf(p.x-pos.x)
-		e["fire"] = maxf(0,float(e.get("fire",1.0))-dt)
+		var in_attack_range = kind != 0 and distance<124 and absf(pos.y-p.y)<65
+		var cooldown_floor = 0.33 if stage_index>=2 and not in_attack_range else 0.0
+		e["fire"] = maxf(cooldown_floor,float(e.get("fire",1.0))-dt)
 		e["attack_pose"] = maxf(0,float(e.get("attack_pose",0.0))-dt)
 		e["warning"] = false
 		var speed = 30.0+float(kind)*4
 		if kind==0 and distance<68 and absf(pos.y-p.y)<24:
 			e["dir"] = 1 if pos.x>p.x else -1
 			speed = 65.0
-		if kind in [1,2,3] and distance<124 and absf(pos.y-p.y)<65:
+		if in_attack_range:
 			var cd = float(e["fire"])
 			e["warning"] = cd>0 and cd<0.33
 			if cd<=0:
@@ -538,6 +549,10 @@ func tick_enemies(dt: float) -> void:
 				else:
 					add_shot(p-Vector2(0,8),Vector2(aim*25,80),"spark")
 				e["fire"] = 2.3 if kind==2 else 2.8
+		if stage_index>=2 and kind==2:
+			# Sentries hold their firing line while warning and recovering.
+			if bool(e["warning"]) or float(e["attack_pose"])>0:
+				speed = 0.0
 		var step = float(e["dir"])*speed*dt
 		var nx = p.x+step
 		if absf(nx-home.x)>26 or (int(e["kind"])!=3 and not support_near(Vector2(nx,p.y))):
@@ -570,11 +585,16 @@ func tick_boss(dt: float) -> void:
 	boss["timer"] = float(boss["timer"])+dt
 	boss["stun"] = maxf(0,float(boss["stun"])-dt)
 	boss["ammo"] = float(boss["ammo"])+dt
-	var phase_index = 1 if int(boss["hp"])*2<=int(boss["max_hp"]) else 0
-	var phase: Dictionary = boss["phases"][phase_index]
-	var duration = maxf(1.0,float(phase["duration"])/48.0)
-	var u = fposmod(float(boss["timer"]),duration)/duration
+	var phase_index = int(boss.get("phase_index",0))
 	var previous = float(boss["phase_time"])
+	var duration = maxf(1.0,float(boss["phases"][phase_index]["duration"])/48.0)
+	var u = previous + dt/duration
+	if u>=1.0:
+		u -= 1.0
+		previous = 0.0
+		boss["cycle"] = int(boss.get("cycle",0))+1
+		phase_index = int(int(boss["hp"])*2<=int(boss["max_hp"]))
+		boss["phase_index"] = phase_index
 	boss["phase_time"] = u
 	boss["vulnerable"] = u>=0.58 or float(boss["stun"])>0
 	boss["attack"] = u>=0.25 and u<0.58
@@ -583,14 +603,16 @@ func tick_boss(dt: float) -> void:
 	var kind = str(boss["kind"])
 	match kind:
 		"mole":
-			p.x = home.x+sin(floor(float(boss["timer"])/duration)*1.8)*36
+			p.x = home.x+sin(float(boss.get("cycle",0))*1.8)*36
 			p.y = home.y+18*(1.0-clampf((u-0.12)*7,0,1))
 		"mepps":
 			p.x = home.x+sin(u*TAU)*37
 			if u>0.18 and u<0.63:
 				p.y -= sin((u-0.18)/0.45*PI)*41
 		"robo_cat":
-			if u>0.22 and u<0.58:
+			if u<0.22:
+				p.x = home.x-51*(u/0.22)
+			elif u<0.58:
 				p.x = home.x+lerpf(-51,51,(u-0.22)/0.36)
 			elif u>=0.58:
 				p.x = home.x+51*(1.0-(u-0.58)/0.42)
@@ -625,13 +647,20 @@ func tick_boss(dt: float) -> void:
 	# Always make throwable ammunition available; no soft lock after missed throws.
 	if float(boss["ammo"])>2.5:
 		boss["ammo"] = 0.0
-		var nearby = 0
-		for c in crates:
-			if Vector2(c["p"]).x >= arena and Vector2(c["p"]).x <= arena+256:
-				nearby += 1
-		if nearby < 2:
-			var x = arena+30
-			crates.append({"p":Vector2(x,surface_at(x,100)-7),"v":Vector2.ZERO,"thrown":false})
+		for offset in [30,62]:
+			var x = arena+offset
+			var foot = surface_at(x,home.y-32)
+			if foot>=232 or boss_bounds().grow(12).has_point(Vector2(x,foot-7)):
+				continue
+			var occupied = false
+			for crate in crates:
+				if not bool(crate["thrown"]) and Vector2(crate["p"]).distance_to(Vector2(x,foot-7))<18:
+					occupied = true
+					break
+			if not occupied:
+				crates.append({"p":Vector2(x,foot-7),"v":Vector2.ZERO,"thrown":false})
+				break
+
 
 func tick_crates(dt: float) -> void:
 	for i in range(crates.size()-1,-1,-1):
