@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Install the campaign selector and its authored native geometry in one private PAL image."""
+"""Install native geometry and the production transition dispatcher.
+
+The optional real-object/prize proof uses previously verified stock PAL IDs
+and guarded scratch bytes; it is deliberately not a release bank allocator.
+"""
 
 import argparse
 from contextlib import redirect_stdout
@@ -8,12 +12,15 @@ from pathlib import Path
 import sys
 
 from engine_pack import CONFIG_BASE, CONFIG_BANKS, CONFIG_PER_BANK, CONFIG_STRIDE, ENGINE_BANK
+from compile_level_blueprint import compile_blueprint
+from native_stage_records import encode_screens
 from expand_prg import BANK, HEADER
 from inspect_pal_music import CONFIG_SIZE, MUSIC_INDEX
 from native_campaign_build import build_campaign, config_template, install
 from native_repack import PAGE_SIZE, page_for
 from nes_core_smoke import run
 from pal_campaign_entry import _apply_checked
+from restaurant_layout import BANK_BIAS
 from pal_campaign_layout import ROW_WIDTH
 from pal_collision_profile import EMPTY, PLAYER_FOOT_Y, PLAYER_X
 from pal_native_geometry import allocate_geometry, verify_intro_frames
@@ -69,8 +76,85 @@ def _configured_segments(packed, geometry):
     return bytes(configs), segments
 
 
-def build_private_image(source, blueprints, *, diagnostic_pits=False):
-    """Build the stock-loader integration with dormant custom gameplay hooks."""
+
+# Verified 0xFF bank-3 scratch space. This is diagnostic-only and cannot be
+# promoted into a release allocation without the coordinator's approval.
+PILOT_STREAM_BEGIN = 0xFF3E
+PILOT_STREAM_END = 0xFFF0
+PILOT_STAGES = frozenset(("1-1", "1-2"))
+PILOT_BINDINGS = {"b": ("prizes", 4), "e": ("objects", 39)}
+
+
+def _pilot_stream_sections(source, blueprints, geometry, packed, configs):
+    """Link tested stock object/prize records to native row configs.
+
+    This is an opt-in real-core integration probe, NOT the final allocator.
+    Original streams and all other stages remain unaffected. The only
+    placement IDs here have documented independent PAL visual/interaction
+    evidence; unknown stars, doors and custom actors remain deliberately off.
+    """
+    if source[PILOT_STREAM_BEGIN:PILOT_STREAM_END] != bytes([255]) * (
+            PILOT_STREAM_END - PILOT_STREAM_BEGIN):
+        raise ValueError("PAL pilot stream scratch is not empty")
+    compiled = {bp["stage"]: compile_blueprint(bp) for bp in blueprints
+                if bp["stage"] in PILOT_STAGES}
+    if set(compiled) != PILOT_STAGES:
+        raise ValueError("Pilot native streams require Bakery and Cellar")
+    # Keep one shared sentinel for empty streams, deduplicate identical
+    # payloads, and fail closed before modifying the private cartridge.
+    allocations = {b"\xff": PILOT_STREAM_BEGIN}
+    patches = {PILOT_STREAM_BEGIN: b"\xff"}
+    cursor = PILOT_STREAM_BEGIN + 1
+    table = {}
+    counts = {"objects": 0, "prizes": 0}
+    for row_id, row in geometry.manifest["rows"].items():
+        stage = row_id.partition("/")[0]
+        if stage not in PILOT_STAGES:
+            continue
+        filtered = {"screens": [
+            dict(screen, markers=[m for m in screen["markers"]
+                                  if m["kind"] in PILOT_BINDINGS])
+            for screen in compiled[stage]["screens"] if screen["id"] in row["screens"]
+        ]}
+        records = encode_screens(filtered, row["slots"], PILOT_BINDINGS)
+        table[row_id] = {}
+        for stream in ("objects", "prizes"):
+            stride = 3 if stream == "objects" else 2
+            rows = records[stream]
+            if any(len(record) != stride for record in rows):
+                raise ValueError(f"{row_id}: invalid {stream} stride")
+            payload = b"".join(bytes(record) for record in rows) + b"\xff"
+            if payload not in allocations:
+                if cursor + len(payload) > PILOT_STREAM_END:
+                    raise ValueError("Pilot PAL scratch cannot hold native streams")
+                allocations[payload] = cursor
+                patches[cursor] = payload
+                cursor += len(payload)
+            table[row_id][stream] = allocations[payload]
+            counts[stream] += len(rows)
+    configured = bytearray(configs)
+    for segment in packed["segments"]:
+        row_id = f"{segment['stage']}/layout/{segment['layout_row']}"
+        if row_id not in table:
+            continue
+        offset = segment["step"] * CONFIG_STRIDE
+        for stream, field in (("prizes", 13), ("objects", 15)):
+            address = table[row_id][stream] - BANK_BIAS
+            configured[offset + field:offset + field + 2] = address.to_bytes(2, "little")
+    return bytes(configured), patches, {
+        "scope": "diagnostic opt-in, stages 1-1/1-2 only",
+        "records": counts, "rows": len(table), "used_bytes": cursor - PILOT_STREAM_BEGIN,
+        "capacity_bytes": PILOT_STREAM_END - PILOT_STREAM_BEGIN,
+        "unknown_markers_unbound": ("*", "D", "X", "C"),
+    }
+
+def build_private_image(source, blueprints, *, diagnostic_pits=False, pilot_native_streams=False):
+    """Build the stock-loader integration with the live route dispatcher.
+
+    ``pilot_native_streams`` is a bounded opt-in diagnostic. Its native
+    records are proven PAL encodings, but gameplay with all active obstacles
+    needs separate controller completion evidence.
+    """
     blueprints = list(blueprints)
     geometry = allocate_geometry(source, blueprints, hazard_tile=EMPTY if diagnostic_pits else None)
     pages, sections = _native_sections(source, geometry)
@@ -79,20 +163,34 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False):
         dialogue=False, source_rom=source, native_pages=pages,
     )
     configs, segments = _configured_segments(packed, geometry)
+    pilot_manifest = None
+    if pilot_native_streams:
+        configs, stream_sections, pilot_manifest = _pilot_stream_sections(
+            source, blueprints, geometry, packed, configs)
+        if sections.keys() & stream_sections.keys():
+            raise ValueError("Native pilot stream overlaps authored geometry")
+        sections.update(stream_sections)
     # The native reader uses only the author pages overlaid below. The synthetic
     # page and layout bank images are unreachable with the custom screen hook off.
     image = {
         "banks": {ENGINE_BANK: packed["banks"][ENGINE_BANK]},
         "configs": configs,
     }
-    installed, installer = install(source, image, engine, enable_tick_hook=False)
+    installed, installer = install(source, image, engine, enable_tick_hook=True)
     cartridge = bytearray(installed)
     verified_overlay = bytearray(source)
     for offset, data in sections.items():
         expected = source[offset:offset + len(data)]
         _apply_checked(verified_overlay, offset, expected, data)
         _apply_checked(cartridge, offset, expected, data)
-    if verified_overlay != geometry.cartridge:
+    # The geometry image cannot include the optional stream extension.
+    if pilot_native_streams:
+        compare = bytearray(verified_overlay)
+        for offset, data in stream_sections.items():
+            compare[offset:offset + len(data)] = source[offset:offset + len(data)]
+        if compare != geometry.cartridge:
+            raise ValueError("Native overlay differs outside geometry and pilot streams")
+    elif verified_overlay != geometry.cartridge:
         raise ValueError("The native overlay has changes outside its verified pages and layout rows")
     bank_capacity = CONFIG_PER_BANK * CONFIG_STRIDE
     for page, bank in enumerate(CONFIG_BANKS):
@@ -112,8 +210,9 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False):
         "screen_hook": installer["screenHook"],
         "actor_tables_installed": False,
         "dialogue_and_font_installed": False,
-        "object_and_prize_streams": "empty",
+        "object_and_prize_streams": pilot_manifest or "empty",
         "diagnostic_pits": diagnostic_pits,
+        "route_dispatch_enabled": True,
         "output_sha256": digest(cartridge),
     }
 
@@ -174,6 +273,8 @@ def main():
     parser.add_argument("rom", type=Path)
     parser.add_argument("blueprints", nargs="+", type=Path)
     parser.add_argument("--diagnostic-pits", action="store_true")
+    parser.add_argument("--pilot-native-streams", action="store_true",
+                        help="Opt-in bounded bank-3 scratch probe for Bakery/Cellar; not a release allocation")
     parser.add_argument("--core", type=Path)
     parser.add_argument("--probe-slots", nargs="+", type=int, default=(0, 1, 2, 15, 23, 32, 45))
     parser.add_argument("--out", type=Path, help="Local private cartridge; never publish")
@@ -181,7 +282,9 @@ def main():
     try:
         source = args.rom.read_bytes()
         blueprints = [json.loads(path.read_text(encoding="utf-8")) for path in args.blueprints]
-        cartridge, manifest = build_private_image(source, blueprints, diagnostic_pits=args.diagnostic_pits)
+        cartridge, manifest = build_private_image(
+            source, blueprints, diagnostic_pits=args.diagnostic_pits,
+            pilot_native_streams=args.pilot_native_streams)
         if args.core:
             with redirect_stdout(sys.stderr):
                 manifest["intro_checkpoints"] = verify_intro_frames(args.core, source, cartridge)
