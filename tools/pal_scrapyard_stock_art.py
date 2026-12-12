@@ -94,6 +94,21 @@ def _paint_backdrop(grid, rows, style, ordinal):
                     value = 0x50 if y % 2 else 0x68
                 else:
                     value = 0x51 if (x+y)%3 else 0x5B
+            elif style == 'lab':
+                # Cold test-range walls: broad instrument racks alternating
+                # with thin stock metal struts. Keep the lower exit lanes
+                # unoccupied by background props; collision stays in rows.
+                if y < 3:
+                    value = EMPTY
+                elif y < 9:
+                    if x % 7 == 0:
+                        value = 0x50 if y % 2 else 0x68
+                    elif y % 3 == 0:
+                        value = 0x5B if x % 2 else 0x5C
+                    else:
+                        value = 0x51 if (x+y) % 4 else 0x56
+                else:
+                    value = (0x51 if x % 6 else 0x50)
             elif style == 'cache':
                 value = 0x9F if y < 3 else (0x50 if x % 5 == 0 else 0x51)
             else:
