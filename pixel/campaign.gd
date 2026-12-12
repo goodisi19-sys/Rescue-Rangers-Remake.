@@ -647,7 +647,12 @@ func tick_boss(dt: float) -> void:
 	# Always make throwable ammunition available; no soft lock after missed throws.
 	if float(boss["ammo"])>2.5:
 		boss["ammo"] = 0.0
-		for offset in [62,210] if kind=="mole" else [30,62]:
+		var supply_offsets = [30,62]
+		if kind=="mole":
+			supply_offsets = [62,210]
+		elif kind=="robo_cat":
+			supply_offsets = [80,214]
+		for offset in supply_offsets:
 			var x = arena+offset
 			var foot = surface_at(x,home.y-32)
 			if foot>=232 or boss_bounds().grow(12).has_point(Vector2(x,foot-7)):
