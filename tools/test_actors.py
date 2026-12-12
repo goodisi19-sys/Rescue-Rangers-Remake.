@@ -108,6 +108,13 @@ class ActorRuntimeTest(unittest.TestCase):
         self.assertTrue(all(a >= b for a, b in zip(levels, levels[1:])))
         self.assertEqual(levels[-1], 0)
 
+    def test_wind_period_across_frame_byte_wrap(self):
+        sim = sim_actors.Harness(sim_actors.config([
+            sim_actors.mechanism("wind_gust", [90, 25, 0])]))
+        for frame in range(1, 601):
+            state = sim.frame(player_x=144, player_y=180)
+            self.assertEqual(bool(state["force_x"]), frame % 90 >= 65, frame)
+
     def test_boss_fights(self):
         for boss, name, hp in (("mole", "mole", 5), ("mepps", "mepps", 5),
                                ("robo_cat", "robo_cat", 7), ("fat_cat", "fat_cat", 8)):
