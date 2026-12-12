@@ -148,20 +148,17 @@ func run() -> void:
 	g.load_stage(1,"B01")
 	g.hp=1
 	g.max_hp=3
-	var move_right = [false,true,false,false,false,false]
-	var jump_right = [false,true,true,false,false,false]
 	var still = [false,false,false,false,false,false]
 	for i in range(10):
-		g.tick(1.0/60.0,move_right)
-	for i in range(29):
-		g.tick(1.0/60.0,jump_right)
-	for i in range(32):
 		g.tick(1.0/60.0,still)
-	for i in range(31):
-		g.tick(1.0/60.0,jump_right)
-	for i in range(30):
-		g.tick(1.0/60.0,still)
-	check(g.hp==3,"ordinary controller approach reaches Monty and heals")
+	# Hold A through the apex and walk on each landed step. Position is
+	# observed only to release the ordinary direction control.
+	for target_x in [115.0,190.0]:
+		for i in range(100):
+			var right = g.pos.x<target_x-5.0
+			g.tick(1.0/60.0,[false,right,i<42,false,false,false])
+		print("MONTY ROUTE step ",target_x," actual ",g.pos," hp=",g.hp)
+	check(g.hp==3,"ordinary controller approach reaches Monty and heals at "+str(g.pos))
 	g.load_stage(0)
 	g.hp=3
 	g.max_hp=3
