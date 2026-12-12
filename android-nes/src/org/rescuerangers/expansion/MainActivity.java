@@ -90,7 +90,6 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         inputManager=(InputManager)getSystemService(Context.INPUT_SERVICE);
         if(inputManager!=null)inputManager.registerInputDeviceListener(inputListener,null);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         immersive();
         prefs=getSharedPreferences("nes_overlay_v2",MODE_PRIVATE);
         scaleMode=Math.max(0,Math.min(2,prefs.getInt("scale",0)));
@@ -259,12 +258,14 @@ public final class MainActivity extends Activity {
     private void clearInputs(){touch=0;physical.clear();touches.clear();if(screen!=null)screen.invalidate();}
     private void start(){
         if(!loaded||running||!resumed||userPaused||menuOpen||editing||home)return;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         running=true;clock.reset();pcm.clear();
         audioSubmitted=0;audioPlaying=false;
         Choreographer.getInstance().postFrameCallback(tick);
     }
     private void stop(){
-        running=false;Choreographer.getInstance().removeFrameCallback(tick);
+        running=false;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        Choreographer.getInstance().removeFrameCallback(tick);
         clearInputs();clock.reset();pcm.clear();
         resetAudio();
     }
@@ -315,6 +316,7 @@ public final class MainActivity extends Activity {
                 }return true;
             }
         }
+        if(menuOpen||editing)return super.dispatchKeyEvent(e);
         int bit=keyBit(e.getKeyCode());
         if(bit<0||!loaded)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
