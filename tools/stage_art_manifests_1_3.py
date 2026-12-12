@@ -46,6 +46,8 @@ def validate_compiled(source, blueprint, cart, pages, *, stage):
                 raise ValueError(f"{stage}/{room['id']}: one-way mismatch at {idx}")
             if ch == "~" and mid != 0x93:
                 raise ValueError(f"{stage}/{room['id']}: diagnostic hazard mismatch at {idx}")
+            if ch not in "#=~" and (mid == 0xC0 or 0xD0 <= mid <= 0xD8):
+                raise ValueError(f"{stage}/{room['id']}: false collision surface at {idx}")
     for plane in range(4):
         for mid in ITEMS:
             off = META + plane * 256 + mid
