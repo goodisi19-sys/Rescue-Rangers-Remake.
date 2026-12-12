@@ -5,6 +5,7 @@ const SAVE_PATH = "user://golden_move_opening_replay_test.cfg"
 const BAKERY_INPUTS = "res://tests/pixel_bakery_inputs.json"
 const CELLAR_INPUTS = "res://tests/pixel_cellar_inputs.json"
 const ROOFTOPS_INPUTS = "res://tests/pixel_rooftops_inputs.json"
+const SEWERS_INPUTS = "res://tests/pixel_sewers_inputs.json"
 var current_keys: Array = []
 
 func _initialize() -> void:
@@ -64,11 +65,12 @@ func run() -> void:
 	await process_frame
 	g = start_game()
 	var passed = not g.menu and advance_dialogue(g) and replay_stage(g,BAKERY_INPUTS,9) \
-		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10)
+		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10) \
+		and replay_stage(g,SEWERS_INPUTS,9)
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
 	if passed:
-		print("Collector loaded after defeating the Mole through keyboard gameplay, spawn=",g.pos)
+		print("Metro loaded after four live stages and the Mole battle, spawn=",g.pos)
 	quit(0 if passed else 1)
 
 func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
