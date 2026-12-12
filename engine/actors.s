@@ -200,6 +200,51 @@ eng_actors_segment:
 .done:
         rts
 
+; Read field Y from the full 16-bit actor offset. No new RAM or ZP.
+act_read:
+        tya
+        clc
+        adc S_ACTOR_X
+        tax
+        lda S_ACTOR_X + 1
+        adc #0
+        beq .p0
+        cmp #1
+        beq .p1
+        cmp #2
+        beq .p2
+        cmp #3
+        beq .p3
+        cmp #4
+        beq .p4
+        cmp #5
+        beq .p5
+        cmp #6
+        beq .p6
+        lda #$FF
+        rts
+.p0:
+        lda ACT_POOL,x
+        rts
+.p1:
+        lda ACT_POOL + $100,x
+        rts
+.p2:
+        lda ACT_POOL + $200,x
+        rts
+.p3:
+        lda ACT_POOL + $300,x
+        rts
+.p4:
+        lda ACT_POOL + $400,x
+        rts
+.p5:
+        lda ACT_POOL + $500,x
+        rts
+.p6:
+        lda ACT_POOL + $600,x
+        rts
+
 ; find the boss actor (type 2) and copy its position to the base and live vars
 eng_boss_find:
         lda S_STAGE
@@ -210,14 +255,18 @@ eng_boss_find:
         sta S_ACTOR_CNT
         lda ACT_TABLE + 0,y
         sta S_ACTOR_X
+        lda ACT_TABLE + 1,y
+        sta S_ACTOR_X + 1
         lda #0
         sta S_LOOP
 .loop:
         ldx S_ACTOR_X
-        lda ACT_POOL + 10,x
+        ldy #10
+        jsr act_read
         cmp S_ROW
         bne .skip
-        lda ACT_POOL,x
+        ldy #0
+        jsr act_read
         cmp #2
         beq .found
 .skip:
@@ -225,16 +274,21 @@ eng_boss_find:
         clc
         adc #ACTOR_RECORD
         sta S_ACTOR_X
+        bcc .offset_ok
+        inc S_ACTOR_X + 1
+.offset_ok:
         inc S_LOOP
         lda S_LOOP
         cmp S_ACTOR_CNT
         bcc .loop
         rts
 .found:
-        lda ACT_POOL + 2,x
+        ldy #2
+        jsr act_read
         sta S_BBASE_X
         sta S_BX
-        lda ACT_POOL + 3,x
+        ldy #3
+        jsr act_read
         sta S_BBASE_Y
         sta S_BY
         rts
@@ -362,23 +416,31 @@ eng_actors_walk:
         beq .done
         lda ACT_TABLE + 0,y
         sta S_ACTOR_X
+        lda ACT_TABLE + 1,y
+        sta S_ACTOR_X + 1
         lda #0
         sta S_LOOP
 .loop:
         ldx S_ACTOR_X
-        lda ACT_POOL + 10,x
+        ldy #10
+        jsr act_read
         cmp S_ROW
         bne .next
-        lda ACT_POOL,x
+        ldy #0
+        jsr act_read
         cmp #1
         bne .next
-        lda ACT_POOL + 1,x
+        ldy #1
+        jsr act_read
         jsr eng_mechanism
 .next:
         lda S_ACTOR_X
         clc
         adc #ACTOR_RECORD
         sta S_ACTOR_X
+        bcc .offset_ok
+        inc S_ACTOR_X + 1
+.offset_ok:
         inc S_LOOP
         lda S_LOOP
         cmp S_ACTOR_CNT
@@ -429,15 +491,20 @@ eng_mechanism:
 ; load x,y and p0..p2 from the record at S_PTR into S_BX/S_BY/S_P0..S_P2
 mech_load:
         ldx S_ACTOR_X
-        lda ACT_POOL + 2,x
+        ldy #2
+        jsr act_read
         sta S_BX
-        lda ACT_POOL + 3,x
+        ldy #3
+        jsr act_read
         sta S_BY
-        lda ACT_POOL + 4,x
+        ldy #4
+        jsr act_read
         sta S_P0
-        lda ACT_POOL + 5,x
+        ldy #5
+        jsr act_read
         sta S_P1
-        lda ACT_POOL + 6,x
+        ldy #6
+        jsr act_read
         sta S_P2
         rts
 
