@@ -208,15 +208,14 @@ def install_campaign(source: bytes, blueprints: list[dict]) -> tuple[bytes, dict
         raise EngineError("the verified 0xFF stream padding is occupied")
     # Per-segment terminal actor streams, placed in the now-unused stock
     # object-stream area.  Each record is (cellX, cellY, 33) + $FF.
-    streams: dict[int, tuple[int, list[int]]] = {}
+    streams: dict[int, list[int]] = {}
     for index, segment in enumerate(segments):
         if index == len(segments) - 1:
             continue
         column = len(segment.screens) - 1
         record = ((column * 16 + 14) | ((segment.y * 16 + 10) << 8)
                   | (EXIT_OBJECT << 16))
-        pointer = STREAM_BASE + index * 4
-        streams[offset := cpu_to_offset(LEVEL_BANK, pointer)] = (pointer, [record])
+        streams[STREAM_BASE + index * 4] = [record]
         screen_id = screen_ids[segment.stage][segment.screens[-1]]
         page_offset = _exit_page_offset(source, screen_id)
         page = bytearray(pages[page_offset])
@@ -228,17 +227,17 @@ def install_campaign(source: bytes, blueprints: list[dict]) -> tuple[bytes, dict
         raw[6] = LAST_FLAGS if index == len(segments) - 1 else 0
         raw[7:11] = (segment.layout_table.to_bytes(2, "little")
                      + segment.scroll_table.to_bytes(2, "little"))
-        if index in streams:
-            pointer = streams[STREAM_BASE + index * 4][0]
+        pointer = STREAM_BASE + index * 4
+        if pointer in streams:
             raw[13:17] = (EMPTY_STREAM.to_bytes(2, "little")
                           + pointer.to_bytes(2, "little"))
         else:
             raw[13:17] = EMPTY_STREAM.to_bytes(2, "little") * 2
         raw[MUSIC_INDEX] = segment.music
         _write(image, CONFIG_BANK, segment.config_pointer, bytes(raw), spans)
-    for offset, (_pointer, records) in streams.items():
+    for pointer, records in streams.items():
         payload = b"".join(value.to_bytes(3, "little") for value in records) + b"\xff"
-        _patch_file(image, offset, payload, spans)
+        _patch_file(image, cpu_to_offset(LEVEL_BANK, pointer), payload, spans)
     for (table, y), data in row_bytes.items():
         _write(image, LEVEL_BANK, table + y * ROW_WIDTH, data, spans)
     entries = b"".join(

@@ -88,12 +88,13 @@ Exact Europe PAL, pinned Nestopia, 50.00698 fps, controller only:
 | Build | Output SHA-256 (private) | Result |
 | --- | --- | --- |
 | 3-screen 1-1 experiment | `b034317234c5a7bdb7ad0c45171e6d867765c2d8d7c3539811a78f697f209859` | gameplay at 650, camera up to 6, jump observed, **native step transition to 1**, title unchanged |
-| 12-level campaign | `04785abe4f11f22c65818850f13881edd814077733e550645e6d653dd35afb86` | 34 segments / 121 screens, gameplay at 650, camera 3, jump observed, title unchanged |
+| 12-level campaign | `39d1d63267904da70fece072da05b09ed62ef762eb1e27b407bbd31ccd0f7757` | 34 segments / 121 screens, gameplay at 650, authored row walked to camera 7, **step 0 -> 1 at frame 1782**, second config spawn at 1811 |
 
 The campaign build reports `code_bytes_changed: 0`.  Frames are kept privately;
 only hashes and RAM/controller observations are reported.  This is not a full
-12-level playthrough: segment exits and object/prize placement are the next
-integration increment.
+12-level playthrough: the first native transition is verified; the remaining
+levels need authored object/prize placement, reachable alcove design and
+boss/ending work.
 
 ## Segment chaining
 
@@ -107,19 +108,20 @@ requirement:
 * a reachable door alcove (door row 10, solid support rows 11-12 at the right
   edge) plus the type-33 record **does** advance the step.
 
-`install_campaign` now stamps that alcove on the terminal screen of every
-segment and writes a per-segment type-33 record to the unused stock stream area
-(`$A3F1`).  The 3-screen experimental build advances `$73` to 1 on the exact PAL
-cartridge (camera up to 6, jump observed, title unchanged), so the binding is
-verified end to end.  The remaining work is level design: every terminal room
-needs a reachable climb to the alcove.  The campaign's first 8-screen row
-contains authored pits and has not been traversed by the current scripted
-controller, so its transition is installed but not yet claimed.
+`install_campaign` stamps that alcove on the terminal screen of every segment
+and writes a per-segment type-33 record to the unused stock stream area
+(`$A3F1`).  Two independent real-PAL proofs:
 
-Until then the campaign is a real, playable first level plus 33 installed rows
-that the stock loader can load by step; the 3-screen acceptance row proves
-scrolling, jumping, collision and a native step transition with the same build
-path.
+* the 3-screen experimental row advances `$73` to 1 (camera up to 6, jump
+  observed, title unchanged);
+* the full campaign walks the authored 1-1 row from camera 0 to 7, advances
+  `$73` to 1 at frame 1782 and loads the second authored config (stage 1-1 row
+  1, spawn 24,208) at frame 1811.  `tools/verify_pal_campaign_route.py` is the
+  reproducible acceptance.
+
+The remaining work is content, not engine: authored object/prize placement,
+per-theme block sets/palettes, boss/ending flag semantics and a full
+12-level playthrough.
 
 ## Constraints kept
 
