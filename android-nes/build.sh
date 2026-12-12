@@ -6,6 +6,7 @@ if [[ $# != 2 && $# != 4 ]]; then
   exit 2
 fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
+bash "$root/android-nes/test.sh"
 core="$(realpath "$1")"
 out="$(realpath -m "$2")"
 apk_name=rescue-nes-preview.apk
@@ -54,11 +55,14 @@ cp "$core/libretro/libs/arm64-v8a/libretro.so" "$work/apk/lib/arm64-v8a/"
   -I"$core/libretro/libretro-common/include" "$root/android-nes/native/bridge.cpp" \
   -L"$work/apk/lib/arm64-v8a" -lretro -o "$work/apk/lib/arm64-v8a/libnesbridge.so"
 javac --release 8 -encoding UTF-8 -classpath "$jar" -d "$work/classes" $(find "$root/android-nes/src" -name '*.java' -print)
+mkdir -p "$work/device-test-classes"
+javac --release 8 -encoding UTF-8 -classpath "$jar" -d "$work/device-test-classes" $(find "$root/android-nes/device-tests" -name '*.java' -print)
 "$bt/d8" --min-api 23 --lib "$jar" --output "$work/dex" $(find "$work/classes" -name '*.class' -print)
 cp "$work/dex/classes.dex" "$work/apk/"
 cp "$core/COPYING" "$work/apk/assets/licenses/Nestopia-COPYING.txt"
 cp "$root/android-nes/LICENSE-NOTICE.txt" "$work/apk/assets/licenses/frontend.txt"
-"$bt/aapt2" link -I "$jar" --manifest "$root/android-nes/AndroidManifest.xml" -o "$work/base.apk"
+"$bt/aapt2" compile --dir "$root/android-nes/res" -o "$work/resources.zip"
+"$bt/aapt2" link "$work/resources.zip" -I "$jar" --manifest "$root/android-nes/AndroidManifest.xml" -o "$work/base.apk"
 (cd "$work/apk" && zip -0 -q -r "$work/base.apk" classes.dex lib assets)
 "$bt/zipalign" -P 16 -f 4 "$work/base.apk" "$work/aligned.apk"
 if [[ $# == 4 ]]; then
