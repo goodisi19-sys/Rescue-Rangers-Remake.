@@ -1,0 +1,347 @@
+{
+  "status": "source configuration selection only; joins and boss behavior not verified",
+  "stages": [
+    {
+      "stage": "1-1",
+      "title": "Пекарня",
+      "sections": [
+        {
+          "slot": 0,
+          "source_area": "1-1",
+          "config_offset": "0xb9c5",
+          "role": "section",
+          "objects": 12,
+          "prizes": 53,
+          "sprite_bank": 0,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "1-2",
+      "title": "Погреб",
+      "sections": [
+        {
+          "slot": 1,
+          "source_area": "1-1",
+          "config_offset": "0xb9de",
+          "role": "section",
+          "objects": 15,
+          "prizes": 55,
+          "sprite_bank": 1,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 2,
+          "source_area": "1-1",
+          "config_offset": "0xb9f7",
+          "role": "section",
+          "objects": 8,
+          "prizes": 33,
+          "sprite_bank": 0,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "2-1",
+      "title": "Крыши",
+      "sections": [
+        {
+          "slot": 34,
+          "source_area": "7-1",
+          "config_offset": "0xbbb9",
+          "role": "section",
+          "objects": 7,
+          "prizes": 20,
+          "sprite_bank": 7,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 35,
+          "source_area": "7-1",
+          "config_offset": "0xbbd2",
+          "role": "section",
+          "objects": 7,
+          "prizes": 27,
+          "sprite_bank": 7,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 37,
+          "source_area": "7-1",
+          "config_offset": "0xbc04",
+          "role": "boss",
+          "objects": 1,
+          "prizes": 0,
+          "sprite_bank": 9,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "2-2",
+      "title": "Коллекторы",
+      "sections": [
+        {
+          "slot": 6,
+          "source_area": "2-1",
+          "config_offset": "0xba42",
+          "role": "section",
+          "objects": 10,
+          "prizes": 46,
+          "sprite_bank": 2,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 7,
+          "source_area": "2-1",
+          "config_offset": "0xba5b",
+          "role": "section",
+          "objects": 13,
+          "prizes": 57,
+          "sprite_bank": 2,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "3-1",
+      "title": "Метро",
+      "sections": [
+        {
+          "slot": 13,
+          "source_area": "3-1",
+          "config_offset": "0xba8d",
+          "role": "section",
+          "objects": 28,
+          "prizes": 112,
+          "sprite_bank": 3,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "3-2",
+      "title": "Экспресс",
+      "sections": [
+        {
+          "slot": 36,
+          "source_area": "7-1",
+          "config_offset": "0xbbeb",
+          "role": "section",
+          "objects": 11,
+          "prizes": 31,
+          "sprite_bank": 7,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 16,
+          "source_area": "3-1",
+          "config_offset": "0xbaa6",
+          "role": "section",
+          "objects": 13,
+          "prizes": 37,
+          "sprite_bank": 3,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 14,
+          "source_area": "3-1",
+          "config_offset": "0xbabf",
+          "role": "boss",
+          "objects": 1,
+          "prizes": 0,
+          "sprite_bank": 11,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "4-1",
+      "title": "Свалка",
+      "sections": [
+        {
+          "slot": 19,
+          "source_area": "4-1",
+          "config_offset": "0xbb87",
+          "role": "section",
+          "objects": 25,
+          "prizes": 131,
+          "sprite_bank": 4,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "4-2",
+      "title": "Сборочный цех",
+      "sections": [
+        {
+          "slot": 38,
+          "source_area": "8-1",
+          "config_offset": "0xbc1d",
+          "role": "section",
+          "objects": 9,
+          "prizes": 57,
+          "sprite_bank": 0,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 39,
+          "source_area": "8-1",
+          "config_offset": "0xbc36",
+          "role": "section",
+          "objects": 11,
+          "prizes": 23,
+          "sprite_bank": 8,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "5-1",
+      "title": "Полигон",
+      "sections": [
+        {
+          "slot": 41,
+          "source_area": "8-1",
+          "config_offset": "0xbc4f",
+          "role": "section",
+          "objects": 9,
+          "prizes": 32,
+          "sprite_bank": 8,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 43,
+          "source_area": "9-1",
+          "config_offset": "0xbc81",
+          "role": "section",
+          "objects": 10,
+          "prizes": 48,
+          "sprite_bank": 8,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 42,
+          "source_area": "1-1",
+          "config_offset": "0xbc68",
+          "role": "boss",
+          "objects": 1,
+          "prizes": 0,
+          "sprite_bank": 13,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "5-2",
+      "title": "Часовая башня",
+      "sections": [
+        {
+          "slot": 31,
+          "source_area": "6-1",
+          "config_offset": "0xbad8",
+          "role": "section",
+          "objects": 21,
+          "prizes": 97,
+          "sprite_bank": 6,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "6-1",
+      "title": "Дирижабль",
+      "sections": [
+        {
+          "slot": 20,
+          "source_area": "5-1",
+          "config_offset": "0xbb0a",
+          "role": "section",
+          "objects": 14,
+          "prizes": 47,
+          "sprite_bank": 5,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 21,
+          "source_area": "5-1",
+          "config_offset": "0xbb23",
+          "role": "section",
+          "objects": 14,
+          "prizes": 58,
+          "sprite_bank": 5,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 26,
+          "source_area": "5-1",
+          "config_offset": "0xbb55",
+          "role": "section",
+          "objects": 2,
+          "prizes": 11,
+          "sprite_bank": 5,
+          "preserve_native_config": true
+        }
+      ]
+    },
+    {
+      "stage": "6-2",
+      "title": "Командный отсек",
+      "sections": [
+        {
+          "slot": 44,
+          "source_area": "9-1",
+          "config_offset": "0xbc9a",
+          "role": "section",
+          "objects": 7,
+          "prizes": 28,
+          "sprite_bank": 7,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 46,
+          "source_area": "9-1",
+          "config_offset": "0xbcb3",
+          "role": "section",
+          "objects": 12,
+          "prizes": 39,
+          "sprite_bank": 8,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 47,
+          "source_area": "9-1",
+          "config_offset": "0xbccc",
+          "role": "section",
+          "objects": 5,
+          "prizes": 21,
+          "sprite_bank": 10,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 48,
+          "source_area": "9-1",
+          "config_offset": "0xbce5",
+          "role": "section",
+          "objects": 4,
+          "prizes": 112,
+          "sprite_bank": 1,
+          "preserve_native_config": true
+        },
+        {
+          "slot": 50,
+          "source_area": "9-1",
+          "config_offset": "0xbcfe",
+          "role": "boss",
+          "objects": 1,
+          "prizes": 0,
+          "sprite_bank": 6,
+          "preserve_native_config": true
+        }
+      ]
+    }
+  ]
+}
