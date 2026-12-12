@@ -47,6 +47,7 @@ class StockBindingsTest(unittest.TestCase):
             row.count("b") + row.count("*") for sc in bp["screens"][:2]
             for row in sc["rows"]))
         self.assertTrue(result["candidate_bonus_unverified"])
+        self.assertEqual(result["native_crate_types"], [4, 5])
         self.assertNotIn("objects", bp.get("assignments", {}))
 
     def test_all_twelve_streams_compile_with_explicit_runtime_slots(self):
