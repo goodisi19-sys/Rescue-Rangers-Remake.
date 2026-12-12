@@ -79,6 +79,7 @@ func run() -> void:
 		[SCRAPYARD_INPUTS,9], [ASSEMBLY_INPUTS,9],
 		["res://tests/pixel_test_range_inputs.json",9],
 		["res://tests/pixel_clock_tower_inputs.json",9],
+		["res://tests/pixel_airship_inputs.json",9],
 	]
 	for i in range(routes.size()):
 		if not passed:
