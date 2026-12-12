@@ -18,7 +18,10 @@ def main():
         r=raw; px=r[0xC0]; py=r[0xC2]; target=None
         for x in range(2,12):
             if (r[0x02F0+x]&0x0F)==1:
-                ax=r[0x0314+x]; ay=r[0x0320+x]
+                # Horizontal low/high bytes are $0314/$0320; vertical
+                # low/high bytes are $02FC/$0308.  Using $0320 as Y made
+                # the controller chase a false target.
+                ax=r[0x0314+x]; ay=r[0x02fc+x]
                 if target is None or abs(ax-px)<abs(target[0]-px): target=(ax,ay)
         if target is None: target=(128,96)
         ax,ay=target; k=set()
@@ -29,7 +32,8 @@ def main():
         return k
     states=[]
     def obs(f,r):
-        if f%20==0: states.append({'f':f,'state':r[0x40],'area':r[0x72],'step':r[0x73],'hp':r[0xA7],'px':r[0xC0],'py':r[0xC2],'actors':[{'i':i,'t':r[0x2F0+i],'x':r[0x314+i],'y':r[0x320+i],'sx':r[0x2fc+i],'sy':r[0x308+i],'hit':r[0x3c8+i],'flags':r[0x344+i]} for i in range(2,12) if r[0x2F0+i]&0x0F]})
+        if f%20==0: states.append({'f':f,'state':r[0x40],'area':r[0x72],'step':r[0x73],'hp':r[0xA7],'px':r[0xC0],'py':r[0xC2],'actors':[{'i':i,'t':r[0x2F0+i],'x':r[0x314+i],'y':r[0x2fc+i],'xh':r[0x320+i],'yh':r[0x308+i],'hit':r[0x3c8+i],'flags':r[0x344+i]} for i in range(2,12) if r[0x2F0+i]&0x0F]})
     run(a.core,bytes(img),a.frames,False,initial_state=cap['s'],adaptive_schedule=policy,observe_ram=obs)
     print(json.dumps({'slot':a.slot,'capture_frame':a.capture_frame,'advanced':any(x['step']!=0 for x in states),'states':states[-12:]},indent=2))
 if __name__=='__main__': main()
+
