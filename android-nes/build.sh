@@ -60,7 +60,7 @@ cp "$work/dex/classes.dex" "$work/apk/"
 cp "$core/COPYING" "$work/apk/assets/licenses/Nestopia-COPYING.txt"
 cp "$root/android-nes/LICENSE-NOTICE.txt" "$work/apk/assets/licenses/frontend.txt"
 "$bt/aapt2" compile --dir "$root/android-nes/res" -o "$work/resources.zip"
-"$bt/aapt2" link -R "$work/resources.zip" -I "$jar" --manifest "$root/android-nes/AndroidManifest.xml" -o "$work/base.apk"
+"$bt/aapt2" link "$work/resources.zip" -I "$jar" --manifest "$root/android-nes/AndroidManifest.xml" -o "$work/base.apk"
 (cd "$work/apk" && zip -0 -q -r "$work/base.apk" classes.dex lib assets)
 "$bt/zipalign" -P 16 -f 4 "$work/base.apk" "$work/aligned.apk"
 if [[ $# == 4 ]]; then

@@ -49,7 +49,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences prefs;
     private int scaleMode=0,touchMode=0;
     private boolean smooth=false,crt=false,muted=false,gamepadSeen=false,editing=false,menuOpen=false,userPaused=false,home=true;
-    private int selected=0,editPointer=-1;
+    private int selected=0,editPointer=-1,homeChoice=0,homeAxis=0;
     private final TouchInput touches=new TouchInput();
     private final String[] scaleNames={"На весь экран","Сохранить 4:3","Целочисленный масштаб"};
     private final String[] touchNames={"Авто","Всегда","Скрыть"};
@@ -304,6 +304,17 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(home){
+            int code=e.getKeyCode();
+            if(code==KeyEvent.KEYCODE_DPAD_DOWN||code==KeyEvent.KEYCODE_DPAD_UP||code==KeyEvent.KEYCODE_BUTTON_A||code==KeyEvent.KEYCODE_ENTER||code==KeyEvent.KEYCODE_BUTTON_START){
+                if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+                    if(code==KeyEvent.KEYCODE_DPAD_DOWN)homeChoice=(homeChoice+1)%3;
+                    else if(code==KeyEvent.KEYCODE_DPAD_UP)homeChoice=(homeChoice+2)%3;
+                    else launchCampaign(homeChoice);
+                    screen.invalidate();
+                }return true;
+            }
+        }
         int bit=keyBit(e.getKeyCode());
         if(bit<0||!loaded)return super.dispatchKeyEvent(e);
         int key=e.getKeyCode();
@@ -315,6 +326,12 @@ public final class MainActivity extends Activity {
         return true;
     }
     @Override public boolean onGenericMotionEvent(MotionEvent e){
+        if(home&&(e.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK){
+            float y=e.getAxisValue(MotionEvent.AXIS_HAT_Y);if(Math.abs(y)<.5f)y=e.getAxisValue(MotionEvent.AXIS_Y);
+            int direction=y<-.5f?-1:y>.5f?1:0;
+            if(direction!=0&&homeAxis==0){homeChoice=(homeChoice+direction+3)%3;screen.invalidate();}
+            homeAxis=direction;return true;
+        }
         if((e.getSource()&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK&&e.getAction()==MotionEvent.ACTION_MOVE&&running){
             gamepadSeen=true;touch=0;touches.clear();screen.invalidate();
             float x=e.getAxisValue(MotionEvent.AXIS_X),y=e.getAxisValue(MotionEvent.AXIS_Y);
@@ -440,7 +457,7 @@ public final class MainActivity extends Activity {
             String[] cards={"Оригинальная игра", "Операция «Золотой ход» · 12 уровней", "Тест оболочки · синтетический PAL"};
             for(int i=0;i<3;i++){
                 float yy=h*(.475f+i*.15f);
-                round(c,w*.5f,yy,w*.34f,h*.063f,i==0?0xff8a5633:0xff254552,255);
+                round(c,w*.5f,yy,w*.34f,h*.063f,i==homeChoice?0xff8a5633:0xff254552,255);
                 text(c,cards[i],w*.5f,yy,dp(15),255);
             }
             text(c,status.isEmpty()?"Локальные картриджи • Nestopia • PAL":status,w*.5f,h*.94f,dp(12),190);

@@ -15,7 +15,7 @@ final class PcmQueue {
         size+=count;return true;
     }
     int drain(Sink sink){
-        while(size>0){
+        for(int attempt=0;size>0&&attempt<4;attempt++){
             int count=Math.min(size,data.length-head);
             int written=sink.write(data,head,count);
             if(written<=0)return written;
