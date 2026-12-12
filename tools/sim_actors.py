@@ -46,6 +46,11 @@ ACT = {
     "count": ACT_STATE + 19,
     "rects": ACT_STATE + 20,
     "water": ACT_STATE + 50,
+    "boss_x": ACT_STATE + 51,
+    "boss_y": ACT_STATE + 52,
+    "boss_base_x": ACT_STATE + 55,
+    "boss_base_y": ACT_STATE + 56,
+    "row": ACT_STATE + 58,
 }
 SERVICE = 0x0700
 ROM_SIZE = 16
@@ -59,7 +64,7 @@ def _bank_offset(bank):
     return 16 + bank * 0x4000
 
 
-def build_rom(actor_config):
+def build_rom(actor_config, screen_row=0):
     """Return (rom, manifest) for one synthetic stage at step 0, row 0."""
     campaign = {"total": 1, "stages": [{"stage": "1-1", "first": 0, "count": 1,
                                         "checkpoint": 0, "boss": 0, "music": 0}]}
@@ -84,7 +89,7 @@ def build_rom(actor_config):
     engine[TABLE_BASE["screen"] - 0x8000:ACT_TABLE - 0x8000] = b"\x00" * (
         ACT_TABLE - TABLE_BASE["screen"])
     engine[ACT_TABLE - 0x8000:ACT_ROWS - 0x8000] = tables["pool"]
-    engine[ACT_ROWS - 0x8000:ACT_ROWS - 0x8000 + 1] = b"\x00"
+    engine[ACT_ROWS - 0x8000:ACT_ROWS - 0x8000 + 1] = bytes((screen_row,))
     engine[ACT_BOSS - 0x8000:0xA000 - 0x8000] = tables["boss"]
     engine[CODE_BASE - 0x8000:CODE_BASE - 0x8000 + len(code.data)] = code.data
     banks[ENGINE_BANK] = engine
@@ -137,8 +142,8 @@ stub:
 
 
 class Harness:
-    def __init__(self, actor_config):
-        self.rom, self.manifest = build_rom(actor_config)
+    def __init__(self, actor_config, screen_row=0):
+        self.rom, self.manifest = build_rom(actor_config, screen_row=screen_row)
         self.machine = Machine(self.rom)
         self.machine.bus.ram[0x73] = 0      # step
         self.machine.bus.ram[0x72] = 0      # area
