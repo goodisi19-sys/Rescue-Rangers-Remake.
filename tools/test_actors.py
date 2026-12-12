@@ -100,6 +100,14 @@ class ActorRuntimeTest(unittest.TestCase):
                 self.assertEqual(state["force_x"], 2)
                 self.assertEqual(state["rects"], [(136, 200, 2, 1)])
 
+    def test_water_does_not_reset_at_frame_256(self):
+        sim = sim_actors.Harness(sim_actors.config([
+            sim_actors.mechanism("rising_water", [208, 2])]))
+        levels = [sim.frame(player_x=144, player_y=230)["water"]
+                  for _ in range(1100)]
+        self.assertTrue(all(a >= b for a, b in zip(levels, levels[1:])))
+        self.assertEqual(levels[-1], 0)
+
     def test_boss_fights(self):
         for boss, name, hp in (("mole", "mole", 5), ("mepps", "mepps", 5),
                                ("robo_cat", "robo_cat", 7), ("fat_cat", "fat_cat", 8)):
