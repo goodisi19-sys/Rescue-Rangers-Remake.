@@ -21,7 +21,7 @@ const CELL = 16
 const SPEED = 96.0
 const GRAVITY = 760.0
 const JUMP = -286.0
-const SAVE_PATH = "user://golden_move.cfg"
+var save_path = "user://golden_move.cfg"
 const CONTROLS_PATH = "user://golden_move_controls.cfg"
 const DEFAULT_BUTTONS = [Vector2(70,473), Vector2(158,473), Vector2(890,450), Vector2(790,480), Vector2(690,413), Vector2(690,500)]
 const ACTOR_ROOMS = [[0,1,3],[2,5],[2,6],[1,3,7],[3,5],[1,2,6],[2,6],[2,1,3,7],[1,3,5],[1,3,5],[2,5,7],[1,7,2]]
@@ -115,7 +115,7 @@ func _ready() -> void:
 
 func read_progress() -> void:
 	var cfg = ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
+	if cfg.load(save_path) == OK:
 		saved_stage = clampi(int(cfg.get_value("campaign","stage",0)),0,11)
 		saved_score = maxi(0,int(cfg.get_value("campaign","score",0)))
 		saved_lives = clampi(int(cfg.get_value("campaign","lives",3)),1,9)
@@ -128,7 +128,7 @@ func save_progress() -> void:
 	cfg.set_value("campaign","score",score)
 	cfg.set_value("campaign","lives",lives)
 	cfg.set_value("campaign","dale",dale)
-	cfg.save(SAVE_PATH)
+	cfg.save(save_path)
 	has_save = true
 	saved_stage = stage_index
 	saved_score = score
