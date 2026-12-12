@@ -139,6 +139,22 @@ func run() -> void:
 	g.hp=3
 	g.max_hp=3
 	g.badges=0
+	# Stage-independent cue routing for the two special room types.
+	g.menu = false
+	g.finished = false
+	for stage in range(12):
+		g.load_stage(stage)
+		var stage_music = g.desired_music_cue()
+		check(stage_music != g.BONUS_ROOM_CUE and stage_music != g.MONTY_ROOM_CUE,"stage music uses its own cue "+str(stage+1))
+		g.load_stage(stage,"B01")
+		if g.monty_pos != Vector2.INF:
+			check(g.desired_music_cue()==g.MONTY_ROOM_CUE,"Monty room cue "+str(stage+1))
+		g.bonus_round.begin()
+		check(g.desired_music_cue()==g.BONUS_ROOM_CUE,"bonus round cue "+str(stage+1))
+		g.bonus_round.active = false
+		g.load_stage(stage)
+		check(g.desired_music_cue()==stage_music,"stage cue resumes "+str(stage+1))
+	g.load_stage(0)
 	# Actual controller step tests for the one-shot bonus round.
 	var neutral = [false,false,false,false,false,false]
 	var action = [false,false,false,true,false,false]

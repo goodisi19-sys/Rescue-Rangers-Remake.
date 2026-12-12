@@ -82,6 +82,8 @@ var music_cue = -1
 var app_focused = true
 # Approved stock-only PAL area assignments, in authored stage order.
 const STAGE_CUES = [3,7,8,4,11,5,7,6,9,6,5,12]
+const BONUS_ROOM_CUE = 0x1c
+const MONTY_ROOM_CUE = 0x02
 const FIGHT_CUES = {2:0x1e,5:0x1e,8:0x0e,11:0x1f}
 var used_checkpoints: Dictionary = {}
 var gate_x = INF
@@ -1071,8 +1073,12 @@ func desired_music_cue() -> int:
 		return 0x1a
 	if menu:
 		return 1
-	if bonus_round.active or not bonus_id.is_empty():
-		return 0x1c
+	if bonus_round.active:
+		return BONUS_ROOM_CUE
+	if monty_pos!=Vector2.INF:
+		return MONTY_ROOM_CUE
+	if not bonus_id.is_empty():
+		return BONUS_ROOM_CUE
 	if not boss.is_empty():
 		if int(boss["hp"])<=0:
 			return 0x18 if stage_index==11 else 0x1b
@@ -1595,7 +1601,43 @@ func draw_mechanism(m: Dictionary) -> void:
 					var xx = fposmod(elapsed*50+j*13,36)
 					px(Rect2(p+Vector2(xx,8+j*13),Vector2(10,2)),"#9bafbf")
 
+func draw_safe_room(room: Dictionary) -> void:
+	var origin = Vector2(float(room["offset"]),0)
+	px(Rect2(origin,Vector2(256,240)),"#262842")
+	px(Rect2(origin+Vector2(12,21),Vector2(232,187)),"#373650")
+	px(Rect2(origin+Vector2(17,26),Vector2(222,178)),"#47435d")
+	for side in [24,216]:
+		var post = origin+Vector2(side,44)
+		px(Rect2(post,Vector2(16,164)),"#33314a")
+		px(Rect2(post+Vector2(3,0),Vector2(3,164)),"#61536b")
+		px(Rect2(post-Vector2(3,3),Vector2(22,5)),"#827080")
+		px(Rect2(post+Vector2(4,17),Vector2(8,12)),"#d1a26d")
+		px(Rect2(post+Vector2(6,19),Vector2(4,7)),"#ffe2a3")
+	for x in [57,110,163]:
+		var panel = origin+Vector2(x,71)
+		px(Rect2(panel,Vector2(36,75)),"#302e49")
+		px(Rect2(panel+Vector2(3,3),Vector2(30,68)),"#3d3c59")
+		px(Rect2(panel+Vector2(4,66),Vector2(28,2)),"#65566d")
+	var rows: Array = room["screen"]["rows"]
+	for y in range(rows.size()):
+		var line = str(rows[y])
+		for x in range(line.length()):
+			var cell = line.substr(x,1)
+			var tile = origin+Vector2(x*16,y*16)
+			match cell:
+				"#","=":
+					var height = 16 if cell=="#" else 6
+					px(Rect2(tile,Vector2(16,height)),"#575167")
+					px(Rect2(tile,Vector2(16,2)),"#bc9c85")
+					px(Rect2(tile+Vector2(0,height-1),Vector2(16,1)),"#302d46")
+				"~":
+					px(Rect2(tile,Vector2(16,16)),"#22233a")
+
+
 func draw_room(room: Dictionary) -> void:
+	if monty_pos!=Vector2.INF and str(room["screen"]["role"])=="bonus":
+		draw_safe_room(room)
+		return
 	var target = Rect2(float(room["offset"]),0,256,240)
 	var index = int(room["original_index"])
 	var source = Rect2((index%4)*512, floori(index/4.0)*480,512,480)
@@ -1712,19 +1754,24 @@ func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
 
 func draw_bonus_round() -> void:
-	# Pixel-art fairground presentation, not a menu overlay on the next map.
-	px(Rect2(0,0,960,540),"#232239")
-	px(Rect2(104,72,752,335),"#4c354b")
-	px(Rect2(114,82,732,312),"#6c4550")
-	for x in range(126,840,48):
-		px(Rect2(x,90,12,298),"#593749")
-		px(Rect2(x+12,90,3,298),"#835058")
-	px(Rect2(104,72,752,9),"#e0ad65")
-	px(Rect2(104,BonusRound.FLOOR_Y,752,28),"#b87545")
-	px(Rect2(104,BonusRound.FLOOR_Y+28,752,8),"#71414a")
+	px(Rect2(0,0,960,540),"#162e45")
+	px(Rect2(104,72,752,335),"#284b5c")
+	px(Rect2(114,82,732,312),"#34576d")
+	# Low-contrast equipment behind the moving targets keeps their track readable.
+	for x in [130,302,474,646]:
+		px(Rect2(x,136,146,101),"#29465f")
+		px(Rect2(x+4,140,138,4),"#56758b")
+		px(Rect2(x+12,223,122,3),"#20394e")
+	for x in [117,284,455,626,797]:
+		px(Rect2(x,252,11,BonusRound.FLOOR_Y-252),"#274456")
+		px(Rect2(x+2,252,3,BonusRound.FLOOR_Y-252),"#608396")
+		px(Rect2(x-4,252,19,5),"#789bae")
+	px(Rect2(104,72,752,9),"#8bacb2")
+	px(Rect2(104,BonusRound.FLOOR_Y,752,28),"#526776")
+	px(Rect2(104,BonusRound.FLOOR_Y,752,4),"#d0b988")
+	px(Rect2(104,BonusRound.FLOOR_Y+28,752,8),"#283f54")
 	for x in range(108,834,38):
-		px(Rect2(x,BonusRound.FLOOR_Y+4,33,3),"#e3b478")
-		px(Rect2(x,BonusRound.FLOOR_Y+18,33,2),"#91523f")
+		px(Rect2(x,BonusRound.FLOOR_Y+18,33,2),"#3b5267")
 	text_at(Vector2(260,42),"БОНУСНАЯ ИГРА",34,Color("#ffe6a5"))
 	text_at(Vector2(135,116),"R/R: %d / 50"%int(reward_summary.get("rr",0)),20,Color("#fff0bd"))
 	text_at(Vector2(505,116),"Медали: %d"%badges,20,Color("#fff0bd"))
