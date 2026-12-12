@@ -7,6 +7,7 @@ const CELLAR_INPUTS = "res://tests/pixel_cellar_inputs.json"
 const ROOFTOPS_INPUTS = "res://tests/pixel_rooftops_inputs.json"
 const SEWERS_INPUTS = "res://tests/pixel_sewers_inputs.json"
 const METRO_INPUTS = "res://tests/pixel_metro_inputs.json"
+const EXPRESS_INPUTS = "res://tests/pixel_express_inputs.json"
 var current_keys: Array = []
 
 func _initialize() -> void:
@@ -68,11 +69,30 @@ func run() -> void:
 	var passed = not g.menu and advance_dialogue(g) and replay_stage(g,BAKERY_INPUTS,9) \
 		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10) \
 		and replay_stage(g,SEWERS_INPUTS,9) and replay_stage(g,METRO_INPUTS,8)
+	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
+		passed = replay_stage(g,EXPRESS_INPUTS,10)
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
-	if passed:
-		print("Express loaded after five live stages and the Mole battle, spawn=",g.pos)
+	if passed and "--metro-secret" not in OS.get_cmdline_user_args():
+		print("Scrapyard loaded after the Mole and Mepps fights, spawn=",g.pos)
 	quit(0 if passed else 1)
+
+func verify_metro_secret(g) -> bool:
+	for keys in [[],[KEY_UP]]:
+		set_keys(keys)
+		g._physics_process(1.0/60.0)
+	if g.stage_index != 4 or g.bonus_id != "B01":
+		push_error("Metro secret door did not open")
+		return false
+	for keys in [[],[KEY_UP]]:
+		set_keys(keys)
+		g._physics_process(1.0/60.0)
+	var returned = g.stage_index == 4 and g.bonus_id.is_empty()
+	if returned:
+		print("Metro secret room entered and exited through keyboard input")
+	else:
+		push_error("Could not return from Metro secret room")
+	return returned
 
 func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 	var replay_fixture = JSON.parse_string(FileAccess.get_file_as_string(route_path))
@@ -98,6 +118,9 @@ func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 			var lives = g.lives
 			g._physics_process(1.0/60.0)
 			frame += 1
+			if stage_index == 4 and frame == 207 and "--metro-secret" in OS.get_cmdline_user_args():
+				var passed = verify_metro_secret(g)
+				return passed
 			var respawned = (g.hp<hp or g.lives<lives) and g.pos==g.checkpoint
 			if absf(g.pos.x-before.x)>8 and not respawned:
 				push_error("Unexpected horizontal displacement on stage %s, frame %s" % [stage_index+1,frame])
