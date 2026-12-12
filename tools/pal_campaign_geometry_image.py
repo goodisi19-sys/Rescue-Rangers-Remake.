@@ -167,8 +167,10 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False, pilot_nati
     if pilot_native_streams:
         configs, stream_sections, pilot_manifest = _pilot_stream_sections(
             source, blueprints, geometry, packed, configs)
-        if sections.keys() & stream_sections.keys():
-            raise ValueError("Native pilot stream overlaps authored geometry")
+        for start, data in stream_sections.items():
+            for other, existing in sections.items():
+                if start < other + len(existing) and other < start + len(data):
+                    raise ValueError("Native pilot stream overlaps authored geometry")
         sections.update(stream_sections)
     # The native reader uses only the author pages overlaid below. The synthetic
     # page and layout bank images are unreachable with the custom screen hook off.
