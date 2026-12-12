@@ -94,6 +94,13 @@ jobs:
           for stage in 1 3 5 6; do
             timeout 90s godot --headless --path . --script res://tests/pixel_opening_replay.gd -- --secret-stage="$stage"
           done
+      - name: Reward economy acceptance
+        if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign-rewards')
+        run: |
+          set -o pipefail
+          timeout 90s godot --headless --path . --script res://tests/pixel_rewards.gd 2>&1 | tee /tmp/reward-tests.log
+          grep -q 'REWARD TESTS PASSED' /tmp/reward-tests.log
+          if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/reward-tests.log; then exit 1; fi
       - name: Capture all authored campaign rooms
         if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign') || startsWith(github.ref, 'refs/heads/remake/codex-deluxe-polish')
         run: |
