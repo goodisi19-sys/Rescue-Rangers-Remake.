@@ -1,0 +1,2 @@
+PASS: real PAL/MMC1 core, video 2454 audio samples 2355292 fps 50.006978908188586 state bytes 13623 last frame (256, 240, 1024, '643ff391d8445e793e98b2f190af48a158332dbdf1175fc922f289c6d4bcc769')
+Normal controller did not traverse Bakery to Cellar: [{'frame': 630, 'step': 0, 'camera': 6}]

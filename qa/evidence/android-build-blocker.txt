@@ -1,0 +1,1 @@
+android-nes/build.sh: line 20: ANDROID_HOME: Android SDK required

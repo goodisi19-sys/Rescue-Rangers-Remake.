@@ -1,0 +1,2 @@
+PASS: real PAL/MMC1 core, video 308 audio samples 295420 fps 50.006978908188586 state bytes 5433 last frame (256, 240, 1024, 'e2e39bd99a9191f955a27b2c5a03456dd39a2765da1063db03915146ae5ee646')
+PASS: preview controller->CPU->video, nonzero PCM, PAL and save/restore; ROM SHA256 7a0248a097ab64aee67e7ce3ca9d9664855ee57121f99f0fe767377839aea4ad

@@ -1,0 +1,12 @@
+PASS 1-1-bakery.json: 10 logical screens; structure only
+PASS 1-2-cellar.json: 9 logical screens; structure only
+PASS 2-1-rooftops.json: 11 logical screens; structure only
+PASS 2-2-sewers.json: 10 logical screens; structure only
+PASS 3-1-metro-station.json: 9 logical screens; structure only
+PASS 3-2-underground-express.json: 11 logical screens; structure only
+PASS 4-1-scrapyard.json: 10 logical screens; structure only
+PASS 4-2-assembly-line.json: 10 logical screens; structure only
+PASS 5-1-test-range.json: 10 logical screens; structure only
+PASS 5-2-clock-tower.json: 10 logical screens; structure only
+PASS 6-1-airship-exterior.json: 10 logical screens; structure only
+PASS 6-2-bridge-reactor.json: 11 logical screens; structure only

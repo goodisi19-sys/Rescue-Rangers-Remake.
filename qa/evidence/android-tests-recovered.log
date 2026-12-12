@@ -1,0 +1,10 @@
+PASS: strict IPS parsing, immutable source, save isolation, malformed inputs and ROM validation
+PASS: physical input isolation, device removal, and clear
+PASS: multitouch, display, 10-minute PAL cadence at 60/90/120/144 Hz, PCM FIFO, state isolation
+test_private_apk_requires_exact_entries_and_content (test_verify_apk.VerifyApkTest.test_private_apk_requires_exact_entries_and_content) ... ok
+test_rom_free_apk_rejects_cartridge_and_private_metadata (test_verify_apk.VerifyApkTest.test_rom_free_apk_rejects_cartridge_and_private_metadata) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.006s
+
+OK

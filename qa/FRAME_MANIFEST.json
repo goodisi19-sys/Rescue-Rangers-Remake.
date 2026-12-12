@@ -1,0 +1,1236 @@
+[
+  {
+    "stage": "1-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "1-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "47a69b78acd6153bfa06b432a6aebe86b05ae159b0e5298b4dcd54986b7f8ce4"
+      },
+      {
+        "file": "1-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "85e400bcb7e80d8d06232557ec1d9ef58fc9428349540951ac36f8a6d10fa339"
+      },
+      {
+        "file": "1-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "2c2b0e56febc763dcbc919c8594f1f97efc824b9f8724fbbd245938ec2068f80"
+      },
+      {
+        "file": "1-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "42b4250ae87b8700b67f5020d4291ed3e794f847a3b4c9e1e9dbe2c80472c7a0"
+      },
+      {
+        "file": "1-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "68f856880605f672ea746652f9cdd72d251f15e61019dfabd3a4462ec7a5af40"
+      },
+      {
+        "file": "1-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "3e2776817141c455ef3c7d57b6fe13eecf51d570cf479dad4d078da21ea0666f"
+      },
+      {
+        "file": "1-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "bf26efee58bb15f227e998a976d618af13e435c3f36e741c3f50442dccedaea5"
+      },
+      {
+        "file": "1-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "44bb8150990e6a7c08befb764aeea8f728c6761f5857f46a0620c8261953a0c3"
+      },
+      {
+        "file": "1-1-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "4127f6c3feecedccc1eccd100a1888e1d24bc5430dcf779b6fb87e750a188707"
+      },
+      {
+        "file": "1-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "5e31223cc47ceb35c7c75419eb7e1270eabd5b01b3b0e8297e0ee5ea56a300db"
+      }
+    ]
+  },
+  {
+    "stage": "1-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "1-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "9a8a4b0bb26964f928aa8888de0285af43084fed4428c5e87be0b95429045bb1"
+      },
+      {
+        "file": "1-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "0fb9112bbee9338df6f1a809bee4785c9e14e4a211641f09dc55659dbb06d0c8"
+      },
+      {
+        "file": "1-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "2745dffd7dd267449120af182b6a11f78b87e4b0520b85f49d150ebc5986be84"
+      },
+      {
+        "file": "1-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8b5ec4e1411fd159b12ae126a5a8c5b8345dacb59ee560d0af14ece0d87abcaf"
+      },
+      {
+        "file": "1-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "873d58b609d0cf852e78e20b56bb00297ea071de8d91865916334dcf60899ecd"
+      },
+      {
+        "file": "1-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "9cd7125091e1a504192cdf2ccb19201c9ad84a732107685e0a4b6dfcc61480dc"
+      },
+      {
+        "file": "1-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "df78698345c4e20058afc2d5d910df95386519f8975b74baa79e7aac56cebe5d"
+      },
+      {
+        "file": "1-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "1835ac2d9bf85bc23fd9ff064838553a21c8c68325f2e63b4c130ca345625fb8"
+      },
+      {
+        "file": "1-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "dbb01cf9ec76ea9059ac1d9fdd41fb32bf1f3d99d68ae428a66338f100946279"
+      }
+    ]
+  },
+  {
+    "stage": "2-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "2-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "f995f5b907be75c6b3868e5db71d866d269e013c928251e54ef6c843987b8df1"
+      },
+      {
+        "file": "2-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "29ce9b8e9509f723f00335029f8b4c4768131e4d98d9a7eb4f8b6e1817a0585b"
+      },
+      {
+        "file": "2-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "28b0a6d642bd8faa37adfb65e6806a7946fa3b4547f1fcdec779498857286f1a"
+      },
+      {
+        "file": "2-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "64fcbbabeba6613489c5a6190aebfb4c1701036e6dba18c624fefa60d3b0ad80"
+      },
+      {
+        "file": "2-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "170d2a91595be1ee1ccb294b2df3bcec084acbf6ec1ae60d27b63ad6ac67e604"
+      },
+      {
+        "file": "2-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "46da4b58a532b941b0fcb463b6663c54e9c1b5ba657efa260759bbc2da83b1ca"
+      },
+      {
+        "file": "2-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "f3bd3cfa8bb48c15770ad3d0af836714f51a644c7fc3ca2fed1edab88d062aa7"
+      },
+      {
+        "file": "2-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "3e0225cd9b1befeb1327b40b485ed1506c2d56d5204e40966b65697ecc6a4fcc"
+      },
+      {
+        "file": "2-1-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "dc291d88b53fa60e34090253b0f17a3a7c500bed3e1662834fa5709495e82227"
+      },
+      {
+        "file": "2-1-S10-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "6647183311709db2015e42ef5f07478f04a942e091e250abca03a4ac396c3822"
+      },
+      {
+        "file": "2-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "cbab3f1bf9165ee9e39f1b269076089da0a783db04d99ed41bcf197714388019"
+      }
+    ]
+  },
+  {
+    "stage": "2-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "2-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "18319258c34f27acdddaa51fd50eba2375b02c96f3523ccca0103464b160ef11"
+      },
+      {
+        "file": "2-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "ae77ac052173e04352a46cfcc7a505dbd1afe32286d25ef95b040389ceecea81"
+      },
+      {
+        "file": "2-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "66d8ba3b3f5df1c1df81d57a23a74c3e6aee6fd4cf763582a71ab964482f7532"
+      },
+      {
+        "file": "2-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "eab9dfcac7ca54a6fbdd10f698383600c113cdae9d6abef2433a7a4be015d13c"
+      },
+      {
+        "file": "2-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "1da3f4b3e16df46c4af893732bf81aad74f63fbe090755f4f0504c61bed7e955"
+      },
+      {
+        "file": "2-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "be4cb558dba7cc97730a8227939f0536fc05a886cca2bf2713e9b32559ca68ae"
+      },
+      {
+        "file": "2-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "9abcaf815875fa9e77f83e7626daa9c950bef312b1484e40bbdeb0319a8db23a"
+      },
+      {
+        "file": "2-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "1cc72b19798fa830f8a1861f5fc6db426a415795e1f5479e26c53e0fb6e36716"
+      },
+      {
+        "file": "2-2-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "5557ebdc7f119395227194a43bba879d396c30db056e79e501093d7f25940a71"
+      },
+      {
+        "file": "2-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "4d4a38613ef8e9ab8c3a6ecc4c8ecd1662dbb75254a4c863c5938f8170415cff"
+      }
+    ]
+  },
+  {
+    "stage": "3-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "3-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "181d93fc884c857abd08d9ddb0f0eaaf77a37b614f67bcd898e3b6d6a4f6530b"
+      },
+      {
+        "file": "3-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "679a965c8b5388a2430a668f7a582a47b233924cf80d79a15215106ae4ff0fbe"
+      },
+      {
+        "file": "3-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "27429885d3e3032b58cea43bbb99b7150664b5e1dc38474f42c5ccbadb14f9a9"
+      },
+      {
+        "file": "3-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "20c26f21e508da20866b1c28adeb5deaa796b188b363e14122ec68d0b3582275"
+      },
+      {
+        "file": "3-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "21afe8af5825aa85287961e638c1ada6cab062086da1990ad27bffd582d274d0"
+      },
+      {
+        "file": "3-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "461f948a52ecaa223f2a53d21789b1996b2b16c6e4883cbf9d1e0d2d6352c589"
+      },
+      {
+        "file": "3-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "dd6874e2d385918234652bb4130ee943b5e453033f51b701239ed948f634a629"
+      },
+      {
+        "file": "3-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "7fd6b48ac47a1d805de97f81507a806a694eda73f3a44529dab9311708ae3d83"
+      },
+      {
+        "file": "3-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "d195e77109a0abf6955b045d8dac9056bbb3266fd7e1226b7fc1a9703d54b9fa"
+      }
+    ]
+  },
+  {
+    "stage": "3-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "3-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "ba09ca57818167540422e9d1729bef0d939e6c31345adde1b046914a322955bf"
+      },
+      {
+        "file": "3-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "a84d0be3b78837853d84ace6afcae102ad47810d8db6a7b20c16651220c8bf25"
+      },
+      {
+        "file": "3-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "f6d520f6f5a636877cf920c7b7d65e348ae34b3122ee0a128409a0348bfb46c3"
+      },
+      {
+        "file": "3-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "34bac445ba7158280c09fe3fa799c3d1b75879f0c642436469eb0b75237e30f5"
+      },
+      {
+        "file": "3-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "bce91a8b7fa7750dfe5d7a5dd833e23c5f7b2f853518894779612f69b8172b93"
+      },
+      {
+        "file": "3-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "d4bc2c296625b8b4f831928c176d8e516fac63eaa523a8a515a523bb2002e8b3"
+      },
+      {
+        "file": "3-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "94df05c3b00098ae56159a57817957853762ba35e3968d7c2fab424ef571d939"
+      },
+      {
+        "file": "3-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "62da2370fc1afb693716d3dd150cf2eccb40f95c647a45413c50596576c087cb"
+      },
+      {
+        "file": "3-2-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "db98a8fc25e3fc61ac33b7357317cd06a3ee4dca1865ecd3118b90ab99ebdf2e"
+      },
+      {
+        "file": "3-2-S10-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "287c3273645f0e559431310030fb41666bed6c9987e9b34f506208127f4f5a34"
+      },
+      {
+        "file": "3-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "184d4038da771fe632a7ebcce1c4902e1a0285cfc1eaaa9bed6aace070f6c363"
+      }
+    ]
+  },
+  {
+    "stage": "4-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "4-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "af8f1812ab0007c47cbfa16ee1317ea350c392a25894867f7f882b078ab86e33"
+      },
+      {
+        "file": "4-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "10fc33d83940a60dd9bf2617a41439b46aafcd2791884635f2cb5de9c4cafe52"
+      },
+      {
+        "file": "4-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "958c5126f236ed161e913adbc2031e7bb5553d7beb2cf1a6747b52f1d7c8ffee"
+      },
+      {
+        "file": "4-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "096d4ffae5e7fd776c60a2252811953eb1db9d98b8b6a1a839ca947b39a22ffc"
+      },
+      {
+        "file": "4-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "4d88a618c2688431c6360d377dc39fc68a49b977a20b3b57923a52e669499b00"
+      },
+      {
+        "file": "4-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "46c72e36659a188b3eaed461f8f35c390add493b42c43e1ee4edb37114118850"
+      },
+      {
+        "file": "4-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "ecd87aaabe8e77b96aa731ff0471f5accb5e5148227b8a86a24ba00408186237"
+      },
+      {
+        "file": "4-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "bcf3cf67524db3bbeab52a8abe3fb56b2cf350ef56e574ae10fab0024b5a5ae7"
+      },
+      {
+        "file": "4-1-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "11a55a0943ca534221b32671f29e6ff6fa618d1c48ed681191d300cd417446a5"
+      },
+      {
+        "file": "4-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "1b28bb3892c49b9471095746b4588ffe3100c2a986bac9e0d5c2de855119a824"
+      }
+    ]
+  },
+  {
+    "stage": "4-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "4-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "b5fa8b3ae35d14de4948778666781bb9fb6933507120e784193ea9dfa56c2e99"
+      },
+      {
+        "file": "4-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "408fa790e83f23b379bd61c7e6ee3e8c4d3b293761e053b047e8af4e8007c00a"
+      },
+      {
+        "file": "4-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "f8c44484e9f1743e3f22ef4b94a4bc0deb1397f45d134935b595a56da0cc3f40"
+      },
+      {
+        "file": "4-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "5517a50e6f25c00b76d2ea104e63c865a700798a81e52186767f106970fa3542"
+      },
+      {
+        "file": "4-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "ad7507b0bb7d1017045b7b56878186d32ea9480642b9a98a13bf1e227e20e15c"
+      },
+      {
+        "file": "4-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "677f814d5df63a4cd71909966d9709ff889b128aefcfa641e0a6b6bdd978bfd7"
+      },
+      {
+        "file": "4-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "6496c78bcfa1c95bf48531260ce2448741c991c6f3e1b66a73c6765600357391"
+      },
+      {
+        "file": "4-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "80b0bcf7a909a291eb1b8cc8a4e141d479ef4c0ed6dda687664606dd67b674d9"
+      },
+      {
+        "file": "4-2-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "6378f0fc1d2ecbd5897fe16b75f38de21658f3523f0c238492b5ca2816b33e84"
+      },
+      {
+        "file": "4-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "ce55d2e370f7ca1c314f3964dc954eff293c524124884fda639d9dfdc63c2075"
+      }
+    ]
+  },
+  {
+    "stage": "5-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "5-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "791926aafb8de5c2cccd86ee25ecefd90690fd0b390b678bd7c6ab125b64be4e"
+      },
+      {
+        "file": "5-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8d41a130177bb39b8b8e98b523bebf27f35f6e5c3097850788542177e5757ec1"
+      },
+      {
+        "file": "5-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "2b44a5e626d6ed16170ac88c30e3db1945ec139ea0fa806a12b7f279ed3ac449"
+      },
+      {
+        "file": "5-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "07145395db292c4725484ab38188e9767d1b505ccaa703068de00db7121beb19"
+      },
+      {
+        "file": "5-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "cdace74447224b8f395ab5fb6d91d32a6e821e83c84fda2bec3cbffb4b37c378"
+      },
+      {
+        "file": "5-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "3f3e823b0a61371e7b6da34c8c1c7f5eb382d09517e2b0b34e57e826fa8bdcef"
+      },
+      {
+        "file": "5-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "bb370c610c5377d48efd99a9b8774c219b15b00630e83d28394e9a264835e35e"
+      },
+      {
+        "file": "5-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "051f84a2579274dac32c74c956401639e041237269ed95450cc4ef34697e6e71"
+      },
+      {
+        "file": "5-1-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "bb535d52ef49925eca8ba0577bc191bcb822ffd9ae3f26dd40fc0cb9667a00aa"
+      },
+      {
+        "file": "5-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8715e33eef1915f41a557e7ea78dadfce8f32cd5cdcb47e89234dd444e5b0978"
+      }
+    ]
+  },
+  {
+    "stage": "5-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "5-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "128bc612830ae946169adfb319d4c5ab02e50c86703ae4e1eff6865a375d220e"
+      },
+      {
+        "file": "5-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "6eae578c637d497aa0ae912b8ecb1a1c641cd33d8303afc8b14b42100b9f9988"
+      },
+      {
+        "file": "5-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "10d2a4163024a6d28425c9b7136fa43ee7e9acf415124c9bef390883e2762701"
+      },
+      {
+        "file": "5-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "c92b4442b7ddf0f30d578e715e53e6a5927a936821e0c43f9e2203e6996e7801"
+      },
+      {
+        "file": "5-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "2c4f73123e22c0f45bc6f700f4de65502f94e46928a1e7c5ec164d25be9b1983"
+      },
+      {
+        "file": "5-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "49900277dbe0514da653c63eae7ab79d182e8d5be2aff818c5e732133aede624"
+      },
+      {
+        "file": "5-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8efff317b65667e3965fe7013a79f9fd64d6e10ea5d4fed41bcade705e2f7528"
+      },
+      {
+        "file": "5-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "a8087a192922315e81e1323b3e603d964d6d0ddd8961c8610926469a71795b2d"
+      },
+      {
+        "file": "5-2-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "1b47afcc2710b3a84c697b37fbd25e9925f1d1d8de1e5813d78df156572813d1"
+      },
+      {
+        "file": "5-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "e0b1bc88edd260d4a84b8712ebf426ceb7a105743b3e4d77cc44c0bbaa1ebb6e"
+      }
+    ]
+  },
+  {
+    "stage": "6-1",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "6-1-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "0b4ddbe10899e5e671e975ad584ae594d1c9269474bfd5f0a3500dea2a39e128"
+      },
+      {
+        "file": "6-1-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "16ce0e9407c39bee79f067ef70baa0804536ffadb2d6a566eeccf3e0e4a43af6"
+      },
+      {
+        "file": "6-1-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "f8d4136914922d02cc5df59dc56b2d377538dd4def910dc86d57fa1c4602c5c4"
+      },
+      {
+        "file": "6-1-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "e6a7a82768f0a127d6f472bd4b8ee3d7d76f29c066f9dc9fbf4bd6305c76d40d"
+      },
+      {
+        "file": "6-1-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "21de438120d7289aeba2fd10783d8ed130b33235fc7a7bc4c86004cc30128a7e"
+      },
+      {
+        "file": "6-1-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "918692dffd17b424d771a247df39ab43f728f87fa11ed23783633b9526a0243d"
+      },
+      {
+        "file": "6-1-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "75ecfdd456b310429714cb2b7b3ec322c7f00d8395e43d2d8ba0572b431c8695"
+      },
+      {
+        "file": "6-1-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8ddb18a82a2a5b1ef1d1cd7a00e607634f7bc81a2f0d7749dd71df27e10b7a61"
+      },
+      {
+        "file": "6-1-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "3b7e2644bb5c251e9218710de1572e090b63030371085f53f8a4ca0dfc1d5d75"
+      },
+      {
+        "file": "6-1-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "253ec723b3be6c32fc753bd8756665b0c63311e8bbf85ffd8c9add3e79b04e69"
+      }
+    ]
+  },
+  {
+    "stage": "6-2",
+    "scope": "isolated art rooms; empty streams and diagnostic hazards",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "6-2-S01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "01773382245cb63902700d50c504e7c24c87c02561d286e76190da3d3c7b1b9c"
+      },
+      {
+        "file": "6-2-S02-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "d64118df52485ea8d2efbfa5bcd72e128c93abd34eb02de4438bc37017ba064c"
+      },
+      {
+        "file": "6-2-S03-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "044340109b7eb0ce961b43ad1898297d767fe0e36adc83b759769663223cc0a9"
+      },
+      {
+        "file": "6-2-S04-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "2c09839fc4870c25611d990c7e53e202ec668cf0228cefbff2641d068345d974"
+      },
+      {
+        "file": "6-2-S05-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "45e6ab811fd1f1216c1c3f308bf8b5385f35a4b0771b4a76e9264bad2b85afff"
+      },
+      {
+        "file": "6-2-S06-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "40dcae774bd1c026b0675082edf02e3d4fd5570e26c325a985167303cd77edbd"
+      },
+      {
+        "file": "6-2-S07-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "3b4747c85a84914756b063dc65f22862ed542ac10e05868f2096b39547e7273c"
+      },
+      {
+        "file": "6-2-S08-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "c2057ea6cc4700da198cb5aa492b6ecb8c1838243161f79c4ad0d4971630f349"
+      },
+      {
+        "file": "6-2-S09-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "622c13110800b51000aed6960692586c325c2056bfa76fa8ae6b0ada131678ad"
+      },
+      {
+        "file": "6-2-S10-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "0d96d7271a3e40f26163cd5132550b5d3a124a7916c2b1567e3d90071d3905f3"
+      },
+      {
+        "file": "6-2-B01-0720.png",
+        "frame": 720,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "46ccc387046c002e4b87ba1c8a9c7dded59b9307f0020ed869948e53e3165c20"
+      }
+    ]
+  },
+  {
+    "stage": "original",
+    "scope": "original controller run",
+    "source_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+    "frames": [
+      {
+        "file": "original-0700.png",
+        "frame": 700,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8462bcf38bb3ae3fd27c637b8b66aa60e19e7acc5ad662272d541d3c598931c5"
+      },
+      {
+        "file": "original-0800.png",
+        "frame": 800,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "302d89c81758e967bdda34d965ccdbe8f6cee85d1ac8e8198e1edce2d6099e46"
+      },
+      {
+        "file": "original-0900.png",
+        "frame": 900,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "8041d6f3f29967cd6dec83296c6f42b91f2d29f50997332a5b787e4574a2e700"
+      },
+      {
+        "file": "original-1000.png",
+        "frame": 1000,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "90eb563b49b147a13f5dee81caaae3fe21764e54cbd2125e75106d722b28e09f"
+      },
+      {
+        "file": "original-1100.png",
+        "frame": 1100,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "b3953b32f8e74b63287ecf73698ef53169669e948497282f8de35f552de87875"
+      },
+      {
+        "file": "original-1200.png",
+        "frame": 1200,
+        "width": 256,
+        "height": 240,
+        "pitch": 1024,
+        "pixel_format": 1,
+        "raw_sha256": "c3e053ab798bf3edcfa8714f2370f5e789d192c3d73db3ea918329c91c08e406"
+      }
+    ]
+  }
+]

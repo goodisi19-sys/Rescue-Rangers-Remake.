@@ -1,0 +1,1501 @@
+{
+  "schema_version": 1,
+  "date_utc": "2026-12-12T08:58:50.637328+00:00",
+  "audited_branch": "expansion/central-staging",
+  "audited_sha": "7b0a72b34ffcb9f84468bc0e97f1aa27b7470af5",
+  "qa_branch": "qa/independent-game-audit",
+  "acceptance": "RELEASE_BLOCKED",
+  "full_active_campaign_clear": false,
+  "physical_iqoo_test": false,
+  "source_rom_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
+  "core_revision": "42058b8d0dd3f1cad84dce3ada9cc42724b57e69",
+  "core_binary_sha256": "da7a9193821df6fdc1833b7cfe5e3721ad914bdc611fb6861914134118f46c81",
+  "core_fps": 50.006978908188586,
+  "initial_rom_free_unit_tests": {
+    "run": 120,
+    "skipped": 2,
+    "status": "PASS"
+  },
+  "rom_enabled_unit_tests": {
+    "run": 126,
+    "skipped": 0,
+    "status": "PASS"
+  },
+  "campaign_authoring_build": {
+    "status": "PASS",
+    "levels": 12,
+    "bytes": 30902,
+    "prg_banks": 2,
+    "scope": "semantic authoring data, not a playable release ROM"
+  },
+  "static_level_audit": {
+    "levels": 12,
+    "ready": 12,
+    "issues": 0
+  },
+  "android": {
+    "host_java_suites": "PASS",
+    "python_apk_guard_tests": 2,
+    "real_core_synthetic_preview": "PASS",
+    "apk_build": "BLOCKED: ANDROID_HOME: Android SDK required",
+    "physical_device": "NOT VERIFIED",
+    "hardware_latency_power": "NOT VERIFIED"
+  },
+  "original_controls": {
+    "collision_profile": {
+      "tileset": "restaurant",
+      "bindings": {
+        ".": {
+          "metatile": 147,
+          "collision": "empty"
+        },
+        "#": {
+          "metatile": 211,
+          "collision": "solid"
+        },
+        "=": {
+          "metatile": 192,
+          "collision": "platform"
+        }
+      },
+      "fall_without_floor_y": 237,
+      "walk": {
+        ".": {
+          "start_x": 24,
+          "settled_x": 104,
+          "foot_y": 208
+        },
+        "#": {
+          "start_x": 24,
+          "settled_x": 74,
+          "foot_y": 208
+        },
+        "=": {
+          "start_x": 24,
+          "settled_x": 104,
+          "foot_y": 208
+        }
+      },
+      "jump": {
+        ".": {
+          "start_foot_y": 208,
+          "apex_foot_y": 141,
+          "settled_foot_y": 208
+        },
+        "#": {
+          "start_foot_y": 208,
+          "apex_foot_y": 198,
+          "settled_foot_y": 208
+        },
+        "=": {
+          "start_foot_y": 208,
+          "apex_foot_y": 141,
+          "settled_foot_y": 160
+        }
+      }
+    },
+    "native_enemy_combat_hit_frames": {
+      "0x25": 828,
+      "0x27": 821
+    },
+    "prize_interactions": {
+      "native_types": {
+        "0x4": {
+          "behavior": "stock lift/carry/throw crate",
+          "walk_frame814": [
+            58,
+            0,
+            244
+          ],
+          "B_frame814": [
+            124,
+            12,
+            147
+          ],
+          "throw_frame820": [
+            126,
+            0,
+            147
+          ]
+        },
+        "0x5": {
+          "behavior": "stock lift/carry/throw crate",
+          "walk_frame814": [
+            58,
+            0,
+            245
+          ],
+          "B_frame814": [
+            124,
+            12,
+            147
+          ],
+          "throw_frame820": [
+            126,
+            0,
+            147
+          ]
+        },
+        "0x6": {
+          "behavior": "B-cleared stock block; no carry in this diagnostic",
+          "walk_frame814": [
+            58,
+            0,
+            246
+          ],
+          "B_frame814": [
+            124,
+            0,
+            147
+          ],
+          "throw_frame820": [
+            126,
+            0,
+            147
+          ]
+        },
+        "0x7": {
+          "behavior": "B-cleared stock block; no carry in this diagnostic",
+          "walk_frame814": [
+            58,
+            0,
+            247
+          ],
+          "B_frame814": [
+            124,
+            0,
+            147
+          ],
+          "throw_frame820": [
+            126,
+            0,
+            147
+          ]
+        },
+        "0x9": {
+          "behavior": "pass-through stock object; exact reward type unknown",
+          "walk_frame814": [
+            152,
+            0,
+            147
+          ],
+          "B_frame814": [
+            152,
+            0,
+            147
+          ],
+          "throw_frame820": [
+            154,
+            0,
+            147
+          ]
+        }
+      },
+      "scope": "15 separate real PAL controller replays; isolated room, not item taxonomy"
+    }
+  },
+  "initial_real_check_commands": [
+    {
+      "name": "verify_pal_stock_actors",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_actors.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 9.793,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_stock_banks",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_banks.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 36.486,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_native_prizes",
+      "command": [
+        "python3",
+        "tools/verify_pal_native_prizes.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 42.627,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_stock_prize_interactions",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_prize_interactions.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 37.404,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_stock_s04",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_s04.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 21.297,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_stock_s04_pickup",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_s04_pickup.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 8.618,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_bank0_combat",
+      "command": [
+        "python3",
+        "tools/verify_pal_bank0_combat.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 2,
+      "seconds": 0.127,
+      "scope": "see failure/retry details"
+    },
+    {
+      "name": "verify_pal_sewer_scroll",
+      "command": [
+        "python3",
+        "tools/verify_pal_sewer_scroll.py",
+        "<PAL_ROM>",
+        "<CORE>"
+      ],
+      "exit_code": 2,
+      "seconds": 0.228,
+      "scope": "see failure/retry details"
+    },
+    {
+      "name": "verify_pal_stock_bonus_bindings",
+      "command": [
+        "python3",
+        "tools/verify_pal_stock_bonus_bindings.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 51.104,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_expansion_dialogue_audio",
+      "command": [
+        "python3",
+        "tools/verify_pal_expansion_dialogue_audio.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 20.506,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_expansion_mechanism_audio",
+      "command": [
+        "python3",
+        "tools/verify_pal_expansion_mechanism_audio.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 49.161,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_bakery_art_v6",
+      "command": [
+        "python3",
+        "tools/verify_pal_bakery_art_v6.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 112.975,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_cellar_art_v2",
+      "command": [
+        "python3",
+        "tools/verify_pal_cellar_art_v2.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 109.982,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_rooftop_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_rooftop_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 145.4,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_sewer_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_sewer_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 113.796,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_scrapyard_stock_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_scrapyard_stock_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 94.758,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_assembly_line_stock_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_assembly_line_stock_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 69.404,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_test_range_stock_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_test_range_stock_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 74.901,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_clock_tower_stock_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_clock_tower_stock_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 49.02,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    },
+    {
+      "name": "verify_pal_airship_stock_art",
+      "command": [
+        "python3",
+        "tools/verify_pal_airship_stock_art.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 2,
+      "seconds": 0.413,
+      "scope": "see failure/retry details"
+    },
+    {
+      "name": "runtime-route",
+      "command": [
+        "python3",
+        "tools/verify_pal_runtime_route.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>",
+        "--pilot-native-streams"
+      ],
+      "exit_code": 1,
+      "seconds": 14.568,
+      "scope": "see failure/retry details"
+    },
+    {
+      "name": "active-build",
+      "command": [
+        "python3",
+        "tools/pal_campaign_geometry_image.py",
+        "<PAL_ROM>",
+        "design/blueprints/1-1-bakery.json",
+        "design/blueprints/1-2-cellar.json",
+        "design/blueprints/2-1-rooftops.json",
+        "design/blueprints/2-2-sewers.json",
+        "design/blueprints/3-1-metro-station.json",
+        "design/blueprints/3-2-underground-express.json",
+        "design/blueprints/4-1-scrapyard.json",
+        "design/blueprints/4-2-assembly-line.json",
+        "design/blueprints/5-1-test-range.json",
+        "design/blueprints/5-2-clock-tower.json",
+        "design/blueprints/6-1-airship-exterior.json",
+        "design/blueprints/6-2-bridge-reactor.json",
+        "--pilot-native-streams"
+      ],
+      "exit_code": 1,
+      "seconds": 0.544,
+      "scope": "see failure/retry details"
+    },
+    {
+      "name": "bakery-route-v2",
+      "command": [
+        "python3",
+        "tools/verify_bakery_route_v2.py",
+        "--rom",
+        "<PAL_ROM>",
+        "--core",
+        "<CORE>"
+      ],
+      "exit_code": 0,
+      "seconds": 20.293,
+      "scope": "isolated real PAL diagnostic; no full campaign acceptance"
+    }
+  ],
+  "corrected_cli_retries": [
+    {
+      "name": "verify_pal_bank0_combat",
+      "exit_code": 0,
+      "reason": "CLI corrected: --rom/--core",
+      "native_hit_frames": {
+        "0x25": 828,
+        "0x27": 821
+      }
+    },
+    {
+      "name": "verify_pal_sewer_scroll",
+      "exit_code": 0,
+      "reason": "CLI corrected: --rom/--core",
+      "result": {
+        "without_items": {
+          "screen_entry_frames": [
+            700,
+            908,
+            1036,
+            1164,
+            1292,
+            1420,
+            1548,
+            1676
+          ],
+          "terminal_bank_frame": 1724
+        },
+        "with_native_prizes": {
+          "screen_entry_frames": [
+            700,
+            908,
+            1036,
+            1164,
+            1292,
+            1420,
+            1548,
+            1677
+          ],
+          "terminal_bank_frame": 1725
+        },
+        "matched_gameplay_frames": 1500,
+        "reward_cues": [
+          1416,
+          1588
+        ],
+        "scope": "eight contiguous screens, native crates and collectibles; no enemies, active rising water or row exit"
+      }
+    },
+    {
+      "name": "verify_pal_airship_stock_art",
+      "stage": "6-1",
+      "exit_code": 0,
+      "reason": "added --blueprint design/blueprints/6-1-airship-exterior.json"
+    }
+  ],
+  "additional_checks": {
+    "art_6_2": {
+      "exit_code": 0,
+      "scope": "11 isolated room art-vs-neutral controller comparisons"
+    },
+    "metro_art_vs_neutral": {
+      "3-1": {
+        "S01": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S02": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S03": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S04": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S05": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S06": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S07": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S08": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "B01": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        }
+      },
+      "3-2": {
+        "S01": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S02": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S03": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S04": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S05": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S06": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S07": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S08": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S09": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "S10": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        },
+        "B01": {
+          "matching_sampled_frames": 300,
+          "first_difference": null,
+          "state720": 4
+        }
+      }
+    },
+    "runtime_route_repeat": {
+      "exit_code": 1,
+      "error": "Normal controller did not traverse Bakery to Cellar: [{'frame': 630, 'step': 0, 'camera': 6}]"
+    },
+    "capture_format": {
+      "pixel_format": 1,
+      "expected_rgb": [
+        255,
+        0,
+        0
+      ],
+      "actual_rgb": [
+        0,
+        0,
+        0
+      ],
+      "matches": false,
+      "scope": "synthetic decoding probe, not gameplay"
+    },
+    "bonus_preservation": {
+      "stock_room_replays": [
+        {
+          "slot": 9,
+          "audible_pcm_frames": 514
+        },
+        {
+          "slot": 10,
+          "audible_pcm_frames": 514
+        }
+      ],
+      "unaltered_expanded_control": [
+        {
+          "room": "red_ball",
+          "stock_slot": 9,
+          "music": 28,
+          "protected_streams": [
+            "blocks",
+            "layout",
+            "objects",
+            "palette",
+            "prizes",
+            "scroll"
+          ],
+          "status": "original bytes preserved; runtime execution not proved"
+        },
+        {
+          "room": "choose_box",
+          "stock_slot": 10,
+          "music": 28,
+          "protected_streams": [
+            "blocks",
+            "layout",
+            "objects",
+            "palette",
+            "prizes",
+            "scroll"
+          ],
+          "status": "original bytes preserved; runtime execution not proved"
+        }
+      ],
+      "existing_diagnostic_geometry_conflicts": {
+        "red_ball": "red_ball: stock resources overwritten: {'layout': {'offset': '0xdf7a', 'modified_bytes': 3}, 'scroll': {'offset': '0xe1ba', 'modified_bytes': 8}}",
+        "choose_box": "choose_box: stock resources overwritten: {'layout': {'offset': '0xdf7a', 'modified_bytes': 3}, 'scroll': {'offset': '0xe1ba', 'modified_bytes': 8}}"
+      },
+      "integration_status": "blocked until original room tables are protected or relocated",
+      "scope": "real PAL direct room boot, not authentic new-campaign bonus entry/exit/rewards"
+    },
+    "dialogue_audio": {
+      "opening_frame": 711,
+      "confirm_frames": [
+        740,
+        790,
+        890,
+        940
+      ],
+      "stage_music_restored": 840,
+      "intro_pcm_difference_frames": 28,
+      "confirmation_pcm_difference_frames": 49,
+      "scope": "real PAL dialogue audio-only hook diagnostic; font and finale not accepted"
+    },
+    "mechanism_audio": {
+      "mechanisms": {
+        "steam_valve": {
+          "cue": 36,
+          "events": [
+            750,
+            814,
+            878,
+            942,
+            1006
+          ],
+          "different_pcm_frames": 300
+        },
+        "moving_platform": {
+          "cue": 50,
+          "events": [
+            711,
+            740,
+            774,
+            804,
+            838,
+            868,
+            902,
+            932,
+            966,
+            996,
+            1030
+          ],
+          "different_pcm_frames": 338
+        },
+        "rising_water": {
+          "cue": 36,
+          "events": [
+            722
+          ],
+          "different_pcm_frames": 328
+        },
+        "conveyor": {
+          "cue": 50,
+          "events": [
+            711
+          ],
+          "different_pcm_frames": 338
+        },
+        "press": {
+          "cue": 45,
+          "events": [
+            750,
+            814,
+            878,
+            942,
+            1006
+          ],
+          "different_pcm_frames": 300
+        },
+        "electric_trap": {
+          "cue": 50,
+          "events": [
+            750,
+            814,
+            878,
+            942,
+            1006
+          ],
+          "different_pcm_frames": 300
+        },
+        "gear": {
+          "cue": 45,
+          "events": [
+            711,
+            740,
+            774,
+            804,
+            838,
+            868,
+            902,
+            932,
+            966,
+            996,
+            1030
+          ],
+          "different_pcm_frames": 338
+        },
+        "magnetic_crane": {
+          "cue": 50,
+          "events": [
+            711,
+            740,
+            774,
+            804,
+            838,
+            868,
+            902,
+            932,
+            966,
+            996,
+            1030
+          ],
+          "different_pcm_frames": 338
+        },
+        "wind_gust": {
+          "cue": 36,
+          "events": [
+            742,
+            806,
+            870,
+            934,
+            998
+          ],
+          "different_pcm_frames": 308
+        }
+      },
+      "count": 9,
+      "music_latch": 3,
+      "scope": "isolated real PAL actor-hook diagnostics, not full campaign replay"
+    }
+  },
+  "independent_controller_attempts": {
+    "pilot-route": {
+      "scope": "diagnostic controller replay; native low-density pilot, not all placements",
+      "no_ram_writes": true,
+      "diagnostic_pits": true,
+      "with_b": false,
+      "events": [
+        {
+          "frame": 686,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            3
+          ],
+          "x": 0,
+          "foot_y": 0,
+          "carry": 0
+        },
+        {
+          "frame": 1088,
+          "state": [
+            4,
+            0,
+            0,
+            1,
+            3
+          ],
+          "x": 126,
+          "foot_y": 102,
+          "carry": 0
+        },
+        {
+          "frame": 1358,
+          "state": [
+            4,
+            0,
+            0,
+            2,
+            3
+          ],
+          "x": 126,
+          "foot_y": 208,
+          "carry": 0
+        },
+        {
+          "frame": 1614,
+          "state": [
+            4,
+            0,
+            0,
+            3,
+            3
+          ],
+          "x": 126,
+          "foot_y": 176,
+          "carry": 0
+        },
+        {
+          "frame": 1657,
+          "state": [
+            4,
+            0,
+            0,
+            3,
+            2
+          ],
+          "x": 126,
+          "foot_y": 227,
+          "carry": 0
+        },
+        {
+          "frame": 1781,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            2
+          ],
+          "x": 126,
+          "foot_y": 233,
+          "carry": 0
+        }
+      ],
+      "completed_bakery_cellar": false
+    },
+    "pilot-route-b": {
+      "scope": "diagnostic controller replay; native low-density pilot, not all placements",
+      "no_ram_writes": true,
+      "diagnostic_pits": true,
+      "with_b": true,
+      "events": [
+        {
+          "frame": 686,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            3
+          ],
+          "x": 0,
+          "foot_y": 0,
+          "carry": 0
+        },
+        {
+          "frame": 1088,
+          "state": [
+            4,
+            0,
+            0,
+            1,
+            3
+          ],
+          "x": 126,
+          "foot_y": 102,
+          "carry": 0
+        },
+        {
+          "frame": 1358,
+          "state": [
+            4,
+            0,
+            0,
+            2,
+            3
+          ],
+          "x": 126,
+          "foot_y": 208,
+          "carry": 0
+        },
+        {
+          "frame": 1614,
+          "state": [
+            4,
+            0,
+            0,
+            3,
+            3
+          ],
+          "x": 126,
+          "foot_y": 176,
+          "carry": 0
+        },
+        {
+          "frame": 1657,
+          "state": [
+            4,
+            0,
+            0,
+            3,
+            2
+          ],
+          "x": 126,
+          "foot_y": 227,
+          "carry": 0
+        },
+        {
+          "frame": 1781,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            2
+          ],
+          "x": 126,
+          "foot_y": 233,
+          "carry": 0
+        },
+        {
+          "frame": 2225,
+          "state": [
+            4,
+            0,
+            0,
+            1,
+            2
+          ],
+          "x": 126,
+          "foot_y": 208,
+          "carry": 0
+        }
+      ],
+      "completed_bakery_cellar": false
+    },
+    "pilot-route-adaptive": {
+      "scope": "diagnostic controller replay; native low-density pilot, not all placements",
+      "no_ram_writes": true,
+      "diagnostic_pits": true,
+      "with_b": false,
+      "events": [
+        {
+          "frame": 686,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            3
+          ],
+          "x": 0,
+          "foot_y": 0,
+          "carry": 0
+        },
+        {
+          "frame": 1100,
+          "state": [
+            4,
+            0,
+            0,
+            1,
+            3
+          ],
+          "x": 126,
+          "foot_y": 188,
+          "carry": 0
+        },
+        {
+          "frame": 1356,
+          "state": [
+            4,
+            0,
+            0,
+            2,
+            3
+          ],
+          "x": 126,
+          "foot_y": 143,
+          "carry": 0
+        },
+        {
+          "frame": 1612,
+          "state": [
+            4,
+            0,
+            0,
+            3,
+            3
+          ],
+          "x": 126,
+          "foot_y": 131,
+          "carry": 0
+        },
+        {
+          "frame": 1868,
+          "state": [
+            4,
+            0,
+            0,
+            4,
+            3
+          ],
+          "x": 126,
+          "foot_y": 121,
+          "carry": 0
+        },
+        {
+          "frame": 2124,
+          "state": [
+            4,
+            0,
+            0,
+            5,
+            3
+          ],
+          "x": 126,
+          "foot_y": 149,
+          "carry": 0
+        },
+        {
+          "frame": 2371,
+          "state": [
+            4,
+            0,
+            0,
+            5,
+            2
+          ],
+          "x": 126,
+          "foot_y": 124,
+          "carry": 0
+        },
+        {
+          "frame": 2380,
+          "state": [
+            4,
+            0,
+            0,
+            6,
+            2
+          ],
+          "x": 126,
+          "foot_y": 106,
+          "carry": 0
+        },
+        {
+          "frame": 2581,
+          "state": [
+            4,
+            0,
+            0,
+            0,
+            2
+          ],
+          "x": 126,
+          "foot_y": 234,
+          "carry": 0
+        }
+      ],
+      "completed_bakery_cellar": false
+    }
+  },
+  "frame_evidence": {
+    "isolated_authored_rooms": 121,
+    "original_frames": 6,
+    "manifest": "FRAME_MANIFEST.json",
+    "commercial_pixels_published": false
+  },
+  "scorecard": [
+    {
+      "stage": "1-1",
+      "title": "Ночная пекарня «Золотой крендель»",
+      "blueprint": "design/blueprints/1-1-bakery.json",
+      "scores": {
+        "graphics_similarity": 5,
+        "art_quality": 5,
+        "location_identity": 6,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 5
+      },
+      "observations": "Тёплая охра, узнаваемые хлеб, мешки, печи и ночное окно. Однако S01/S02/S05/S06 повторяют вертикальные деревянные панели, шкафы и одинаковые навесные рейки; S07 — ряд решёток. S04 лучше отличается красными печами.",
+      "rooms": "S01/S02/S05/S06/S07",
+      "recipe": "pal_bakery_art_v6",
+      "recommendation": "Сохранить медово-кремовую гамму и красный свет S04. В S02 сделать один цельный рабочий стол, S05 — узнаваемые металлические противни с выпечкой, S06 — чан замеса; убрать длинные светлые фоновые рейки из зоны прыжка. Для S03 оставить мешки со ступенями только над реальными #, для S08 — две цельные тележки.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "1-2",
+      "title": "Винный погреб и кладовые",
+      "blueprint": "design/blueprints/1-2-cellar.json",
+      "scores": {
+        "graphics_similarity": 4,
+        "art_quality": 4,
+        "location_identity": 5,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 4
+      },
+      "observations": "Зелёные бутылки, бочки и кирпич отличают погреб. S01/S05/S08 повторяют арки; S02/S04/S06 используют те же печеподобные красные блоки, что пекарня. Композиция почти везде — маленькие предметы высоко на стене и длинная пустая нижняя полоса.",
+      "rooms": "S01/S02/S04/S05/S06/S08",
+      "recipe": "pal_cellar_art_v2",
+      "recommendation": "Заменить красные печеподобные шкафы S02/S04/S06 на цельные бочки, стеллажи и низкие полки. Оставить охру дерева, приглушить красный кирпич, выделить бутылки зелёным акцентом. S04 дать большой ряд винных бочек, S06 — складские полки; не рисовать проходящие насквозь полки как опоры.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "2-1",
+      "title": "Ночные крыши и водостоки",
+      "blueprint": "design/blueprints/2-1-rooftops.json",
+      "scores": {
+        "graphics_similarity": 5,
+        "art_quality": 5,
+        "location_identity": 6,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 5
+      },
+      "observations": "Лучше читается тема: ночное небо, силуэты города, трубы. S01/S03/S05/S06/S08/S09 повторяют вертикальные красные башни, а узкие белые платформы выглядят наклеенными на фасады; силуэты города и доступные крыши недостаточно разделены.",
+      "rooms": "S01/S03/S05/S06/S08/S09",
+      "recipe": "pal_rooftop_art_v2",
+      "recommendation": "Снизить яркость дальнего синего города; сделать доступные крыши непрерывными карнизами с отчётливой светлой гранью. S03 — водосточная труба и безопасный обход, S06 — резервуар, S08 — вентиляционный проход; не копировать тот же красный фасад.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "2-2",
+      "title": "Затопленные коллекторы",
+      "blueprint": "design/blueprints/2-2-sewers.json",
+      "scores": {
+        "graphics_similarity": 4,
+        "art_quality": 4,
+        "location_identity": 6,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 4
+      },
+      "observations": "Синий коллектор узнаваем; есть трубы, арки, решётки, вода. S01/S02/S04/S06/S08/S09 повторяют один большой синий арочный мотив и золотые трубы. Тёмно-синяя вода в диагностике выглядит как декор, активная опасность не показана.",
+      "rooms": "S01/S02/S04/S06/S08/S09",
+      "recipe": "pal_sewer_art_v2",
+      "recommendation": "Заменить часть одинаковых арок насосной S04, узкой сервисной решёткой S06 и выпускным водосбросом S08. Разделить холодную стену и яркую грань проходимых труб; опасной воде дать видимую поверхность и предупреждение только после P0-HZD.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "3-1",
+      "title": "Заброшенная станция метро",
+      "blueprint": "design/blueprints/3-1-metro-station.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 1,
+        "location_identity": 1,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Все девять кадров показывают яркие зелёно-жёлтые ресторанные обои. Небольшие фрагменты окон/посуды висят на них; метро, рельсы и платформа не читаются. Это реальные игровые кадры, а не только проблема названий.",
+      "rooms": "S01–S08/B01",
+      "recipe": "pal_metro_stock_art",
+      "recommendation": "Убрать ресторанный тайл заполнения. Сначала визуально классифицировать настоящие PAL-мотивы станции, затем собрать цельные опоры, свод, край платформы и тёмный путь. S01 — входной вестибюль, S03 — путь с нишей ожидания, S05 — служебный проход, S08 — выход; не заменять комнату перестановкой маленьких штампов.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "3-2",
+      "title": "Подземный экспресс",
+      "blueprint": "design/blueprints/3-2-underground-express.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 1,
+        "location_identity": 1,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Те же ресторанные обои во всех 11 комнатах; отличие от метро сводится к красно-синему полу и маленьким штампам. Нет читаемого корпуса вагона, последовательности окон или ощущения экспресса.",
+      "rooms": "S01–S10/B01",
+      "recipe": "pal_metro_stock_art",
+      "recommendation": "Собрать цельный вагон: непрерывная стена и равномерные окна в S01/S04, соединение вагонов S03/S06, грузовой отсек S08, отдельная арена S10. Дальний движущийся план и электрические опасности добавлять только через проверенный native runtime.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "4-1",
+      "title": "Свалка металлолома",
+      "blueprint": "design/blueprints/4-1-scrapyard.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 2,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Зелёно-оливковые обрывки стен, решёток и предметов с сильными разрывами контуров. S01/S02/S04/S06/S07 читаются как один шумный набор кусков, а не свалка. Белые горизонтальные фрагменты фонового декора похожи на платформы.",
+      "rooms": "S01/S02/S04/S06/S07",
+      "recipe": "pal_scrapyard_stock_art",
+      "recommendation": "Разобрать PATTERNS по реальному виду, а не именам cabin/cog. Собрать S01 — крупную кучу металлолома на земле, S03 — цельную раму крана, S05 — ремонтный навес; остальные комнаты связать цельным низким силуэтом куч. Убрать яркие разорванные белые полки из проходимого фона.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "4-2",
+      "title": "Сборочный конвейер",
+      "blueprint": "design/blueprints/4-2-assembly-line.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 2,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Верхняя оранжевая полоса состоит из повторяющихся фрагментов, нижняя половина почти чёрная. S01–S09 очень похожи. Белые части фона и белый пол имеют сходный акцент; синий фрагмент на S04/S05 воспринимается посторонним. Конвейер/пресс визуально не действуют в art-пробе.",
+      "rooms": "S01–S09",
+      "recipe": "pal_assembly_line_stock_art",
+      "recommendation": "Дать цельную архитектуру цеха с одним уровнем балок и самостоятельным силуэтом прессов; S02 — безопасное обучение конвейеру, S04 — один пресс с площадкой ожидания, S07 — совместная секция. Оранжевый оставить сигнальным, фон сделать серо-стальным. Реальные пресс/лента зависят от P0-ADP.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "5-1",
+      "title": "Испытательный полигон",
+      "blueprint": "design/blueprints/5-1-test-range.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 2,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Яркая синяя заливка и тот же словарь обрывков, что на свалке. S01/S02/S04/S06/S08 почти одинаковы по архитектуре. У больших синих панелей нет читаемых приборов и функционального центра.",
+      "rooms": "S01/S02/S04/S06/S08",
+      "recipe": "pal_test_range_stock_art",
+      "recommendation": "Сформировать цельные стенды и кабельные каналы; S01 — отключённый стенд, S03 — первый электростенд с безопасной нишей, S06 — чередование двух испытаний, S09 — арена Робокота с ящиками. Уменьшить насыщенную синюю площадь и сохранить жёлтый только для предупреждений.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "5-2",
+      "title": "Главная часовая башня",
+      "blueprint": "design/blueprints/5-2-clock-tower.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 1,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Оливковая перестановка промышленных штампов. На S01/S02/S04/S06 не видно циферблата, стрелок или узнаваемого часового механизма; синие обрывки не складываются в окна башни. На всех кадрах есть доступный низкий пол.",
+      "rooms": "S01/S02/S03/S04/S06/S08",
+      "recipe": "pal_clock_tower_stock_art",
+      "recommendation": "Собрать один крупный циферблат и цельные круглые шестерни; S03/S06 — маятник с видимой дугой и площадкой ожидания, S08 — обзор высоты. Золото/бронза — акценты на тёмном камне, а не сплошной оливковый шум. Вертикальный подъём вводить после проверки камеры, не выдавать перестановку платформ за подъём.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "6-1",
+      "title": "Внешняя обшивка дирижабля",
+      "blueprint": "design/blueprints/6-1-airship-exterior.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 1,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Оранжевая вариация свалки: повторяющиеся фрагменты почти на всём маршруте, большой чёрный верх. В S01–S09 нет цельного корпуса дирижабля, облаков, подвески или пропеллера.",
+      "rooms": "S01–S09",
+      "recipe": "pal_airship_stock_art",
+      "recommendation": "S01 — цельный борт с тросами и небом; S03 — внешняя гондола; S06 — узнаваемый пропеллер и безопасная площадка перед порывом; S09 — шлюз внутрь. Убрать стеновые штампы свалки, использовать холодное небо, тёплый корпус и отдельную светлую грань палубы.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    },
+    {
+      "stage": "6-2",
+      "title": "Капитанский мостик и реактор",
+      "blueprint": "design/blueprints/6-2-bridge-reactor.json",
+      "scores": {
+        "graphics_similarity": 1,
+        "art_quality": 2,
+        "location_identity": 1,
+        "animations": "NOT VERIFIED",
+        "enemy_variety": "NOT VERIFIED",
+        "physics_controls": "NOT VERIFIED",
+        "game_design": "NOT VERIFIED",
+        "difficulty": "NOT VERIFIED",
+        "bosses": "NOT VERIFIED",
+        "music_sound": "NOT VERIFIED",
+        "stability": "NOT VERIFIED",
+        "atmosphere": 1
+      },
+      "observations": "Та же формула стен, окрашенная в красный; повторение S01/S02/S04/S06/S09/S10. Финальный мостик и арена Толстопуза не различимы по статичному кадру; сами боссы в этой пробе отсутствуют.",
+      "rooms": "S01/S02/S04/S06/S09/S10",
+      "recipe": "pal_airship_stock_art",
+      "recommendation": "S01 — кабина со стёклами и приборами; S04 — моторный отсек с цельными трубами; S07 — мостик; S10 — свободная арена с отдельным силуэтом двери и местом для уклонения. Красный ограничить тревожными огнями; снизить плотность штампов вокруг героя и снарядов.",
+      "scope": "Scores apply only to inspected isolated real PAL art frames; integrated gameplay remains NOT VERIFIED"
+    }
+  ],
+  "limitations": [
+    "No successful current integrated active Bakery→Cellar clear",
+    "Hazard binding blocks non-diagnostic campaign build",
+    "No full all-12 campaign clear",
+    "Custom boss rendering/native hit/kill/exit not accepted",
+    "No Android physical device or emulator run",
+    "Nonzero PCM is not a perceptual audio-distortion test",
+    "Still art frames cannot prove all animations or input lag",
+    "Isolated art scores do not rate production campaign gameplay"
+  ]
+}
