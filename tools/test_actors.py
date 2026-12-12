@@ -48,6 +48,39 @@ class ActorRuntimeTest(unittest.TestCase):
                 self.assertTrue(all(b-a>=12 for a,b in zip(events,events[1:])), name)
                 self.assertEqual(ram[0x0750],0)
 
+    def test_boss_initial_position_uses_current_screen_row(self):
+        boss = {"boss": "mole", "hp": 5, "row": 1, "cell": [8, 12],
+                "phases": [{"attack": "emerge", "duration": 40,
+                            "vulnerable": 20, "telegraph": 10}]}
+        sim = sim_actors.Harness(sim_actors.config([], boss), screen_row=1)
+        # S_ROW is initially zero even though the newly entered arena is row 1.
+        state = sim.frame()
+        self.assertEqual(state["row"], 1)
+        self.assertEqual((state["boss_base_x"], state["boss_base_y"]), (136, 200))
+
+    def test_platform_carry_only_when_actually_riding(self):
+        for name, params, axis in (("moving_platform", [0, 1, 31], "force_x"),
+                                   ("moving_platform", [1, 1, 31], "force_y"),
+                                   ("magnetic_crane", [1, 31], "force_y")):
+            with self.subTest(mechanism=name, params=params):
+                moving = sim_actors.Harness(sim_actors.config([
+                    sim_actors.mechanism(name, params, cell=(8, 12))]))
+                far = sim_actors.Harness(sim_actors.config([
+                    sim_actors.mechanism(name, params, cell=(8, 12))]))
+                carried = set()
+                for _ in range(70):
+                    # Use the last frame's platform height as rider contact.
+                    snapshot = moving.state()
+                    sdict = dict(zip(sim_actors.ACT, snapshot))
+                    surface = next((r for r in sdict["rects"] if r[2] == 2), None)
+                    y = surface[1] if surface else 200
+                    state = moving.frame(player_x=144, player_y=y)
+                    carried.add(state[axis])
+                    outside = far.frame(player_x=24, player_y=y)
+                    self.assertEqual(outside["force_x"], 0)
+                    self.assertEqual(outside["force_y"], 0)
+                self.assertTrue(any(value for value in carried), (name, carried))
+
     def test_boss_fights(self):
         for boss, name, hp in (("mole", "mole", 5), ("mepps", "mepps", 5),
                                ("robo_cat", "robo_cat", 7), ("fat_cat", "fat_cat", 8)):
