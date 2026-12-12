@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "stage": "5-2",
+  "kind": "stage_local_vertical_routing_proposal",
+  "status": "pending_nes_runtime_camera_and_dispatcher_proof",
+  "description": "Clock tower rises from the lower drive to the mooring deck. This is intentionally separate from the current horizontal-only native route manifest.",
+  "grid": {"width": 8, "height": 8},
+  "segments": [
+    {
+      "name": "lower_clockwork",
+      "screens": [
+        {"id":"S01","x":3,"y":7},
+        {"id":"S02","x":3,"y":6},
+        {"id":"S03","x":3,"y":5},
+        {"id":"S04","x":3,"y":4},
+        {"id":"S05","x":3,"y":3}
+      ]
+    },
+    {
+      "name": "upper_clockwork",
+      "screens": [
+        {"id":"S06","x":3,"y":7},
+        {"id":"S07","x":3,"y":6},
+        {"id":"S08","x":3,"y":5},
+        {"id":"S09","x":3,"y":4}
+      ]
+    },
+    {
+      "name": "dial_secret",
+      "screens": [{"id":"B01","x":3,"y":7}]
+    }
+  ],
+  "requested_transitions": [
+    {"from":"S05","to":"S06","kind":"inter_segment_upper_exit","requires":"native dispatcher with safe spawn and preserved inventory"},
+    {"from":"S08","to":"B01","kind":"optional_door","requires":"stock room entry"},
+    {"from":"B01","to":"S08","kind":"return_door","requires":"stock room return"}
+  ],
+  "request_to_runtime": [
+    "Prove scroll-up direction/control byte for exact PAL stage config before replacing horizontal S01-S09 links.",
+    "Confirm camera start coordinates and top-entry respawn positions; no offscreen blind jumps.",
+    "Confirm original hero jump/regrip limits and one-way-platform collision during upward camera motion.",
+    "Approve a dispatcher boundary between S05 and S06; no art-branch PRG, CHR, WRAM or mapper reservations.",
+    "If continuous upward scrolling is unsupported, use existing safe doorway/sublevel transition with explicit landing at each segment."
+  ]
+}
