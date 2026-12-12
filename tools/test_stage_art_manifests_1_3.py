@@ -24,6 +24,13 @@ class TestArtManifestContract(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "solid mismatch"):
             m.validate_compiled(source, bp, cart, pages, stage="3-1")
 
+    def test_rejects_false_solid_background(self):
+        source = bytes(16 + 8*16384 + 32*4096)
+        bp = {"screens": [{"id": "S01", "rows": ["."*16]*15}]}
+        pages = {"S01": bytes([0xD3] + [0x93]*239)}
+        with self.assertRaisesRegex(ValueError, "false collision surface"):
+            m.validate_compiled(source, bp, source, pages, stage="3-1")
+
     def test_rejects_item_definition_mutation(self):
         source = bytes(16 + 8*16384 + 32*4096)
         cart = bytearray(source)
