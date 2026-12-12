@@ -84,9 +84,12 @@ func run() -> void:
 		passed = replay_stage(g,routes[i][0],routes[i][1],secret_stage)
 		if i == secret_stage:
 			break
+	var replay_robot = "--robot-prefix" in OS.get_cmdline_user_args()
+	if passed and replay_robot and secret_stage < 0:
+		passed = replay_stage(g,"res://tests/pixel_test_range_prefix_inputs.json",9,-1,true)
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
-	if passed and secret_stage < 0:
+	if passed and secret_stage < 0 and not replay_robot:
 		print("Reached stage ", g.stage_index+1, " through keyboard gameplay, spawn=",g.pos)
 	quit(0 if passed else 1)
 
@@ -107,7 +110,7 @@ func verify_secret(g, stage_index: int) -> bool:
 		push_error("Could not return from secret room")
 	return returned
 
-func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int) -> bool:
+func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int, boss_prefix: bool = false) -> bool:
 	var replay_fixture = JSON.parse_string(FileAccess.get_file_as_string(route_path))
 	if not replay_fixture is Dictionary:
 		push_error("Could not read stage replay " + route_path)
@@ -152,5 +155,8 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 					return true
 				push_error("Unexpected route or story transition from stage %s" % (stage_index+1))
 				return false
+	if boss_prefix and g.boss.get("active",false) and int(g.boss.get("hp",-1)) == int(replay_fixture.boss_hp):
+		print("Test Range combat prefix verified, boss HP=",g.boss.hp," player HP=",g.hp," lives=",g.lives)
+		return true
 	push_error("Keyboard route did not reach exit at frame %s, x=%s" % [frame,g.pos.x])
 	return false
