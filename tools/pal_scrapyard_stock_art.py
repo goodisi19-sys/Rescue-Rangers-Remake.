@@ -27,8 +27,9 @@ NEUTRAL = 0x93
 SOLID_TOP = 0xD3
 SOLID_BASE = 0xD8
 ONE_WAY = 0xC0
-# IDs 40..9F are passable decor in the verified stage-1 PAL diagnostic
-# collision setup. These IDs MUST be re-audited for the release stage config.
+# IDs 40..9F are candidates for the first-stage PAL diagnostic.
+# Neither their global collision classification nor release-stage bank access
+# is established; verify each stage under its actual gameplay configuration.
 DECOR = frozenset(range(0x40, 0xA0)) - {NEUTRAL}
 
 # Patterns are *only* original metatile indices, never extracted art.  Each
@@ -81,6 +82,18 @@ def _paint_backdrop(grid, rows, style, ordinal):
                              0x51 if (y+x) % 4 else 0x5D)
                 else:
                     value = (0x56 if (x+y) % 4 else 0x58)
+            elif style == 'factory':
+                # The stock first-stage test has no verified factory-wall
+                # collision class below the player's jump corridor.
+                # Keep the lower eight cells visually open and non-solid.
+                if y >= 8:
+                    value = EMPTY
+                elif y < 2:
+                    value = 0x9F
+                elif x % 4 == 0:
+                    value = 0x50 if y % 2 else 0x68
+                else:
+                    value = 0x51 if (x+y)%3 else 0x5B
             elif style == 'cache':
                 value = 0x9F if y < 3 else (0x50 if x % 5 == 0 else 0x51)
             else:
@@ -95,30 +108,30 @@ def _paint_backdrop(grid, rows, style, ordinal):
                 else:
                     value = 0x51 if (x+y) % 6 else 0x56
             # Narrow riveted bands break up repeated flat background rectangles.
-            if y in (5, 9) and (x + ordinal) % 4 == 0:
+            if y in (5, 9) and (x + ordinal) % 4 == 0 and not (style == 'factory' and y >= 8):
                 value = 0x5A if style in ('workshop', 'cache') else 0x5C
             grid[16*y+x] = value
 
 
-def _stamp(grid, rows, motif, sx, sy):
+def _stamp(grid, rows, motif, sx, sy, stop_y=13):
     pattern = PATTERNS[motif]
     for dy, line in enumerate(pattern):
         for dx, value in enumerate(line):
             x, y = sx+dx, sy+dy
-            if 0 <= x < 16 and 0 <= y < 13 and rows[y][x] == '.':
+            if 0 <= x < 16 and 0 <= y < stop_y and rows[y][x] == '.':
                 grid[y*16+x] = value
 
 
-def compile_art(source, blueprint):
-    """Produce 4-1 PAL pages and a *read-only* original-tiles manifest.
+def compile_stock_stage(source, blueprint, stage, scene_map, palette):
+    """Produce stage-local PAL pages and a *read-only* original-tiles manifest.
 
     Returned cartridge differs in 16 palette bytes only; no CHR/bank writes.
     Caller may install each page into the stock room *in RAM* for diagnosis.
     """
     if sha256(source).hexdigest() != SOURCE_SHA:
         raise ValueError('Expected exact Europe PAL source ROM')
-    if blueprint.get('stage') != '4-1':
-        raise ValueError('Expected scrapyard 4-1 blueprint')
+    if blueprint.get('stage') != stage:
+        raise ValueError('Unexpected stage blueprint: '+str(blueprint.get('stage')))
     from validate_blueprints import validate
     validate(blueprint)
     pages = {}
@@ -126,13 +139,13 @@ def compile_art(source, blueprint):
     marked = set('PXbe*DC!')
     for ordinal, screen in enumerate(blueprint['screens']):
         name, rows = screen['id'], screen['rows']
-        if name not in ROOMS:
+        if name not in scene_map:
             raise ValueError('Missing authored room: ' + name)
-        style, props = ROOMS[name]
+        style, props = scene_map[name]
         grid = [EMPTY] * (16 * 15)
         _paint_backdrop(grid, rows, style, ordinal)
         for motif, x, y in props:
-            _stamp(grid, rows, motif, x, y)
+            _stamp(grid, rows, motif, x, y, stop_y=8 if style == 'factory' else 13)
         # Reserve sufficiently empty space behind gameplay entities and signs.
         for y, row in enumerate(rows):
             for x, ch in enumerate(row):
@@ -158,11 +171,11 @@ def compile_art(source, blueprint):
                     raise AssertionError(f'{name} non-solid became opaque collision')
         pages[name] = bytes(grid)
         counts[name] = sum(v not in (EMPTY, NEUTRAL, 0x51, 0x56, 0x9F) for v in grid)
-    if set(pages) != set(ROOMS):
+    if set(pages) != set(scene_map):
         raise AssertionError('Scene list does not match blueprint screen IDs')
     original_ids = set().union(*(set(page) for page in pages.values()))
     cartridge = bytearray(source)
-    cartridge[STOCK_PALETTE_DEST:STOCK_PALETTE_DEST+16] = PALETTE
+    cartridge[STOCK_PALETTE_DEST:STOCK_PALETTE_DEST+16] = palette
     return bytes(cartridge), pages, {
         'original_background_chr_page': SOURCE_CHR_PAGE,
         'original_block_table_rom_offset': BLOCK_TABLE,
@@ -175,6 +188,11 @@ def compile_art(source, blueprint):
         'screens': {name: {'decorative_cells': count} for name,count in counts.items()},
         'scope': 'isolated PAL-room art diagnostic, not native campaign installation',
     }
+
+
+def compile_art(source, blueprint):
+    """4-1 scrapyard profile: 10 visual scenes on original stage-1 tiles."""
+    return compile_stock_stage(source, blueprint, '4-1', ROOMS, PALETTE)
 
 
 def make_room(source, blueprint, name, art=True, compiled=None):
