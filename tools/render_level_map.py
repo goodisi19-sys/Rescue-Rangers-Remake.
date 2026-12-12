@@ -21,10 +21,9 @@ def load_chr(path):
         tiles.append(t)
     return tiles
 
-def main():
-    ap=argparse.ArgumentParser(); ap.add_argument('--blueprint',required=True); ap.add_argument('--chr',required=True); ap.add_argument('--palette',required=True); ap.add_argument('--metatiles',required=True); ap.add_argument('--out',required=True); a=ap.parse_args()
-    bp=json.loads(Path(a.blueprint).read_text()); pal=json.loads(Path(a.palette).read_text())['colors']; colors=[rgb(c) for c in pal]
-    tiles=load_chr(a.chr); meta=json.loads(Path(a.metatiles).read_text())['metatiles']; names=list(meta)
+def render(blueprint_path, chr_path, palette_path, metatiles_path, out_path):
+    bp=json.loads(Path(blueprint_path).read_text()); pal=json.loads(Path(palette_path).read_text())['colors']; colors=[rgb(c) for c in pal]
+    tiles=load_chr(chr_path); meta=json.loads(Path(metatiles_path).read_text())['metatiles']; names=list(meta)
     screens=bp['screens']; cell=16; sw,sh=16*cell,15*cell; canvas=Image.new('RGB',(sw*len(screens),sh),colors[0]); d=ImageDraw.Draw(canvas)
     for si,screen in enumerate(screens):
         ox=si*sw; role=screen.get('role','section')
@@ -67,6 +66,11 @@ def main():
             px=ox+((j*5+2)%14)*cell; py=((j*3+1)%7)*cell
             canvas.paste(tile,(px,py))
         d.text((ox+4,4),f"{screen['id']}  {screen['name']}",fill=colors[11])
-    out=Path(a.out); out.parent.mkdir(parents=True,exist_ok=True); canvas.save(out)
+    out=Path(out_path); out.parent.mkdir(parents=True,exist_ok=True); canvas.save(out)
     print(f'wrote {out} ({canvas.width}x{canvas.height})')
+    return canvas
+
+def main():
+    ap=argparse.ArgumentParser(); ap.add_argument('--blueprint',required=True); ap.add_argument('--chr',required=True); ap.add_argument('--palette',required=True); ap.add_argument('--metatiles',required=True); ap.add_argument('--out',required=True); a=ap.parse_args()
+    render(a.blueprint,a.chr,a.palette,a.metatiles,a.out)
 if __name__=='__main__': main()

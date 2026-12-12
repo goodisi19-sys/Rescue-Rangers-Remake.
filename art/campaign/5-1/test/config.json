@@ -1,0 +1,8 @@
+{
+  "stage": "5-1",
+  "title": "Полигон",
+  "source_config_offset": "0xbc4f",
+  "preserve_native_config": true,
+  "collision_source": "design/stock_campaign/plan.json",
+  "preview_only": true
+}

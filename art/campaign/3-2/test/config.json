@@ -1,0 +1,8 @@
+{
+  "stage": "3-2",
+  "title": "Экспресс",
+  "source_config_offset": "0xbaa6",
+  "preserve_native_config": true,
+  "collision_source": "design/stock_campaign/plan.json",
+  "preview_only": true
+}

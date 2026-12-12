@@ -1,0 +1,8 @@
+{
+  "stage": "6-2",
+  "title": "Командный отсек",
+  "source_config_offset": "0xbc1d",
+  "preserve_native_config": true,
+  "collision_source": "design/stock_campaign/plan.json",
+  "preview_only": true
+}

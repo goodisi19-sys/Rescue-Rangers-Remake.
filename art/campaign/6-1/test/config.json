@@ -1,0 +1,8 @@
+{
+  "stage": "6-1",
+  "title": "Дирижабль",
+  "source_config_offset": "0xbbb9",
+  "preserve_native_config": true,
+  "collision_source": "design/stock_campaign/plan.json",
+  "preview_only": true
+}

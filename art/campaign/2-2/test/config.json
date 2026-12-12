@@ -1,0 +1,8 @@
+{
+  "stage": "2-2",
+  "title": "Коллекторы",
+  "source_config_offset": "0xba42",
+  "preserve_native_config": true,
+  "collision_source": "design/stock_campaign/plan.json",
+  "preview_only": true
+}
