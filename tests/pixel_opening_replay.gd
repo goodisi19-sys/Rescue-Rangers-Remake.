@@ -42,6 +42,23 @@ func advance_dialogue(g) -> bool:
 		g._physics_process(1.0/60.0)
 	return false
 
+# The added between-stage arcade round can be skipped using its regular
+# UP control. No position, HP, lives or clocks are assigned by this replay.
+func finish_bonus_round(g) -> bool:
+	if not g.bonus_round.active:
+		return true
+	set_keys([])
+	g._physics_process(1.0/60.0)
+	set_keys([KEY_UP])
+	g._physics_process(1.0/60.0)
+	set_keys([])
+	for _i in range(120):
+		if not g.bonus_round.active:
+			return true
+		g._physics_process(1.0/60.0)
+	push_error("Bonus round did not return to gameplay")
+	return false
+
 func start_game():
 	var g = GAME.instantiate()
 	g.save_path = SAVE_PATH
@@ -162,7 +179,7 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 					if stage_index == 11:
 						return g.finished and int(g.boss.get("hp",-1))==0
 					if g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
-						return true
+						return finish_bonus_round(g)
 				push_error("Unexpected route or story transition from stage %s" % (stage_index+1))
 				return false
 	push_error("Keyboard route did not reach exit at frame %s, x=%s" % [frame,g.pos.x])

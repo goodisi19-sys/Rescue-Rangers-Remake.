@@ -10,6 +10,10 @@ const STAGE_ART_PATHS = ["res://pixel/art/deluxe_1-1.svg","res://pixel/art/cella
 var stage_art: Texture2D
 var loaded_art_stage = -1
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
+const Rewards = preload("res://pixel/reward_rules.gd")
+const BonusRound = preload("res://pixel/bonus_round.gd")
+const REWARD_ART = preload("res://pixel/art/rewards.svg")
+const MONTY_ART = preload("res://pixel/art/monty.svg")
 const ENEMY_ART = preload("res://pixel/art/enemy_deluxe.svg")
 const BOSS_ART = preload("res://pixel/art/boss_deluxe.svg")
 const ACTOR_FRAMES = 6
@@ -42,6 +46,19 @@ var pits: Array[Rect2] = []
 var crates: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var bonuses: Array[Vector2] = []
+var reward_items: Dictionary = {}
+var monty_pos = Vector2.INF
+var collected_rewards: Dictionary = {}
+var reward_stage = -1
+var rr_count = 0
+var badges = 0
+var max_hp = 3
+var saved_badges = 0
+var saved_hp = 3
+var reward_summary: Dictionary = {}
+var reward_summary_time = 0.0
+var bonus_round = BonusRound.new()
+var pending_bonus_round = false
 var doors: Array[Dictionary] = []
 var checkpoints: Array[Vector2] = []
 var exits: Array[Vector2] = []
@@ -119,6 +136,8 @@ func read_progress() -> void:
 		saved_stage = clampi(int(cfg.get_value("campaign","stage",0)),0,11)
 		saved_score = maxi(0,int(cfg.get_value("campaign","score",0)))
 		saved_lives = clampi(int(cfg.get_value("campaign","lives",3)),1,9)
+		saved_badges = clampi(int(cfg.get_value("campaign","badges",0)),0,12)
+		saved_hp = clampi(int(cfg.get_value("campaign","hp",3)),1,Rewards.max_health(saved_badges))
 		dale = bool(cfg.get_value("campaign","dale",false))
 		has_save = true
 
@@ -128,11 +147,15 @@ func save_progress() -> void:
 	cfg.set_value("campaign","score",score)
 	cfg.set_value("campaign","lives",lives)
 	cfg.set_value("campaign","dale",dale)
+	cfg.set_value("campaign","badges",badges)
+	cfg.set_value("campaign","hp",hp)
 	cfg.save(save_path)
 	has_save = true
 	saved_stage = stage_index
 	saved_score = score
 	saved_lives = lives
+	saved_badges = badges
+	saved_hp = hp
 
 func start_campaign(resume: bool) -> void:
 	menu = false
@@ -141,7 +164,14 @@ func start_campaign(resume: bool) -> void:
 	dialogue_lines.clear()
 	score = saved_score if resume and has_save else 0
 	lives = saved_lives if resume and has_save else 3
-	hp = 3
+	badges = saved_badges if resume and has_save else 0
+	max_hp = Rewards.max_health(badges)
+	hp = saved_hp if resume and has_save else max_hp
+	reward_stage = -1
+	reward_summary.clear()
+	reward_summary_time = 0.0
+	bonus_round.active = false
+	pending_bonus_round = false
 	main_snapshot.clear()
 	load_stage(saved_stage if resume and has_save else 0)
 	save_progress()
@@ -155,7 +185,12 @@ func art_offset(index: int) -> int:
 	return result
 
 func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
+	bonus_round.active = false
 	stage_index = clampi(index,0,11)
+	if reward_stage != stage_index:
+		reward_stage = stage_index
+		rr_count = 0
+		collected_rewards.clear()
 	if loaded_art_stage != stage_index or stage_art == null:
 		stage_art = CELLAR_ART if stage_index == 1 else load(STAGE_ART_PATHS[stage_index]) as Texture2D
 		loaded_art_stage = stage_index
@@ -173,6 +208,8 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	crates = []
 	enemies = []
 	bonuses = []
+	reward_items.clear()
+	monty_pos = Vector2.INF
 	doors = []
 	checkpoints = []
 	exits = []
@@ -201,6 +238,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 		var offset = rooms.size() * 256
 		rooms.append({"screen":screen,"art":base+i,"offset":offset,"original_index":i})
 		var rows: Array = screen["rows"]
+		var reward_plan = Rewards.room(str(level["stage"]),str(screen["id"]))
 		for y in range(rows.size()):
 			var row = str(rows[y])
 			for x in range(row.length()):
@@ -212,15 +250,23 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 					"=": ledges.append(Rect2(tile,Vector2(16,6)))
 					"~": pits.append(Rect2(tile,Vector2(16,16)))
 					"P": spawn = foot
-					"b": crates.append({"p":foot-Vector2(0,7),"v":Vector2.ZERO,"thrown":false})
+					"b":
+						var hidden = str(reward_plan["crates"].get("%d:%d"%[x,y],""))
+						var rid = "crate:%s:%d:%d"%[screen["id"],x,y]
+						crates.append({"p":foot-Vector2(0,7),"v":Vector2.ZERO,"thrown":false,"reward":hidden,"reward_id":rid})
 					"e": enemies.append({"p":foot,"home":foot,"dir":-1,"kind":(stage_index+x+y)%4,"phase":float(x)*0.43,"fire":1.0+float(x%3)*0.4,"warning":false})
-					"*": bonuses.append(tile+Vector2(8,8))
 					"C": checkpoints.append(foot)
 					"D":
 						doors.append({"p":foot,"room":str(screen["id"])})
 						if is_bonus:
 							spawn = foot + Vector2(15,0)
 					"X": exits.append(foot)
+		for item in reward_plan["items"]:
+			var item_pos = Vector2(offset+int(item[0])*16+8,int(item[1])*16+8)
+			spawn_reward(item_pos,str(item[2]),"item:%s:%d:%d"%[screen["id"],item[0],item[1]])
+	if optional_id=="B01" and Rewards.MONTY.has(str(level["stage"])):
+		var coords = Rewards.MONTY[str(level["stage"])]
+		monty_pos = Vector2(coords[0],coords[1])
 	world_width = float(maxi(1,rooms.size())*256)
 	for e in enemies:
 		var p: Vector2 = e["p"]
@@ -447,7 +493,7 @@ func damage(fall: bool = false) -> void:
 	immunity = 1.25
 	if hp <= 0:
 		lives -= 1
-		hp = 3
+		hp = max_hp
 		fall = true
 		if lives <= 0:
 			reset_requested = true
@@ -474,7 +520,11 @@ func use_crate(up: bool) -> void:
 		return
 	for i in range(crates.size()):
 		if not bool(crates[i]["thrown"]) and pos.distance_to(Vector2(crates[i]["p"])+Vector2(0,7)) < 30:
+			var picked: Dictionary = crates[i]
 			crates.remove_at(i)
+			var reward_kind = str(picked.get("reward",""))
+			if not reward_kind.is_empty():
+				spawn_reward(Vector2(picked["p"])-Vector2(0,2),reward_kind,str(picked.get("reward_id","")))
 			carrying = true
 			return
 
@@ -716,6 +766,7 @@ func enter_door() -> void:
 			enemies.assign(s["enemies"])
 			crates.assign(s["crates"])
 			bonuses.assign(s["bonuses"])
+			reward_items = s.get("reward_items",{}).duplicate(true)
 			checkpoint = s["checkpoint"]
 			used_checkpoints = s.get("used_checkpoints",{})
 			boss = s["boss"]
@@ -726,12 +777,13 @@ func enter_door() -> void:
 			return
 		for link in level["links"]:
 			if str(link["from"])==str(d["room"]) and str(link["type"])=="optional":
-				main_snapshot = {"used_checkpoints":used_checkpoints.duplicate(),"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
+				main_snapshot = {"used_checkpoints":used_checkpoints.duplicate(),"pos":pos,"enemies":enemies.duplicate(true),"crates":crates.duplicate(true),"bonuses":bonuses.duplicate(),"reward_items":reward_items.duplicate(true),"checkpoint":checkpoint,"boss":boss.duplicate(true),"elapsed":elapsed,"carrying":carrying}
 				load_stage(stage_index,str(link["to"]))
 				show_message("Секретная комната")
 				return
 
 func next_stage() -> void:
+	pending_bonus_round = stage_index<11
 	if EXIT_DIALOGUE.has(stage_index):
 		begin_dialogue(str(EXIT_DIALOGUE[stage_index]),true)
 	else:
@@ -761,28 +813,96 @@ func advance_dialogue() -> void:
 			advance_stage()
 
 func advance_stage() -> void:
+	finish_rewards()
 	if stage_index==11:
 		finished = true
 		score += 1000
 		return
-	hp = mini(3,hp+1)
+	hp = mini(max_hp,hp+1)
 	main_snapshot.clear()
 	load_stage(stage_index+1)
 	save_progress()
 	show_message(str(level["title"]))
+	if pending_bonus_round:
+		pending_bonus_round = false
+		bonus_round.begin()
+		fingers.clear()
+
+func spawn_reward(p: Vector2, kind: String, id: String) -> void:
+	if kind not in Rewards.ITEMS or id.is_empty() or collected_rewards.has(id):
+		return
+	if reward_items.has(p):
+		for dx in [4.0,-4.0,8.0,-8.0,12.0,-12.0]:
+			var q = p+Vector2(dx,0)
+			if not reward_items.has(q):
+				p = q
+				break
+		if reward_items.has(p):
+			return
+	reward_items[p] = {"kind":kind,"id":id}
+	bonuses.append(p)
+
+
+func collect_reward(p: Vector2) -> void:
+	var record: Dictionary = reward_items.get(p,{})
+	if record.is_empty():
+		bonuses.erase(p)
+		return
+	reward_items.erase(p)
+	bonuses.erase(p)
+	var rid = str(record["id"])
+	if collected_rewards.has(rid):
+		return
+	collected_rewards[rid] = true
+	var kind = str(record["kind"])
+	if Rewards.VALUE.has(kind):
+		var value = int(Rewards.VALUE[kind])
+		rr_count += value
+		score += 50*value
+		if value>1:
+			show_message("R/R +%d"%value)
+	elif kind=="acorn":
+		hp = mini(max_hp,hp+1)
+		show_message("Орешек: +1 сердце")
+	elif kind=="star":
+		lives = mini(9,lives+1)
+		show_message("1-UP!")
+
+
+func finish_rewards() -> void:
+	var awarded = Rewards.badge_earned(rr_count)
+	var previous_max = max_hp
+	if awarded:
+		badges = mini(12,badges+1)
+		max_hp = Rewards.max_health(badges)
+		hp = mini(max_hp,hp+max_hp-previous_max)
+	reward_summary = {"rr":rr_count,"badge":awarded,"badges":badges,"max_hp":max_hp}
+	reward_summary_time = 4.0
+	rr_count = 0
+
+
+func meet_monty() -> void:
+	if monty_pos==Vector2.INF or hp>=max_hp or collected_rewards.has("monty:B01"):
+		return
+	if pos.distance_to(monty_pos)>28:
+		return
+	collected_rewards["monty:B01"] = true
+	hp = max_hp
+	show_message("Рокфор: угощайся сыром! Здоровье восстановлено.")
+
 
 func tick_markers(up_edge: bool) -> bool:
+	meet_monty()
 	for i in range(bonuses.size()-1,-1,-1):
 		if body(pos).grow(4).has_point(bonuses[i]):
-			score += 50
-			bonuses.remove_at(i)
+			collect_reward(bonuses[i])
 	for p in checkpoints:
 		if grounded and pos.distance_to(p)<18 and checkpoint.distance_to(p)>3:
 			checkpoint = p
 			checkpoint_flash = 1.0
 			if not used_checkpoints.has(p):
 				used_checkpoints[p] = true
-				hp = mini(3,hp+1)
+				hp = mini(max_hp,hp+1)
 			show_message("Контрольная точка")
 	if up_edge:
 		var old_bonus = bonus_id
@@ -843,6 +963,9 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	if menu or editing or finished or pause_in_game:
 		return
+	if bonus_round.active:
+		tick_bonus_round(dt,controls)
+		return
 	if not dialogue_lines.is_empty():
 		var pressed_now = bool(controls[2]) or bool(controls[3]) or bool(controls[4])
 		if pressed_now and not dialogue_pressed:
@@ -850,6 +973,7 @@ func tick(dt: float, controls: Array) -> void:
 		dialogue_pressed = pressed_now
 		return
 	elapsed += dt
+	reward_summary_time = maxf(0,reward_summary_time-dt)
 	immunity = maxf(0,immunity-dt)
 	checkpoint_flash = maxf(0,checkpoint_flash-dt)
 	message_time = maxf(0,message_time-dt)
@@ -907,6 +1031,22 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
 
+func tick_bonus_round(dt: float, controls: Array) -> void:
+	var prize = bonus_round.step(dt,controls)
+	if prize.is_empty():
+		return
+	match prize:
+		"one": lives = mini(9,lives+1)
+		"two": lives = mini(9,lives+2)
+		"heart": hp = mini(max_hp,hp+1)
+	# Award only once after the result screen; save the completed next-stage entry.
+	save_progress()
+	fingers.clear()
+	prev_action = bool(controls[3])
+	prev_up = bool(controls[4])
+	reward_summary_time = 0.0
+
+
 func desired_music_cue() -> int:
 	if not app_focused or pause_in_game or editing:
 		return -1
@@ -914,7 +1054,7 @@ func desired_music_cue() -> int:
 		return 0x1a
 	if menu:
 		return 1
-	if not bonus_id.is_empty():
+	if bonus_round.active or not bonus_id.is_empty():
 		return 0x1c
 	if not boss.is_empty():
 		if int(boss["hp"])<=0:
@@ -1356,8 +1496,72 @@ func draw_player() -> void:
 func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
 
+func draw_bonus_round() -> void:
+	# Pixel-art fairground presentation, not a menu overlay on the next map.
+	px(Rect2(0,0,960,540),"#232239")
+	px(Rect2(104,72,752,335),"#4c354b")
+	px(Rect2(114,82,732,312),"#6c4550")
+	for x in range(126,840,48):
+		px(Rect2(x,90,12,298),"#593749")
+		px(Rect2(x+12,90,3,298),"#835058")
+	px(Rect2(104,72,752,9),"#e0ad65")
+	px(Rect2(104,BonusRound.FLOOR_Y,752,28),"#b87545")
+	px(Rect2(104,BonusRound.FLOOR_Y+28,752,8),"#71414a")
+	for x in range(108,834,38):
+		px(Rect2(x,BonusRound.FLOOR_Y+4,33,3),"#e3b478")
+		px(Rect2(x,BonusRound.FLOOR_Y+18,33,2),"#91523f")
+	text_at(Vector2(260,42),"БОНУСНАЯ ИГРА",34,Color("#ffe6a5"))
+	text_at(Vector2(135,116),"R/R: %d / 50"%int(reward_summary.get("rr",0)),20,Color("#fff0bd"))
+	text_at(Vector2(505,116),"Медали: %d"%badges,20,Color("#fff0bd"))
+	text_at(Vector2(710,42),"%02d"%maxi(0,ceili(10.0-bonus_round.clock)),30,Color("#ffe6a5"))
+	for i in range(3):
+		var x = roundf(bonus_round.target_x(i))
+		var y = BonusRound.TARGET_Y
+		px(Rect2(x-24,y-31,48,62),"#34263d")
+		px(Rect2(x-21,y-28,42,55),["#7894b0","#d9a24c","#c45b64"][i])
+		px(Rect2(x-19,y-27,38,3),"#fce4b4")
+		px(Rect2(x-19,y+23,38,3),"#493548")
+		if i<2:
+			draw_texture_rect_region(REWARD_ART,Rect2(x-18,y-25,36,36),Rect2(160,0,40,40))
+			text_at(Vector2(x-12,y+25),"+%d"%(i+1),17,Color("#fff7d7"))
+		else:
+			px(Rect2(x-14,y-10,12,11),"#ffd7bc")
+			px(Rect2(x+2,y-10,12,11),"#ffd7bc")
+			px(Rect2(x-10,y+1,20,8),"#f37b73")
+			px(Rect2(x-5,y+9,10,5),"#f37b73")
+	var foot = Vector2(roundf(bonus_round.x),BonusRound.FLOOR_Y)
+	if hero_texture!=null:
+		var frame = 4 if bonus_round.holding else 0
+		draw_set_transform(foot,0,Vector2(2*bonus_round.facing,2))
+		draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),Rect2(frame*32,32 if dale else 0,32,32))
+		draw_set_transform(Vector2.ZERO)
+	if bonus_round.result.is_empty():
+		var b = Vector2(roundf(bonus_round.ball_x),roundf(bonus_round.ball_y))
+		px(Rect2(b-Vector2(14,10),Vector2(28,20)),"#702b3d")
+		px(Rect2(b-Vector2(10,14),Vector2(20,28)),"#702b3d")
+		px(Rect2(b-Vector2(10,10),Vector2(20,20)),"#d75449")
+		px(Rect2(b-Vector2(6,9),Vector2(8,5)),"#ffb48c")
+		px(Rect2(b+Vector2(0,7),Vector2(8,3)),"#ab3a43")
+		text_at(Vector2(225,273),"Бери шар кнопкой B и бросай вверх!",23,Color("#ffe7be"))
+		text_at(Vector2(321,433),"↑ — пропустить раунд",18,Color("#e2ba90"))
+	else:
+		var result_text = {"one":"+1 жизнь","two":"+2 жизни","heart":"+1 сердце","miss":"В другой раз!","skip":"Продолжаем!"}
+		text_at(Vector2(340,265),str(result_text.get(bonus_round.result,"")),30,Color("#ffdd8f"))
+	if bool(reward_summary.get("badge",false)):
+		draw_texture_rect_region(REWARD_ART,Rect2(182,185,48,48),Rect2(200,0,40,40))
+		text_at(Vector2(238,216),"Медаль получена!",20,Color("#ffe6a5"))
+
+
 func _draw() -> void:
 	if font==null:
+		return
+	if bonus_round.active and not menu:
+		draw_bonus_round()
+		if not pad_active or editing:
+			draw_controls()
+		if pause_in_game:
+			px(Rect2(320,210,320,85),"#211e2c")
+			text_at(Vector2(414,263),"ПАУЗА",32)
 		return
 	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
 	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
@@ -1382,7 +1586,15 @@ func _draw() -> void:
 		for y in range(72,208,12):
 			px(Rect2(gate_x,y,5,11),"#9d7160")
 	for p in bonuses:
-		sprite(9,Rect2(p-Vector2(10,10+roundf(sin(elapsed*4+p.x)*2)),Vector2(20,20)))
+		var item: Dictionary = reward_items.get(p,{})
+		if not item.is_empty():
+			var icon_index = Rewards.ITEMS.find(str(item["kind"]))
+			var size = 14.0 if icon_index==0 else 17.0
+			var bob = roundf(sin(elapsed*4+p.x)*1.5)
+			draw_texture_rect_region(REWARD_ART,Rect2(p-Vector2(size/2,size/2+bob),Vector2(size,size)),Rect2(icon_index*40,0,40,40))
+	if monty_pos!=Vector2.INF:
+		var tint = Color("#b5aaa1") if collected_rewards.has("monty:B01") else Color.WHITE
+		draw_texture_rect(MONTY_ART,Rect2(monty_pos-Vector2(18,34),Vector2(36,36)),false,tint)
 	for e in enemies:
 		draw_enemy(e)
 	for c in crates:
@@ -1421,24 +1633,29 @@ func draw_dialogue() -> void:
 func draw_hud() -> void:
 	px(Rect2(0,0,960,60),"#262331")
 	px(Rect2(0,56,960,4),"#a8774b")
-	for i in range(3):
-		var x = 14+i*30
+	for i in range(max_hp):
+		var x = 14+i*26
 		var c = "#e36b58" if i<hp else "#57414c"
 		px(Rect2(x,19,10,10),c)
 		px(Rect2(x+12,19,10,10),c)
 		px(Rect2(x+3,28,16,6),c)
 		px(Rect2(x+7,34,8,5),c)
-	text_at(Vector2(110,36),"×%d  %06d"%[lives,score],22,Color("#f5d6a0"))
-	text_at(Vector2(270,25),str(level.get("stage",""))+"  "+str(level.get("title","")),20,Color("#f9e3b2"))
-	text_at(Vector2(270,46),"Дейл" if dale else "Чип",17,Color("#c1b6a4"))
+	text_at(Vector2(152,25),"×%d  %06d"%[lives,score],19,Color("#f5d6a0"))
+	text_at(Vector2(152,46),"R/R %02d   ◆ %d"%[rr_count,badges],17,Color("#ffd58b"))
+	text_at(Vector2(330,25),str(level.get("stage",""))+"  "+str(level.get("title","")),20,Color("#f9e3b2"))
+	text_at(Vector2(330,46),"Дейл" if dale else "Чип",17,Color("#c1b6a4"))
 	var room_no = clampi(int(pos.x/256),0,maxi(0,rooms.size()-1))
 	if not rooms.is_empty():
-		text_at(Vector2(363,46),str(rooms[room_no]["screen"]["name"]),16,Color("#c1b6a4"))
+		text_at(Vector2(424,46),str(rooms[room_no]["screen"]["name"]),16,Color("#c1b6a4"))
 	px(Rect2(820,8,44,44),"#584755")
 	text_at(Vector2(832,37),"Ⅱ",22)
 	px(Rect2(870,8,84,44),"#65503f")
 	text_at(Vector2(876,37),"Кнопки",16)
-	if message_time>0 and not menu:
+	if reward_summary_time>0 and not reward_summary.is_empty() and not menu:
+		px(Rect2(220,70,520,58),"#352d3b")
+		text_at(Vector2(236,93),"Итог уровня: R/R %d/50"%int(reward_summary["rr"]),20,Color("#ffdd91"))
+		text_at(Vector2(236,116),"Медаль получена!" if bool(reward_summary["badge"]) else "Медаль: нужно 50 эмблем",17,Color("#f5d6a0"))
+	elif message_time>0 and not menu:
 		px(Rect2(220,70,520,32),"#352d3b")
 		text_at(Vector2(233,92),message,18,Color("#ffe3aa"))
 
