@@ -87,6 +87,9 @@ jobs:
           timeout 90s godot --headless --path . --script res://tests/pixel_campaign.gd 2>&1 | tee /tmp/pixel-tests.log
           grep -q 'PIXEL CAMPAIGN TESTS PASSED' /tmp/pixel-tests.log
           if grep -E 'Parse Error|SCRIPT ERROR|Failed to load script' /tmp/pixel-tests.log; then exit 1; fi
+      - name: Replay campaign with keyboard input
+        if: startsWith(github.ref, 'refs/heads/remake/codex-deluxe-polish')
+        run: timeout 90s godot --headless --path . --script res://tests/pixel_opening_replay.gd
       - name: Capture all authored campaign rooms
         if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign') || startsWith(github.ref, 'refs/heads/remake/codex-deluxe-polish')
         run: |

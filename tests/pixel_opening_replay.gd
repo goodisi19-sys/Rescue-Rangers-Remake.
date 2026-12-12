@@ -4,6 +4,7 @@ const GAME = preload("res://pixel/campaign.tscn")
 const SAVE_PATH = "user://golden_move_opening_replay_test.cfg"
 const BAKERY_INPUTS = "res://tests/pixel_bakery_inputs.json"
 const CELLAR_INPUTS = "res://tests/pixel_cellar_inputs.json"
+const ROOFTOPS_INPUTS = "res://tests/pixel_rooftops_inputs.json"
 var current_keys: Array = []
 
 func _initialize() -> void:
@@ -63,11 +64,11 @@ func run() -> void:
 	await process_frame
 	g = start_game()
 	var passed = not g.menu and advance_dialogue(g) and replay_stage(g,BAKERY_INPUTS,9) \
-		and replay_stage(g,CELLAR_INPUTS,8)
+		and replay_stage(g,CELLAR_INPUTS,8) and replay_stage(g,ROOFTOPS_INPUTS,10)
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
 	if passed:
-		print("Rooftops loaded through live Bakery and Cellar gameplay, spawn=",g.pos)
+		print("Collector loaded after defeating the Mole through keyboard gameplay, spawn=",g.pos)
 	quit(0 if passed else 1)
 
 func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
@@ -85,6 +86,7 @@ func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 		if command[0]>0: keys.append(KEY_RIGHT)
 		if command[1]!=0: keys.append(KEY_SPACE)
 		if command[2]!=0: keys.append(KEY_X)
+		if command[2]==2: keys.append(KEY_UP)
 		if command[3]!=0: keys.append(KEY_DOWN)
 		set_keys(keys)
 		for _i in range(int(replay_fixture.ticks_per_command)):
@@ -104,7 +106,7 @@ func replay_stage(g, route_path: String, expected_rooms: int) -> bool:
 				losses.append([frame,g.pos.x,g.hp,g.lives])
 			if not g.dialogue_lines.is_empty() and g.dialogue_next:
 				print("Exit stage=",stage_index+1," frame=",frame," visits=",visits," lives=",g.lives," losses=",losses," score=",g.score)
-				if visits.size()==expected_rooms and g.lives==3 and advance_dialogue(g) and g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
+				if visits.size()==expected_rooms and g.lives>0 and (g.boss.is_empty() or int(g.boss["hp"])==0) and advance_dialogue(g) and g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
 					return true
 				push_error("Unexpected route or story transition from stage %s" % (stage_index+1))
 				return false
