@@ -133,7 +133,9 @@ eng_actors_segment:
         jsr eng_actors_init
         lda STEP
         cmp S_INIT_STEP
-        beq .done
+        bne .new_segment
+        rts
+.new_segment:
         sta S_INIT_STEP
         lda #0
         sta S_EXIT
@@ -186,6 +188,11 @@ eng_actors_segment:
         sta S_BOSS_STATE
         lda #45
         sta S_BOSS_TIMER
+        ; Segment setup precedes the usual per-frame ROW_TABLE refresh.
+        ; Resolve the new screen row *before* finding the boss actor.
+        ldx STEP
+        lda ROW_TABLE,x
+        sta S_ROW
         jsr eng_boss_find
         ; Exactly once at boss segment activation; native dispatcher owns APU.
         lda #$0D
@@ -551,6 +558,41 @@ act_hazard:
 .done:
         rts
 
+ ; Return C=1 only for a rider on the 32x8 moving surface.
+; All dynamic transports share the same screen-space contact test.
+; Requires platform coordinates in S_BX/S_BY; clobbers only A/flags.
+act_platform_rider:
+        lda S_BY
+        sec
+        sbc #8
+        cmp PLAYER_FOOT_Y
+        beq .foot_ok
+        bcs .no
+.foot_ok:
+        lda S_BY
+        clc
+        adc #2
+        cmp PLAYER_FOOT_Y
+        bcc .no
+        ; Player's 8-pixel footprint must intersect the 32-pixel platform.
+        lda PLAYER_X
+        clc
+        adc #8
+        cmp S_BX
+        bcc .no
+        beq .no
+        lda S_BX
+        clc
+        adc #32
+        cmp PLAYER_X
+        bcc .no
+        beq .no
+        sec
+        rts
+.no:
+        clc
+        rts
+
 ; platform at S_BX/S_BY size A
 act_platform:
         sta S_TMP0
@@ -639,19 +681,42 @@ mech_platform:
         jsr act_triangle
         ldx #MECH_SWITCH
         jsr mech_turn_audio
-        sta S_TMP1              ; offset
+        sta S_P2                ; current displacement
+        ; Native player physics stays untouched. Publish only the platform's
+        ; measured one-frame movement for the shared native adapter.
+        lda S_FRAME
+        pha
+        sec
+        sbc #1
+        sta S_FRAME
+        jsr act_triangle
+        sta S_TMP2              ; previous displacement
+        pla
+        sta S_FRAME
+        lda S_P2
+        sec
+        sbc S_TMP2
+        sta S_P1                ; signed displacement delta
         lda S_TMP0
         beq .horizontal
         lda S_BY
         clc
-        adc S_TMP1
+        adc S_P2
         sta S_BY
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_Y
         jmp .emit
 .horizontal:
         lda S_BX
         clc
-        adc S_TMP1
+        adc S_P2
         sta S_BX
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_X
 .emit:
         lda #1
         jsr act_platform
@@ -705,28 +770,7 @@ mech_conveyor:
         jsr mech_load
         lda #1
         jsr act_platform
-        ; player standing on the belt (foot within 8 px above it)
-        lda S_BY
-        sec
-        sbc #8
-        cmp PLAYER_FOOT_Y
-        beq .on_surface
-        bcs .done
-.on_surface:
-        lda S_BY
-        clc
-        adc #2
-        cmp PLAYER_FOOT_Y
-        bcc .done
-        lda S_BX
-        sec
-        sbc #16
-        cmp PLAYER_X
-        bcs .done
-        lda S_BX
-        clc
-        adc #32
-        cmp PLAYER_X
+        jsr act_platform_rider
         bcc .done
         lda S_P1
         ldx S_P0
@@ -834,29 +878,31 @@ mech_crane:
         jsr act_triangle
         ldx #MECH_SWITCH
         jsr mech_turn_audio
-        sta S_TMP0
+        sta S_P2                ; current displacement
+        lda S_FRAME
+        pha
+        sec
+        sbc #1
+        sta S_FRAME
+        jsr act_triangle
+        sta S_TMP0              ; previous displacement
+        pla
+        sta S_FRAME
+        lda S_TMP0
+        sec
+        sbc S_P2
+        sta S_P1                ; actual vertical delta (up AND down)
         lda S_BY
         sec
-        sbc S_TMP0
+        sbc S_P2
         sta S_BY
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_Y
+.emit:
         lda #1
         jsr act_platform
-        ; lift force when the player stands on it
-        lda S_BY
-        sec
-        sbc #8
-        cmp PLAYER_FOOT_Y
-        beq .on_surface
-        bcs .done
-.on_surface:
-        lda S_BY
-        clc
-        adc #2
-        cmp PLAYER_FOOT_Y
-        bcc .done
-        lda #$FE
-        sta S_FORCE_Y
-.done:
         rts
 
 mech_wind:
