@@ -43,6 +43,62 @@ def controller(frame):
     return {7} if 730 <= frame < 2300 else ()
 
 
+def _adaptive_route_controller(blueprints):
+    """Use read-only last-frame PAL RAM to schedule ordinary controller jumps.
+
+    This deterministic diagnostic tests the real native route; it is not a
+    proof of unreplaced hazard actors or a general-purpose level solver.
+    The original engine owns physics, damage and all stage transitions.
+    """
+    bakery = next(blueprint for blueprint in blueprints if blueprint["stage"] == "1-1")
+    main = {screen["id"]: screen for screen in bakery["screens"]}
+    names = tuple(f"S{index:02}" for index in range(1, 9))
+    if not all(name in main for name in names):
+        raise ValueError("Missing authored Bakery screens for diagnostic controller")
+    rows = [main[name]["rows"] for name in names]
+    last_ram = None
+    last_jump = -100
+    previous_world_x = None
+    stationary = 0
+
+    def terrain(x, y):
+        if not (0 <= x < len(rows) * 256 and 0 <= y < 15):
+            return "."
+        return rows[x // 256][y][(x % 256) // 16]
+
+    def observe(_, ram):
+        nonlocal last_ram
+        last_ram = ram  # NES CPU RAM: immutable snapshot, no write access.
+
+    def inputs(frame):
+        nonlocal last_jump, previous_world_x, stationary
+        if 120 <= frame <= 640 and frame % 90 < 12:
+            return {3}  # Original title/story START handling.
+        if frame < 730 or last_ram is None or last_ram[GAME_STATE] != 4:
+            return ()
+        if last_ram[AREA] != 0:
+            return ()
+        # Original PAL camera stores screen + fine-scroll; the player has an
+        # independently clamped screen X. This is observation, not injection.
+        world_x = last_ram[CAMERA_X] * 256 + last_ram[0x10] + last_ram[0xC0]
+        foot_y = last_ram[0xC2]
+        stationary = stationary + 1 if world_x == previous_world_x else 0
+        previous_world_x = world_x
+        row = (foot_y + 1) // 16
+        supported = (0 <= row < 15 and abs(foot_y - row * 16) <= 2
+                     and any(terrain(world_x + delta, row) in "#="
+                             for delta in (-5, 0, 5)))
+        upcoming = any(terrain(world_x + delta, row) not in "#="
+                       or terrain(world_x + delta, row - 1) == "#"
+                       for delta in (12, 34))
+        if (frame - last_jump > 31 and supported and
+                (upcoming or stationary > 5 or (frame - 730) % 89 < 4)):
+            last_jump = frame
+        return {7, 8} if frame - last_jump < 28 else {7}
+
+    return inputs, observe
+
+
 def _capture_writer(folder):
     """Optionally export locally captured real libretro frames, never to GitHub."""
     from PIL import Image
@@ -76,7 +132,8 @@ def _capture_writer(folder):
 
 def verify_route(core, source, *, frames_dir=None):
     validate_rom(source)
-    cartridge, manifest = build_private_image(source, blueprints(), diagnostic_pits=True)
+    authored = blueprints()
+    cartridge, manifest = build_private_image(source, authored, diagnostic_pits=True)
     if not manifest["tick_hook"] or manifest["object_and_prize_streams"] != "empty":
         raise RuntimeError("Wrong runtime acceptance configuration")
     events = []
@@ -90,13 +147,18 @@ def verify_route(core, source, *, frames_dir=None):
                 events.append({"frame": frame, "step": state[2], "camera": ram[CAMERA_X]})
             last = state
 
+    adaptive_input, read_only_observation = _adaptive_route_controller(authored)
+    def record(frame, ram):
+        read_only_observation(frame, ram)
+        observe(frame, ram)
+
     capture, paths = _capture_writer(frames_dir) if frames_dir else (None, [])
-    run(core, cartridge, 2450, False, input_schedule=controller, observe_ram=observe,
+    run(core, cartridge, 3200, False, input_schedule=adaptive_input, observe_ram=record,
         observe_video=capture)
     route = [item["step"] for item in events]
     if route[:3] != [0, 3, 4]:
         raise RuntimeError(f"Normal controller did not traverse Bakery to Cellar: {events}")
-    return {"scope": "real PAL Nestopia, normal controller; diagnostic empty hazard cells",
+    return {"scope": "real PAL Nestopia, read-only adaptive normal controller; diagnostic empty hazard cells",
             "route": events, "segment_count": manifest["configured_segments"],
             "screens": manifest["allocated_screens"],
             "transition_dispatch": manifest["tick_hook"],
