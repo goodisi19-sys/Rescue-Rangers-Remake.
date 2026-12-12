@@ -11,6 +11,8 @@ func run() -> void:
 	g.set_physics_process(false)
 	g.menu = false
 	g.pad_active = true
+	g.screen_mode = 1
+	g.apply_screen_mode()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/pixel-visual"))
 	var count = 0
 	for i in range(12):

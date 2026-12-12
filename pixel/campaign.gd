@@ -26,8 +26,14 @@ const SPEED = 96.0
 const GRAVITY = 760.0
 const JUMP = -286.0
 var save_path = "user://golden_move.cfg"
-const CONTROLS_PATH = "user://golden_move_controls.cfg"
-const DEFAULT_BUTTONS = [Vector2(70,473), Vector2(158,473), Vector2(890,450), Vector2(790,480), Vector2(690,413), Vector2(690,500)]
+var controls_path = "user://golden_move_controls.cfg"
+var quick_path = "user://golden_move_quick_v1.sav"
+const QuickState = preload("res://pixel/quick_state.gd")
+const DEFAULT_BUTTONS = [Vector2(72,450),Vector2(163,450),Vector2(883,430),Vector2(793,471),Vector2(116,367),Vector2(116,510),Vector2(748,26),Vector2(824,26),Vector2(919,26)]
+const DEFAULT_RADII = [39.0,39.0,41.0,41.0,29.0,27.0,22.0,22.0,22.0]
+const DEFAULT_ALPHA = [0.42,0.42,0.42,0.42,0.38,0.38,0.60,0.60,0.60]
+const SCREEN_NAMES = ["Авто","Вписать 16:9","Растянуть"]
+const TOUCH_NAMES = ["Авто","Всегда","Скрыть"]
 const ACTOR_ROOMS = [[0,1,3],[2,5],[2,6],[1,3,7],[3,5],[1,2,6],[2,6],[2,1,3,7],[1,3,5],[1,3,5],[2,5,7],[1,7,2]]
 const BOSS_ROOMS = {2:8,5:8,8:7,11:8}
 const BOSS_NAMES = {"mole":"Крот","mepps":"Меппс","robo_cat":"Робо-кот","fat_cat":"Толстопуз"}
@@ -103,8 +109,16 @@ var menu = true
 var finished = false
 var editing = false
 var buttons: Array = DEFAULT_BUTTONS.duplicate()
-var radii: Array = [39.0,39.0,40.0,40.0,28.0,28.0]
-var alphas: Array = [0.55,0.55,0.55,0.55,0.48,0.48]
+var radii: Array = DEFAULT_RADII.duplicate()
+var alphas: Array = DEFAULT_ALPHA.duplicate()
+var screen_mode = 0
+var touch_mode = 0
+var settings_open = false
+var settings_index = 0
+var settings_notice = ""
+var quick_only = false
+var was_paused = false
+var mouse_drag = false
 var selected_button = 0
 var fingers: Dictionary = {}
 var drag: Dictionary = {}
@@ -127,6 +141,7 @@ func _ready() -> void:
 	font = ThemeDB.fallback_font
 	hero_texture = OriginalHero.texture()
 	load_controls()
+	apply_screen_mode()
 	read_progress()
 	load_stage(0)
 
@@ -158,6 +173,8 @@ func save_progress() -> void:
 	saved_hp = hp
 
 func start_campaign(resume: bool) -> void:
+	settings_open = false
+	editing = false
 	menu = false
 	finished = false
 	pause_in_game = false
@@ -961,7 +978,7 @@ func tick(dt: float, controls: Array) -> void:
 		immunity = 1.25
 		show_message("Попробуй ещё раз")
 		return
-	if menu or editing or finished or pause_in_game:
+	if menu or editing or finished or pause_in_game or settings_open:
 		return
 	if bonus_round.active:
 		tick_bonus_round(dt,controls)
@@ -1048,7 +1065,7 @@ func tick_bonus_round(dt: float, controls: Array) -> void:
 
 
 func desired_music_cue() -> int:
-	if not app_focused or pause_in_game or editing:
+	if not app_focused or pause_in_game or editing or settings_open:
 		return -1
 	if finished:
 		return 0x1a
@@ -1104,25 +1121,30 @@ func _physics_process(dt: float) -> void:
 
 func load_controls() -> void:
 	var cfg = ConfigFile.new()
-	if cfg.load(CONTROLS_PATH)!=OK:
+	if cfg.load(controls_path)!=OK:
 		return
-	for i in range(6):
+	screen_mode = clampi(int(cfg.get_value("display","mode",0)),0,2)
+	touch_mode = clampi(int(cfg.get_value("display","touch",0)),0,2)
+	# Old six-button configurations remain valid; new utility keys use defaults.
+	for i in range(9):
 		var value = cfg.get_value("button",str(i),[])
 		if value is Array and value.size()==3 and value[0] is Vector2:
-			buttons[i] = Vector2(value[0]).clamp(Vector2(30,140),Vector2(930,510))
-			radii[i] = clampf(float(value[1]),22,65)
-			alphas[i] = clampf(float(value[2]),0.2,0.9)
+			radii[i] = clampf(float(value[1]),16,65)
+			alphas[i] = clampf(float(value[2]),0.15,1.0)
+			buttons[i] = clamp_button(Vector2(value[0]),i)
 
 func save_controls() -> void:
 	var cfg = ConfigFile.new()
-	for i in range(6):
+	for i in range(9):
 		cfg.set_value("button",str(i),[buttons[i],radii[i],alphas[i]])
-	cfg.save(CONTROLS_PATH)
+	cfg.set_value("display","mode",screen_mode)
+	cfg.set_value("display","touch",touch_mode)
+	cfg.save(controls_path)
 
 func reset_controls() -> void:
 	buttons = DEFAULT_BUTTONS.duplicate()
-	radii = [39.0,39.0,40.0,40.0,28.0,28.0]
-	alphas = [0.55,0.55,0.55,0.55,0.48,0.48]
+	radii = DEFAULT_RADII.duplicate()
+	alphas = DEFAULT_ALPHA.duplicate()
 	save_controls()
 
 func _notification(what: int) -> void:
@@ -1169,9 +1191,170 @@ func activate_menu(index: int) -> void:
 		2: dale = not dale
 		3: open_classic()
 
+func clamp_button(p: Vector2, i: int) -> Vector2:
+	var radius = float(radii[i])
+	var top = 152.0 if i<6 else radius+5.0
+	return p.clamp(Vector2(radius+5,top),Vector2(955-radius,535-radius))
+
+
+func apply_screen_mode() -> void:
+	var window = get_window()
+	if window==null:
+		return
+	# Keep a fixed logical input canvas. Auto compensates the world projection
+	# for the actual display aspect instead of widening individual pixels.
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP if screen_mode==1 else Window.CONTENT_SCALE_ASPECT_IGNORE
+
+
+func world_sy() -> float:
+	return 540.0/WORLD_H
+
+
+func world_sx() -> float:
+	if screen_mode!=0:
+		return world_sy()
+	var s = get_window().size
+	if s.y<=0 or s.x<=0:
+		return world_sy()
+	return world_sy()*(960.0/540.0)/(float(s.x)/float(s.y))
+
+
+func visible_world() -> float:
+	return 960.0/world_sx()
+
+
+func render_camera() -> float:
+	return clampf(pos.x-visible_world()*0.42,0,maxf(0,world_width-visible_world())) if screen_mode==0 else clampf(camera_x,0,maxf(0,world_width-visible_world()))
+
+
+func world_origin() -> Vector2:
+	return Vector2(maxf(0,(960-world_width*world_sx())/2.0)-render_camera()*world_sx(),0)
+
+
+func world_transform() -> void:
+	draw_set_transform(world_origin(),0,Vector2(world_sx(),world_sy()))
+
+
+func touch_visible() -> bool:
+	return editing or touch_mode==1 or (touch_mode==0 and not pad_active)
+
+
+func open_settings(only_quick: bool = false) -> void:
+	if menu or finished:
+		return
+	was_paused = pause_in_game
+	settings_open = true
+	quick_only = only_quick
+	settings_index = 0
+	settings_notice = ""
+	fingers.clear()
+	drag.clear()
+
+
+func close_settings() -> void:
+	settings_open = false
+	editing = false
+	pause_in_game = was_paused
+	fingers.clear()
+	drag.clear()
+	save_controls()
+
+
+func settings_rows() -> Array:
+	if quick_only:
+		return ["Продолжить","Быстрое сохранение","Быстрая загрузка"]
+	return ["Продолжить","Быстрое сохранение","Быстрая загрузка","Экран: "+SCREEN_NAMES[screen_mode],"Сенсорные кнопки: "+TOUCH_NAMES[touch_mode],"Редактировать управление","Главное меню"]
+
+
+func activate_setting(index: int) -> void:
+	match index:
+		0: close_settings()
+		1:
+			settings_notice = "Сохранено" if QuickState.write(self,quick_path) else "Не удалось сохранить"
+		2:
+			if QuickState.read(self,quick_path):
+				settings_open = false
+				editing = false
+				pause_in_game = false
+				fingers.clear()
+				drag.clear()
+			else:
+				settings_notice = "Нет совместимого сохранения"
+		3:
+			screen_mode = (screen_mode+1)%3
+			apply_screen_mode()
+			save_controls()
+		4:
+			touch_mode = (touch_mode+1)%3
+			save_controls()
+		5:
+			editing = true
+			settings_open = false
+			fingers.clear()
+			drag.clear()
+		6:
+			settings_open = false
+			editing = false
+			pause_in_game = false
+			menu = true
+			fingers.clear()
+
+
+func finish_layout() -> void:
+	editing = false
+	settings_open = true
+	settings_notice = "Раскладка сохранена"
+	drag.clear()
+	fingers.clear()
+	save_controls()
+
+
+func utility_press(i: int) -> void:
+	if i==6:
+		pause_in_game = not pause_in_game
+		fingers.clear()
+	elif i==7:
+		open_settings(true)
+	elif i==8:
+		open_settings(false)
+
+
+func hit_control(p: Vector2, first: int, last: int) -> int:
+	# Prefer nearest center when two editable controls overlap.
+	var found = -1
+	var distance = INF
+	for i in range(first,last):
+		var d = p.distance_to(Vector2(buttons[i]))
+		if d<=float(radii[i])+8 and d<distance:
+			distance = d
+			found = i
+	return found
+
+
 func ui_click(p: Vector2) -> bool:
-	if not dialogue_lines.is_empty():
-		advance_dialogue()
+	if editing:
+		if Rect2(205,61,72,48).has_point(p):
+			radii[selected_button] = maxf(16,float(radii[selected_button])-4)
+		elif Rect2(283,61,72,48).has_point(p):
+			radii[selected_button] = minf(65,float(radii[selected_button])+4)
+		elif Rect2(361,61,130,48).has_point(p):
+			alphas[selected_button] = 0.15 if float(alphas[selected_button])>=0.95 else minf(1.0,float(alphas[selected_button])+0.15)
+		elif Rect2(497,61,112,48).has_point(p):
+			reset_controls()
+		elif Rect2(615,61,140,48).has_point(p):
+			finish_layout()
+		else:
+			return false
+		buttons[selected_button] = clamp_button(buttons[selected_button],selected_button)
+		save_controls()
+		return true
+	if settings_open:
+		var rows = settings_rows()
+		for i in range(rows.size()):
+			if Rect2(220,106+i*48,520,42).has_point(p):
+				settings_index = i
+				activate_setting(i)
+				break
 		return true
 	if menu or finished:
 		for i in range(4):
@@ -1180,69 +1363,86 @@ func ui_click(p: Vector2) -> bool:
 				activate_menu(i)
 				break
 		return true
-	if pause_in_game and Rect2(340,318,280,50).has_point(p):
+	var utility = hit_control(p,6,9)
+	if utility>=0:
+		utility_press(utility)
+		return true
+	if not dialogue_lines.is_empty():
+		advance_dialogue()
+		return true
+	if pause_in_game:
 		pause_in_game = false
-		editing = false
-		menu = true
-		fingers.clear()
-		return true
-	if Rect2(870,7,84,46).has_point(p):
-		editing = not editing
-		fingers.clear()
-		drag.clear()
-		save_controls()
-		return true
-	if editing:
-		if Rect2(287,68,64,43).has_point(p):
-			radii[selected_button] = maxf(22,float(radii[selected_button])-4)
-		elif Rect2(358,68,64,43).has_point(p):
-			radii[selected_button] = minf(65,float(radii[selected_button])+4)
-		elif Rect2(429,68,125,43).has_point(p):
-			alphas[selected_button] = 0.2 if float(alphas[selected_button])>=0.85 else minf(0.9,float(alphas[selected_button])+0.15)
-		elif Rect2(561,68,116,43).has_point(p):
-			reset_controls()
-		else:
-			return false
-		save_controls()
-		return true
-	if Rect2(820,7,44,46).has_point(p):
-		pause_in_game = not pause_in_game
 		fingers.clear()
 		return true
 	return false
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if not dialogue_lines.is_empty() and event.keycode == KEY_ENTER:
+		if editing and event.keycode==KEY_ESCAPE:
+			finish_layout()
+			return
+		if settings_open:
+			match event.keycode:
+				KEY_ESCAPE: close_settings()
+				KEY_UP: settings_index = posmod(settings_index-1,settings_rows().size())
+				KEY_DOWN: settings_index = posmod(settings_index+1,settings_rows().size())
+				KEY_ENTER,KEY_SPACE: activate_setting(settings_index)
+			return
+		if not menu and not finished:
+			match event.keycode:
+				KEY_F5:
+					settings_notice = "Сохранено" if QuickState.write(self,quick_path) else "Ошибка сохранения"
+					return
+				KEY_F9:
+					QuickState.read(self,quick_path)
+					return
+				KEY_TAB:
+					open_settings()
+					return
+		if not dialogue_lines.is_empty() and event.keycode==KEY_ENTER:
 			advance_dialogue()
 			return
-		if event.keycode == KEY_ESCAPE:
+		if event.keycode==KEY_ESCAPE:
 			if not menu:
 				pause_in_game = not pause_in_game
 			fingers.clear()
-		elif menu and event.keycode == KEY_ENTER:
+		elif menu and event.keycode==KEY_ENTER:
 			activate_menu(menu_index)
-		elif menu and event.keycode == KEY_UP:
+		elif menu and event.keycode==KEY_UP:
 			menu_index = posmod(menu_index-1,4)
-		elif menu and event.keycode == KEY_DOWN:
+		elif menu and event.keycode==KEY_DOWN:
 			menu_index = posmod(menu_index+1,4)
-		elif menu and event.keycode == KEY_C:
+		elif menu and event.keycode==KEY_C:
 			dale = not dale
-	if event is InputEventJoypadButton and event.pressed and not menu and event.button_index==JOY_BUTTON_START:
-		pause_in_game = not pause_in_game
-		fingers.clear()
-		return
-	if event is InputEventJoypadButton and event.pressed and menu:
-		if event.button_index == JOY_BUTTON_A or event.button_index == JOY_BUTTON_START:
+	if event is InputEventJoypadButton and event.pressed:
+		if editing:
+			if event.button_index in [JOY_BUTTON_B,JOY_BUTTON_START]:
+				finish_layout()
+			return
+		if settings_open:
+			match event.button_index:
+				JOY_BUTTON_B,JOY_BUTTON_START: close_settings()
+				JOY_BUTTON_DPAD_UP: settings_index = posmod(settings_index-1,settings_rows().size())
+				JOY_BUTTON_DPAD_DOWN: settings_index = posmod(settings_index+1,settings_rows().size())
+				JOY_BUTTON_A: activate_setting(settings_index)
+			return
+		if not menu:
+			if event.button_index==JOY_BUTTON_START:
+				utility_press(6)
+				return
+			if event.button_index==JOY_BUTTON_BACK:
+				utility_press(7)
+				return
+		elif event.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]:
 			activate_menu(menu_index)
-		elif event.button_index == JOY_BUTTON_DPAD_UP:
+		elif event.button_index==JOY_BUTTON_DPAD_UP:
 			menu_index = posmod(menu_index-1,4)
-		elif event.button_index == JOY_BUTTON_DPAD_DOWN:
+		elif event.button_index==JOY_BUTTON_DPAD_DOWN:
 			menu_index = posmod(menu_index+1,4)
-		elif event.button_index == JOY_BUTTON_X:
+		elif event.button_index==JOY_BUTTON_X:
 			dale = not dale
 	if event is InputEventScreenTouch:
-		var p = event.position
+		var point = event.position
 		if not event.pressed:
 			fingers.erase(event.index)
 			drag.erase(event.index)
@@ -1250,24 +1450,36 @@ func _input(event: InputEvent) -> void:
 				save_controls()
 			return
 		pad_active = false
-		if ui_click(p):
+		if ui_click(point):
 			return
 		if editing:
-			for i in range(6):
-				if p.distance_to(Vector2(buttons[i]))<=float(radii[i])+12:
-					selected_button = i
-					drag[event.index] = i
-					break
-		else:
-			fingers[event.index] = p
+			var i = hit_control(point,0,9)
+			if i>=0:
+				selected_button = i
+				drag[event.index] = i
+		elif touch_visible():
+			fingers[event.index] = point
 	elif event is InputEventScreenDrag:
 		if editing and drag.has(event.index):
-			buttons[int(drag[event.index])] = event.position.clamp(Vector2(30,140),Vector2(930,510))
+			var i = int(drag[event.index])
+			buttons[i] = clamp_button(event.position,i)
 		elif fingers.has(event.index):
 			fingers[event.index] = event.position
-	elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		if menu or finished or pause_in_game or not dialogue_lines.is_empty():
-			ui_click(event.position)
+	elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if ui_click(event.position):
+				return
+			if editing:
+				var i = hit_control(event.position,0,9)
+				if i>=0:
+					selected_button = i
+					mouse_drag = true
+		else:
+			mouse_drag = false
+			if editing:
+				save_controls()
+	elif event is InputEventMouseMotion and editing and mouse_drag:
+		buttons[selected_button] = clamp_button(event.position,selected_button)
 
 func sprite(id: int, destination: Rect2, tint: Color = Color.WHITE) -> void:
 	draw_texture_rect_region(OBJECT_ART,destination,Rect2(id*48,0,48,48),tint)
@@ -1416,14 +1628,14 @@ func boss_frame() -> int:
 
 func draw_actor(tex: Texture2D, src: Rect2, foot: Vector2, dest: Rect2, direction: int, tint: Color = Color.WHITE) -> void:
 	var p = foot.round()
-	draw_set_transform(Vector2(world_left()+(p.x-camera_x)*2,60+p.y*2),0,Vector2(2*direction,2))
+	draw_set_transform(world_origin()+Vector2(p.x*world_sx(),p.y*world_sy()),0,Vector2(world_sx()*direction,world_sy()))
 	draw_texture_rect_region(tex,dest,src,tint)
-	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+	world_transform()
 
 
 func draw_enemy(e: Dictionary) -> void:
 	var p: Vector2 = e["p"]
-	if p.x<camera_x-40 or p.x>camera_x+VIEW_W+40:
+	if p.x<render_camera()-40 or p.x>render_camera()+visible_world()+40:
 		return
 	var f = enemy_frame(e)
 	var direction = int(e["dir"])
@@ -1487,9 +1699,9 @@ func draw_player() -> void:
 		if facing==1:
 			draw_texture_rect_region(hero_texture,Rect2(pos.round()-Vector2(16,32),Vector2(32,32)),src)
 		else:
-			draw_set_transform(Vector2((pos.x-camera_x)*2+world_left(),60+pos.y*2),0,Vector2(-2,2))
+			draw_set_transform(world_origin()+Vector2(pos.x*world_sx(),pos.y*world_sy()),0,Vector2(-world_sx(),world_sy()))
 			draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),src)
-			draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+			world_transform()
 	if carrying:
 		sprite(8,Rect2(pos.round()-Vector2(14,49),Vector2(28,28)))
 
@@ -1552,25 +1764,48 @@ func draw_bonus_round() -> void:
 		text_at(Vector2(238,216),"Медаль получена!",20,Color("#ffe6a5"))
 
 
+func draw_settings() -> void:
+	draw_rect(Rect2(0,0,960,540),Color(0.07,0.06,0.10,0.78))
+	px(Rect2(205,39,550,456),"#2c293a")
+	px(Rect2(205,39,550,4),"#d0a16c")
+	text_at(Vector2(230,83),"БЫСТРЫЕ ДЕЙСТВИЯ" if quick_only else "МЕНЮ",28,Color("#ffe3a2"))
+	var rows = settings_rows()
+	for i in range(rows.size()):
+		var y = 106+i*48
+		var disabled = i==2 and not FileAccess.file_exists(quick_path)
+		px(Rect2(220,y,520,42),"#40394a" if disabled else ("#745341" if settings_index==i else "#494052"))
+		text_at(Vector2(240,y+28),str(rows[i]),21,Color("#a6a0ad") if disabled else Color("#fff0cc"))
+	if not settings_notice.is_empty():
+		text_at(Vector2(230,473),settings_notice,18,Color("#f5d690"))
+
+
+func draw_overlay() -> void:
+	if editing:
+		draw_controls()
+	elif settings_open:
+		draw_settings()
+	elif not menu and not finished:
+		draw_controls()
+		if pause_in_game:
+			px(Rect2(375,217,210,75),"#292535")
+			text_at(Vector2(414,263),"ПАУЗА",30,Color("#ffe3a0"))
+
+
 func _draw() -> void:
 	if font==null:
 		return
 	if bonus_round.active and not menu:
 		draw_bonus_round()
-		if not pad_active or editing:
-			draw_controls()
-		if pause_in_game:
-			px(Rect2(320,210,320,85),"#211e2c")
-			text_at(Vector2(414,263),"ПАУЗА",32)
+		draw_overlay()
 		return
 	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
-	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
+	world_transform()
 	for room in rooms:
 		var x = float(room["offset"])
-		if x+256>=camera_x-2 and x<=camera_x+VIEW_W+2:
+		if x+256>=render_camera()-2 and x<=render_camera()+visible_world()+2:
 			draw_room(room)
 	for p in pits:
-		if p.position.x>=camera_x-16 and p.position.x<camera_x+VIEW_W:
+		if p.position.x>=render_camera()-16 and p.position.x<render_camera()+visible_world():
 			var x = p.position.x+int(fposmod(elapsed*22,8))
 			px(Rect2(x,p.position.y+2,7,2),"#80b8b2" if stage_index==3 else "#cf8753")
 	for m in mechanisms:
@@ -1608,18 +1843,11 @@ func _draw() -> void:
 	draw_player()
 	draw_set_transform(Vector2.ZERO)
 	draw_hud()
-	if not pad_active or editing:
-		draw_controls()
 	if menu or finished:
 		draw_menu()
 	if not dialogue_lines.is_empty():
 		draw_dialogue()
-	if pause_in_game:
-		draw_rect(Rect2(0,60,960,480),Color(0.1,0.08,0.14,0.65))
-		text_at(Vector2(390,245),"ПАУЗА",42,Color("#ffe3a0"))
-		text_at(Vector2(255,290),"Нажмите Ⅱ или START для продолжения",24)
-		px(Rect2(340,318,280,50),"#6b4c42")
-		text_at(Vector2(412,350),"Главное меню",22)
+	draw_overlay()
 
 func draw_dialogue() -> void:
 	var line: Array = dialogue_lines[dialogue_index]
@@ -1631,58 +1859,52 @@ func draw_dialogue() -> void:
 	text_at(Vector2(605,483),"Далее ▶  %d/%d"%[dialogue_index+1,dialogue_lines.size()],17,Color("#cdb69a"))
 
 func draw_hud() -> void:
-	px(Rect2(0,0,960,60),"#262331")
-	px(Rect2(0,56,960,4),"#a8774b")
+	# A compact translucent overlay: no level, room or character names.
+	draw_rect(Rect2(6,5,353,43),Color(0.09,0.07,0.12,0.72))
 	for i in range(max_hp):
-		var x = 14+i*26
-		var c = "#e36b58" if i<hp else "#57414c"
-		px(Rect2(x,19,10,10),c)
-		px(Rect2(x+12,19,10,10),c)
-		px(Rect2(x+3,28,16,6),c)
-		px(Rect2(x+7,34,8,5),c)
-	text_at(Vector2(152,25),"×%d  %06d"%[lives,score],19,Color("#f5d6a0"))
-	text_at(Vector2(152,46),"R/R %02d   ◆ %d"%[rr_count,badges],17,Color("#ffd58b"))
-	text_at(Vector2(330,25),str(level.get("stage",""))+"  "+str(level.get("title","")),20,Color("#f9e3b2"))
-	text_at(Vector2(330,46),"Дейл" if dale else "Чип",17,Color("#c1b6a4"))
-	var room_no = clampi(int(pos.x/256),0,maxi(0,rooms.size()-1))
-	if not rooms.is_empty():
-		text_at(Vector2(424,46),str(rooms[room_no]["screen"]["name"]),16,Color("#c1b6a4"))
-	px(Rect2(820,8,44,44),"#584755")
-	text_at(Vector2(832,37),"Ⅱ",22)
-	px(Rect2(870,8,84,44),"#65503f")
-	text_at(Vector2(876,37),"Кнопки",16)
-	if reward_summary_time>0 and not reward_summary.is_empty() and not menu:
-		px(Rect2(220,70,520,58),"#352d3b")
-		text_at(Vector2(236,93),"Итог уровня: R/R %d/50"%int(reward_summary["rr"]),20,Color("#ffdd91"))
-		text_at(Vector2(236,116),"Медаль получена!" if bool(reward_summary["badge"]) else "Медаль: нужно 50 эмблем",17,Color("#f5d6a0"))
-	elif message_time>0 and not menu:
-		px(Rect2(220,70,520,32),"#352d3b")
-		text_at(Vector2(233,92),message,18,Color("#ffe3aa"))
+		var x = 14+i*23
+		var color = "#ef7562" if i<hp else "#57414c"
+		px(Rect2(x,15,8,8),color)
+		px(Rect2(x+10,15,8,8),color)
+		px(Rect2(x+2,23,14,5),color)
+		px(Rect2(x+6,28,6,4),color)
+	text_at(Vector2(135,32),"×%d"%lives,20,Color("#fff0c1"))
+	draw_texture_rect_region(REWARD_ART,Rect2(190,9,29,29),Rect2(0,0,40,40))
+	text_at(Vector2(221,32),"%02d"%rr_count,20,Color("#fff0c1"))
+	draw_texture_rect_region(REWARD_ART,Rect2(283,9,29,29),Rect2(200,0,40,40))
+	text_at(Vector2(314,32),str(badges),20,Color("#fff0c1"))
 
 func draw_controls() -> void:
-	var labels = ["◀","▶","A","B","↑","↓"]
-	for i in range(6):
-		var p: Vector2 = buttons[i]
-		var r = float(radii[i])
+	var labels = ["◀","▶","A","B","↑","↓","Ⅱ","SEL","☰"]
+	for i in range(9):
+		if i<6 and not touch_visible():
+			continue
+		if i>=6 and (menu or finished) and not editing:
+			continue
+		var point: Vector2 = buttons[i]
+		var radius = float(radii[i])
 		var alpha = float(alphas[i])
-		var c = Color(0.15,0.12,0.20,alpha)
-		if down(i):
-			c = Color(0.68,0.40,0.23,alpha)
-		draw_circle(p,r,c)
-		draw_arc(p,r,0,TAU,32,Color(1,0.88,0.68,alpha),2,true)
+		var color = Color(0.10,0.09,0.14,alpha)
+		if i<6 and down(i):
+			color = Color(0.66,0.39,0.23,alpha)
+		draw_circle(point,radius,color)
+		draw_arc(point,radius,0,TAU,32,Color(1,0.89,0.71,alpha),1.5,true)
 		if editing and selected_button==i:
-			draw_arc(p,r+4,0,TAU,32,Color("#f8ce81"),3,true)
-		var s = str(labels[i])
-		var n = int(r*0.75)
-		var w = font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
-		text_at(p+Vector2(-w/2,n*0.33),s,n,Color(1,0.96,0.83,0.93))
+			draw_arc(point,radius+4,0,TAU,32,Color("#f8ce81"),3,true)
+		var label = str(labels[i])
+		var n = maxi(11,int(radius*(0.66 if i>=6 else 0.75)))
+		var width = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,n).x
+		text_at(point+Vector2(-width/2,n*0.33),label,n,Color(1,0.96,0.83,0.93))
 	if editing:
-		px(Rect2(280,64,405,55),"#393141")
-		text_at(Vector2(309,100),"−",27)
-		text_at(Vector2(379,100),"+",27)
-		text_at(Vector2(439,99),"Прозр. %d%%"%int(float(alphas[selected_button])*100),17)
-		text_at(Vector2(578,99),"Сброс",19)
-		text_at(Vector2(260,143),"Перетащите кнопку. Повторно «Кнопки» — играть.",19)
+		px(Rect2(195,55,570,91),"#302b3d")
+		for rect in [Rect2(205,61,72,48),Rect2(283,61,72,48),Rect2(361,61,130,48),Rect2(497,61,112,48),Rect2(615,61,140,48)]:
+			px(rect,"#5a4653")
+		text_at(Vector2(230,94),"−",27)
+		text_at(Vector2(308,94),"+",27)
+		text_at(Vector2(370,93),"Прозр. %d%%"%int(float(alphas[selected_button])*100),17)
+		text_at(Vector2(518,93),"Сброс",19)
+		text_at(Vector2(645,93),"Готово",20)
+		text_at(Vector2(206,133),"Перетащите любую кнопку • размер и прозрачность",18)
 
 func draw_menu() -> void:
 	draw_rect(Rect2(0,0,960,540),Color(0.10,0.08,0.14,0.90))
