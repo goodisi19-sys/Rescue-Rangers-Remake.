@@ -119,15 +119,15 @@ row.  The door graphic in the stock terminal screen is metatile `$D6-$D8`.
 
 ## Known open items
 
-* The terminal exit needs both the type-33 object **and** the stock terminal
-  screen content.  In a real-PAL diagnostic, an authored 8-screen row with
-  object `(126, 42, 33)` at the terminal cell but flat authored geometry did
-  not advance `$73`.  Replacing the terminal page with the stock terminal
-  screen (door metatiles `$D6-$D8` at row 10) advanced the step at frame 757
-  and loaded the successor config.  The type-33 handler table is at `$A363`
-  and the fixed-bank spawner at `$F010`; the exact door-cell staging for
-  authored rooms still needs to be derived from that.  A floor-level door
-  stamp alone (rows 11-12) did not trigger.
+* The terminal exit needs both the type-33 object **and** a reachable door
+  alcove.  Real-PAL diagnostics: flat authored geometry with object
+  `(126, 42, 33)` did not advance `$73`; a floor-level door stamp at rows
+  11-12 did not either; a door row 10 with solid supports at rows 11-12 and
+  the actor on the top step advanced the step (first at frame 757) and loaded
+  the successor config.  The type-33 handler table is `$A363`, the spawner is
+  `$F010`.  `install_campaign` now stamps this alcove and the actor stream for
+  every segment; the 3-screen authored row is verified end to end, while the
+  8-screen campaign row still needs a full controller traversal.
 * Object and prize placement in authored rows is empty in the campaign build;
   the stream readers are known and their records are exposed by `pal_engine.py`.
 * All authored levels currently reuse the stock 1-1 tileset (CHR banks 15/0,
