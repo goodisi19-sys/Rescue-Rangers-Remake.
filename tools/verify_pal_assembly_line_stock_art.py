@@ -9,7 +9,7 @@ from pal_assembly_line_stock_art import compile_art, make_room
 from verify_pal_scrapyard_stock_art import trace, FRAMES
 
 
-def verify(core, rom, blueprint):
+def verify_stock_rooms(core, rom, blueprint, compile_art, make_room):
     compiled = compile_art(rom, blueprint)
     palette_start = 0xF12E
     if any((left != right) and not (palette_start <= i < palette_start+16)
@@ -40,7 +40,7 @@ def verify(core, rom, blueprint):
             raise RuntimeError(name + ': visual change missing in PAL')
         results[name] = {'matched_gameplay_frames': FRAMES-700, 'changed_video_checkpoints':changed}
     return {'rooms':results,'art':compiled[2],
-            'scope':'ten separately loaded real PAL diagnostic rooms; presses and conveyors static only'}
+            'scope':'separately loaded real PAL diagnostic rooms; active mechanisms and bosses not tested'}
 
 
 if __name__ == '__main__':
@@ -51,5 +51,10 @@ if __name__ == '__main__':
                    default=Path(__file__).resolve().parents[1]/'design/blueprints/4-2-assembly-line.json')
     a=p.parse_args()
     with redirect_stdout(sys.stderr):
-        r=verify(a.core, a.rom.read_bytes(), json.loads(a.blueprint.read_text(encoding='utf-8')))
+        r=verify_stock_rooms(a.core, a.rom.read_bytes(), json.loads(a.blueprint.read_text(encoding='utf-8')), compile_art, make_room)
     print(json.dumps(r,ensure_ascii=False,indent=2))
+
+
+# Compatibility with the original assembly-line verifier API.
+def verify(core, rom, blueprint):
+    return verify_stock_rooms(core, rom, blueprint, compile_art, make_room)

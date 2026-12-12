@@ -104,7 +104,7 @@ def verify_streams(core, source):
     cartridge, manifest = build_private_image(
         source, blueprints(), diagnostic_pits=True, pilot_native_streams=True)
     streams = manifest["object_and_prize_streams"]
-    if streams["records"] != {"objects": 17, "prizes": 23}:
+    if streams["records"] != {"objects": 6, "prizes": 9}:
         raise RuntimeError(f"Unexpected pilot records {streams['records']}")
     # Guard the full private bank-3 scratch footprint and every pilot config
     # pointer against the manifest; no stock stream is replaced.

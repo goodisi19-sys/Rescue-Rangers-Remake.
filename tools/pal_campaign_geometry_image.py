@@ -96,8 +96,10 @@ def _pilot_stream_sections(source, blueprints, geometry, packed, configs):
     if source[PILOT_STREAM_BEGIN:PILOT_STREAM_END] != bytes([255]) * (
             PILOT_STREAM_END - PILOT_STREAM_BEGIN):
         raise ValueError("PAL pilot stream scratch is not empty")
-    compiled = {bp["stage"]: compile_blueprint(bp) for bp in blueprints
-                if bp["stage"] in PILOT_STAGES}
+    from stock_actor_pilot import bind_pilot
+    from stock_actor_bindings import PROFILE
+    profile = json.loads(PROFILE.read_text())
+    compiled = {bp["stage"]: bp for bp in blueprints if bp["stage"] in PILOT_STAGES}
     if set(compiled) != PILOT_STAGES:
         raise ValueError("Pilot native streams require Bakery and Cellar")
     # Keep one shared sentinel for empty streams, deduplicate identical
@@ -111,12 +113,9 @@ def _pilot_stream_sections(source, blueprints, geometry, packed, configs):
         stage = row_id.partition("/")[0]
         if stage not in PILOT_STAGES:
             continue
-        filtered = {"screens": [
-            dict(screen, markers=[m for m in screen["markers"]
-                                  if m["kind"] in PILOT_BINDINGS])
-            for screen in compiled[stage]["screens"] if screen["id"] in row["screens"]
-        ]}
-        records = encode_screens(filtered, row["slots"], PILOT_BINDINGS)
+        records = bind_pilot(stage, compiled[stage], row["slots"], profile, source)
+        if geometry.configs[row_id][1] != records["required_sprite_bank"]:
+            raise ValueError(f"{row_id}: incompatible native sprite bank")
         table[row_id] = {}
         for stream in ("objects", "prizes"):
             stride = 3 if stream == "objects" else 2
@@ -167,8 +166,10 @@ def build_private_image(source, blueprints, *, diagnostic_pits=False, pilot_nati
     if pilot_native_streams:
         configs, stream_sections, pilot_manifest = _pilot_stream_sections(
             source, blueprints, geometry, packed, configs)
-        if sections.keys() & stream_sections.keys():
-            raise ValueError("Native pilot stream overlaps authored geometry")
+        for start, data in stream_sections.items():
+            for other, existing in sections.items():
+                if start < other + len(existing) and other < start + len(data):
+                    raise ValueError("Native pilot stream overlaps authored geometry")
         sections.update(stream_sections)
     # The native reader uses only the author pages overlaid below. The synthetic
     # page and layout bank images are unreachable with the custom screen hook off.
