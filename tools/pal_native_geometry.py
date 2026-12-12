@@ -23,6 +23,7 @@ from restaurant_layout import BANK_BIAS, TABLE, first_stage, word
 from restaurant_screens import WIDTH
 from rom_patch import validate_rom
 from stock_music import load_profile
+from stock_bonus_bindings import ROOM_SLOTS, dependencies
 
 
 FIRST_GEOMETRY_ID = 14  # Keep the low screen IDs available to the original intro.
@@ -53,6 +54,34 @@ def _layout_pairs(source):
     return sorted(pairs)
 
 
+def _original_bonus_dependency_spans(source):
+    """Protect original PAL red-ball and choose-a-box room resources.
+
+    Both bonus games share a layout/scroll table, so reserving their config
+    slots alone does NOT protect the data the native reader actually uses.
+    """
+    return [(room, name, start, end)
+            for room in ROOM_SLOTS
+            for name, (start, end) in dependencies(source, room).items()]
+
+
+def _overlaps_bonus(start, end, protected):
+    return [f"{room}/{name}" for room, name, left, right in protected
+            if start < right and left < end]
+
+
+def _eligible_layout_rows(pairs, protected):
+    """Use only stock layout/scroll rows outside preserved bonus spans."""
+    free = []
+    for layout_scroll in pairs:
+        for row in range(ROW_WIDTH):
+            candidates = [(offset + row * ROW_WIDTH, offset + (row + 1) * ROW_WIDTH)
+                          for offset in layout_scroll]
+            if not any(_overlaps_bonus(start, end, protected) for start, end in candidates):
+                free.append((layout_scroll, row))
+    return free
+
+
 def _probe_spawn(screen):
     marker = next((marker for marker in screen["markers"] if marker["kind"] == "P"), None)
     if marker is not None:
@@ -66,12 +95,15 @@ def _probe_spawn(screen):
     raise ValueError(f"{screen['id']}: no supported diagnostic spawn")
 
 
-def _apply_geometry(source, image, patches):
+def _apply_geometry(source, image, patches, protected=()):
     ordered = sorted(patches.items())
     for (offset, data), (next_offset, _) in zip(ordered, ordered[1:]):
         if offset + len(data) > next_offset:
             raise ValueError(f"Native geometry writes overlap at file offset {next_offset:#x}")
     for offset, data in ordered:
+        collisions = _overlaps_bonus(offset, offset + len(data), protected)
+        if collisions:
+            raise ValueError(f"Native geometry would overwrite stock bonus resources: {collisions}")
         _apply_checked(image, offset, source[offset:offset + len(data)], data)
     if any(image[offset:offset + len(data)] != data for offset, data in ordered):
         raise ValueError("Native geometry failed readback")
@@ -96,7 +128,8 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
     _, layouts = bind_campaign_layout(campaign, screen_ids)
     pairs = _layout_pairs(source)
     row_count = sum(len(stage["rows"]) for stage in layouts.values())
-    row_slots = [(pair, y) for pair in pairs for y in range(ROW_WIDTH)]
+    protected = _original_bonus_dependency_spans(source)
+    row_slots = _eligible_layout_rows(pairs, protected)
     if row_count > len(row_slots):
         raise ValueError(f"Need {row_count} layout rows; bank 3 has {len(row_slots)} row slots")
 
@@ -142,11 +175,12 @@ def allocate_geometry(source, blueprints, *, hazard_tile=None):
     image = bytearray(empty_streams)
     # Only the probe configs use the empty streams. Keep the underlying stock config intact.
     image[template_offset:template_offset + CONFIG_SIZE] = source[template_offset:template_offset + CONFIG_SIZE]
-    _apply_geometry(source, image, patches)
+    _apply_geometry(source, image, patches, protected)
     return GeometryImage(bytes(image), configs, {
         "screen_pages": screen_ids,
         "rows": entries,
         "row_capacity": len(row_slots),
+        "original_bonus_resources_preserved": sorted(ROOM_SLOTS),
         "stage_successors": {stage: campaign["stages"][stage]["exitTo"] for stage in campaign["order"]},
         "transitions_requiring_dispatch": {stage: layout["transitions"] for stage, layout in layouts.items()},
         "hazard_tile_for_geometry_only": hazard_tile,
