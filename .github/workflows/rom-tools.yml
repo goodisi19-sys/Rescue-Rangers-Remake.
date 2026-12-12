@@ -87,6 +87,9 @@ jobs:
       - run: python tools/test_pal_campaign_data.py
       - run: python tools/test_pal_campaign_layout.py
       - run: python tools/test_native_repack.py
+      - name: Combined ROM-free regression discovery
+        run: PYTHONPATH=tools python -m unittest discover -s tools -p 'test_*.py' -v
+      - run: python tools/test_clock_tower_vertical_plan.py
       - run: python tools/verify_bakery_route_v2.py
       - run: python tools/bind_level_metatiles.py --self-test
       - run: python tools/test_compile_campaign.py
