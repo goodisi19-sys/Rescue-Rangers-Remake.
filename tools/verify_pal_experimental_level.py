@@ -108,10 +108,13 @@ def verify(core: Path, source: bytes, image: bytes, manifest: dict, *,
         raise SystemExit("gameplay frame is identical to the stock cartridge")
     final = samples[max(gameplay)]
     _, area, step, camera_x, camera_y, player_x, player_y, world_x = final
-    if area != 0 or step != 0:
-        raise SystemExit(f"expected area 0 step 0, saw area {area} step {step}")
-    if camera_x < 2:
-        raise SystemExit(f"camera did not scroll through the authored row (x={camera_x})")
+    if area != 0:
+        raise SystemExit(f"unexpected area {area}")
+    if step not in (0, 1):
+        raise SystemExit(f"unexpected authored step {step}")
+    max_camera = max(sample[3] for sample in samples.values() if sample[0] == 4)
+    if max_camera < 2:
+        raise SystemExit(f"camera did not scroll through the authored row (x={max_camera})")
     jumped = any(sample[6] < 208 for sample in samples.values() if sample[0] == 4)
     if not jumped:
         raise SystemExit("no authored jump was observed")
@@ -142,6 +145,8 @@ def verify(core: Path, source: bytes, image: bytes, manifest: dict, *,
             "world_x": world_x,
         },
         "jump_observed": jumped,
+        "max_camera": max_camera,
+        "transition_observed": step >= 1,
         "frames": frames,
         "title_frames_unchanged": True,
         "gameplay_frame_changed": True,

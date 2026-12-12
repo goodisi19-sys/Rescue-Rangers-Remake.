@@ -42,6 +42,10 @@ MAX_SCREEN_ID = 134
 LAST_FLAGS = 0xE5
 EMPTY_STREAM = FREE_FF_CPU
 BANK3_BIAS = 0x4010
+STREAM_BASE = 0xA3F1          # stock object-stream area, unused by the new campaign
+EXIT_OBJECT = 33
+DOOR_TILE = 0xD8
+SOLID_TILE = 0xD3
 
 
 @dataclass(frozen=True)
@@ -134,6 +138,27 @@ def _check_spans_are_data(source: bytes, image: bytes,
             raise EngineError(f"unexpected code byte change at file ${index:#x}")
 
 
+def _stamp_exit_alcove(page: bytearray) -> None:
+    """Author a reachable native door alcove in the terminal screen page.
+
+    The real-PAL diagnostic showed that the type-33 actor only advances the
+    step when the stock terminal door metatiles are present.  Rows 10-12 form
+    a three-step climb at the right edge; the actor sits on the top step.
+    """
+    if len(page) != 240:
+        raise EngineError("screen page must be 240 bytes")
+    for x in range(12, 16):
+        page[10 * 16 + x] = DOOR_TILE
+        page[11 * 16 + x] = SOLID_TILE
+    for x in range(10, 16):
+        page[12 * 16 + x] = SOLID_TILE
+
+
+def _exit_page_offset(source: bytes, screen_id: int) -> int:
+    bank, address = page_for(source, screen_id)
+    return cpu_to_offset(bank, address)
+
+
 def install_campaign(source: bytes, blueprints: list[dict]) -> tuple[bytes, dict]:
     """Install all authored stages into the stock data banks."""
     if sha256(source) != PAL_SHA256:
@@ -181,15 +206,39 @@ def install_campaign(source: bytes, blueprints: list[dict]) -> tuple[bytes, dict
     spans: list[tuple[int, int]] = []
     if source[cpu_to_offset(LEVEL_BANK, EMPTY_STREAM)] != 0xFF:
         raise EngineError("the verified 0xFF stream padding is occupied")
+    # Per-segment terminal actor streams, placed in the now-unused stock
+    # object-stream area.  Each record is (cellX, cellY, 33) + $FF.
+    streams: dict[int, tuple[int, list[int]]] = {}
+    for index, segment in enumerate(segments):
+        if index == len(segments) - 1:
+            continue
+        column = len(segment.screens) - 1
+        record = ((column * 16 + 14) | ((segment.y * 16 + 10) << 8)
+                  | (EXIT_OBJECT << 16))
+        pointer = STREAM_BASE + index * 4
+        streams[offset := cpu_to_offset(LEVEL_BANK, pointer)] = (pointer, [record])
+        screen_id = screen_ids[segment.stage][segment.screens[-1]]
+        page_offset = _exit_page_offset(source, screen_id)
+        page = bytearray(pages[page_offset])
+        _stamp_exit_alcove(page)
+        pages[page_offset] = bytes(page)
     for index, segment in enumerate(segments):
         raw = bytearray(template)
         raw[2:6] = bytes((*segment.start, *segment.spawn))
         raw[6] = LAST_FLAGS if index == len(segments) - 1 else 0
         raw[7:11] = (segment.layout_table.to_bytes(2, "little")
                      + segment.scroll_table.to_bytes(2, "little"))
-        raw[13:17] = EMPTY_STREAM.to_bytes(2, "little") * 2
+        if index in streams:
+            pointer = streams[STREAM_BASE + index * 4][0]
+            raw[13:17] = (EMPTY_STREAM.to_bytes(2, "little")
+                          + pointer.to_bytes(2, "little"))
+        else:
+            raw[13:17] = EMPTY_STREAM.to_bytes(2, "little") * 2
         raw[MUSIC_INDEX] = segment.music
         _write(image, CONFIG_BANK, segment.config_pointer, bytes(raw), spans)
+    for offset, (_pointer, records) in streams.items():
+        payload = b"".join(value.to_bytes(3, "little") for value in records) + b"\xff"
+        _patch_file(image, offset, payload, spans)
     for (table, y), data in row_bytes.items():
         _write(image, LEVEL_BANK, table + y * ROW_WIDTH, data, spans)
     entries = b"".join(
@@ -238,6 +287,14 @@ def install_experimental(source: bytes, blueprint: dict,
     origin = (0, 2)
     row = build_horizontal_row(ordered, screen_ids, origin=origin)
     pages = build_native_pages(source, bundle, screen_ids, hazard_tile=EMPTY)
+    term_id = screen_ids[ordered[-1]]
+    term_page = _exit_page_offset(source, term_id)
+    page = bytearray(pages[term_page])
+    _stamp_exit_alcove(page)
+    pages[term_page] = bytes(page)
+    terminal_record = ((len(ordered) - 1) * 16 + 14) | ((origin[1] * 16 + 10) << 8) | (EXIT_OBJECT << 16)
+    stream_pointer = STREAM_BASE
+    stream_offset = cpu_to_offset(LEVEL_BANK, stream_pointer)
     spawn = _spawn(authored[ordered[0]])
     config_cpu = stage["config"] - 0x10
     layout_cpu = stage["pointers"]["layout"] - BANK3_BIAS
@@ -250,8 +307,10 @@ def install_experimental(source: bytes, blueprint: dict,
     raw[6] = 0
     raw[7:11] = (layout_cpu.to_bytes(2, "little")
                  + scroll_cpu.to_bytes(2, "little"))
-    raw[13:17] = EMPTY_STREAM.to_bytes(2, "little") * 2
+    raw[13:17] = (EMPTY_STREAM.to_bytes(2, "little")
+                  + stream_pointer.to_bytes(2, "little"))
     _write(image, CONFIG_BANK, config_cpu, bytes(raw), spans)
+    _patch_file(image, stream_offset, terminal_record.to_bytes(3, "little") + b"\xff", spans)
     _write(image, LEVEL_BANK, layout_cpu, row.layout, spans)
     _write(image, LEVEL_BANK, scroll_cpu, row.scroll, spans)
     for offset, page in pages.items():
@@ -269,6 +328,7 @@ def install_experimental(source: bytes, blueprint: dict,
         "layout": layout_cpu,
         "scroll": scroll_cpu,
         "transitions_not_installed": transitions,
+        "exit_object": EXIT_OBJECT,
         "code_bytes_changed": 0,
         "changed_spans": spans,
     }

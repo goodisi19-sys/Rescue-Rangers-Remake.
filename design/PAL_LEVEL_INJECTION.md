@@ -87,31 +87,39 @@ Exact Europe PAL, pinned Nestopia, 50.00698 fps, controller only:
 
 | Build | Output SHA-256 (private) | Result |
 | --- | --- | --- |
-| 3-screen 1-1 experiment | `3bd3cb06f3f55fd30bbfad5aa98f58ad7aa28b275b50c385c85bff1841ddf2aa` | gameplay at 650, camera 2, jump observed, title unchanged, gameplay frame changed |
-| 12-level campaign | `bee50f57a7bb16332f03033b293ba641f38021b468615ba377f4e37dff6fe8b9` | 34 segments / 121 screens, gameplay at 650, camera 3, jump observed, title unchanged |
+| 3-screen 1-1 experiment | `b034317234c5a7bdb7ad0c45171e6d867765c2d8d7c3539811a78f697f209859` | gameplay at 650, camera up to 6, jump observed, **native step transition to 1**, title unchanged |
+| 12-level campaign | `04785abe4f11f22c65818850f13881edd814077733e550645e6d653dd35afb86` | 34 segments / 121 screens, gameplay at 650, camera 3, jump observed, title unchanged |
 
 The campaign build reports `code_bytes_changed: 0`.  Frames are kept privately;
 only hashes and RAM/controller observations are reported.  This is not a full
 12-level playthrough: segment exits and object/prize placement are the next
 integration increment.
 
-## Segment chaining (next increment)
+## Segment chaining
 
 The stock completion routine `$D5D7` advances `$73` when the terminal actor is
-used.  The stock 1-1 object record is `(126, 42, 33)` and the stock terminal
-screen contains door metatiles `$D6-$D8`.  A real-PAL diagnostic isolated the requirement: object
-`(126, 42, 33)` plus the **stock terminal screen page** (door metatiles
-`$D6-$D8` at row 10) advances `$73` at frame 757 and loads the successor
-config.  The same authored row without the stock terminal page, and a
-floor-level door stamp at rows 11-12, did not trigger.  The remaining work is
-to stage an authored door alcove with the metatiles/actor at the player's
-reachable height; the handler table is `$A363` and the spawner `$F010`.  This
-is the single remaining blocker for a continuous 12-level route and it is a
-data binding problem, not an engine rewrite.
+used.  The stock 1-1 terminal record is `(126, 42, 33)` and the stock terminal
+screen carries the door metatiles `$D6-$D8`.  Real-PAL experiments isolated the
+requirement:
+
+* the type-33 record alone on flat authored geometry does **not** advance;
+* a floor-level door stamp at rows 11-12 does **not** advance;
+* a reachable door alcove (door row 10, solid support rows 11-12 at the right
+  edge) plus the type-33 record **does** advance the step.
+
+`install_campaign` now stamps that alcove on the terminal screen of every
+segment and writes a per-segment type-33 record to the unused stock stream area
+(`$A3F1`).  The 3-screen experimental build advances `$73` to 1 on the exact PAL
+cartridge (camera up to 6, jump observed, title unchanged), so the binding is
+verified end to end.  The remaining work is level design: every terminal room
+needs a reachable climb to the alcove.  The campaign's first 8-screen row
+contains authored pits and has not been traversed by the current scripted
+controller, so its transition is installed but not yet claimed.
 
 Until then the campaign is a real, playable first level plus 33 installed rows
-that the stock loader can load by step; the experimental 8-screen acceptance
-row proves scrolling, jumping, collision and respawn with the same build path.
+that the stock loader can load by step; the 3-screen acceptance row proves
+scrolling, jumping, collision and a native step transition with the same build
+path.
 
 ## Constraints kept
 
