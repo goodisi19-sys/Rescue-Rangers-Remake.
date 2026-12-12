@@ -1500,10 +1500,11 @@ func draw_bonus_round() -> void:
 		px(Rect2(x,90,12,298),"#593749")
 		px(Rect2(x+12,90,3,298),"#835058")
 	px(Rect2(104,72,752,9),"#e0ad65")
-	px(Rect2(104,393,752,14),"#b87545")
-	px(Rect2(104,407,752,8),"#71414a")
-	for x in range(108,854,38):
-		px(Rect2(x,398,33,3),"#e3b478")
+	px(Rect2(104,BonusRound.FLOOR_Y,752,28),"#b87545")
+	px(Rect2(104,BonusRound.FLOOR_Y+28,752,8),"#71414a")
+	for x in range(108,834,38):
+		px(Rect2(x,BonusRound.FLOOR_Y+4,33,3),"#e3b478")
+		px(Rect2(x,BonusRound.FLOOR_Y+18,33,2),"#91523f")
 	text_at(Vector2(260,42),"БОНУСНАЯ ИГРА",34,Color("#ffe6a5"))
 	text_at(Vector2(135,116),"R/R: %d / 50"%int(reward_summary.get("rr",0)),20,Color("#fff0bd"))
 	text_at(Vector2(505,116),"Медали: %d"%badges,20,Color("#fff0bd"))

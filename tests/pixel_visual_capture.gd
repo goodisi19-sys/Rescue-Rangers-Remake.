@@ -46,7 +46,7 @@ func run() -> void:
 			count += 1
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/reward-visual"))
 	g.load_stage(1,"B01")
-	g.pos = g.monty_pos
+	g.pos = g.monty_pos-Vector2(25,0)
 	g.hp = 2
 	g.max_hp = 3
 	g.tick_markers(false)
