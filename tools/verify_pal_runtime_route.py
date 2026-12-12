@@ -50,13 +50,17 @@ def _capture_writer(folder):
     folder.mkdir(parents=True, exist_ok=True)
     frames = {700, 1400, 1765, 1800, 1912, 1960}
     paths = []
+    captured = set()
 
     def capture(frame, pixels, width, height, pitch, fmt):
-        if frame not in frames:
+        # nes_core_smoke runs a few unscheduled frames for save-state checks.
+        # The libretro callback may repeat the last frame label during those
+        # steps. Keep the first actual video callback for each requested frame.
+        if frame not in frames or frame in captured:
             return
-        if fmt == 2:  # RETRO_PIXEL_FORMAT_XRGB8888 (little endian: B,G,R,X)
+        if fmt == 1:  # RETRO_PIXEL_FORMAT_XRGB8888 (little endian: B,G,R,X)
             image = Image.frombytes("RGB", (width, height), pixels, "raw", "BGRX", pitch, 1)
-        elif fmt == 1:  # RETRO_PIXEL_FORMAT_RGB565
+        elif fmt == 2:  # RETRO_PIXEL_FORMAT_RGB565
             image = Image.frombytes("RGB", (width, height), pixels, "raw", "BGR;16", pitch, 1)
         elif fmt == 0:  # RETRO_PIXEL_FORMAT_0RGB1555
             image = Image.frombytes("RGB", (width, height), pixels, "raw", "BGR;15", pitch, 1)
@@ -64,6 +68,7 @@ def _capture_writer(folder):
             raise RuntimeError(f"Unsupported libretro pixel format {fmt}")
         path = folder / f"pal_runtime_frame_{frame:04d}.png"
         image.save(path)
+        captured.add(frame)
         paths.append(str(path))
 
     return capture, paths
