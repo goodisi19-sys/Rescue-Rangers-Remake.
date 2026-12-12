@@ -37,14 +37,18 @@ Set PAL_ROM to the private cartridge path; never commit or upload the ROM.
     python tools/verify_pal_stock_actors.py /private/Europe.nes ../core/nestopia_libretro.so
     python tools/verify_pal_stock_banks.py /private/Europe.nes ../core/nestopia_libretro.so
     python tools/verify_pal_native_prizes.py /private/Europe.nes ../core/nestopia_libretro.so
+    python tools/verify_pal_stock_prize_interactions.py /private/Europe.nes ../core/nestopia_libretro.so
 
 Measured from the pinned real PAL core on the private cartridge:
 - 17 distinct selected native IDs, seven source areas / sprite-bank configs,
   each renders a nonempty differential from a no-object control during state 4
   (no full animation/hit/kill proof).
 - Real input on the stock restaurant proves original 0x25/0x27 visual differences.
-- Native prize type 4 is an original throwable crate: lift, carry, throw,
-  and controller differential are confirmed in the preexisting prize probe.
+- Native prize types **4 and 5 both use the genuine stock lift/carry/throw**
+  path in independent controlled PAL replays. Native type 6 and 7 blocks
+  disappear after B interaction but do not enter the sampled carry state.
+  Native type 9 is pass-through (cell cleared without B); exact award type
+  remains unknown. See tools/verify_pal_stock_prize_interactions.py (15 boots).
 - Stock prize type 9 is present in source streams. The existing eight-screen
   sewer diagnostic gets native collection cue 0x22 with authored crate/type-9
   records, but **the exact collectible category is NOT established**.
@@ -56,8 +60,9 @@ Measured from the pinned real PAL core on the private cartridge:
 
 Runtime owner provides a slot map: screen name to
 `(layout_x, layout_y, scroll_ordinal)`. The sidecar assigns an original
-actor ID to each e-marker, type 4 to each b-marker, and **opt-in** candidate
-type 9 to each *-marker, using the existing native stream encoder:
+actor ID to each e-marker, two type-4 crates then one type-5 crate in
+blueprint order at b-markers, and **opt-in** candidate type 9 at *-markers,
+using the existing native stream encoder:
 
     from stock_actor_bindings import PROFILE, blueprint_for_stage, bind_stage
     import json
@@ -72,7 +77,10 @@ as part of the actual stage config. Never retain the bakery sprite bank when
 using actors from a different bank. Multiple enemy kinds per screen share one
 verified source bank; this avoids speculative CHR mixing. Maintain the native
 metatile F0–FF definitions and 21 required prize CHR tile IDs before placing
-crates; preserve stock cleared-cell collision behavior.
+crates; preserve stock cleared-cell collision behavior. Current 12-stage
+record compilation yields 103 original enemy positions, 84 type-4 crates,
+35 type-5 crates, and 93 **candidate** type-9 placements (opt-in only).
+Those counts are *not* an approved playable density or proof of awards.
 
 **Outstanding:** exact enemy AI/speed/attacks and combat; real authored
 12-stage spawn/scroll/CHR integration; item-category discovery (R/R, nuts,
