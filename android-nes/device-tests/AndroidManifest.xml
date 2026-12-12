@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.rescuerangers.expansion.tests">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+    <application android:label="NES shell tests"/>
+    <instrumentation android:name="org.rescuerangers.expansion.ShellDeviceTest" android:targetPackage="org.rescuerangers.expansion" android:functionalTest="true"/>
+</manifest>
