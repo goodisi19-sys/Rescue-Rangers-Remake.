@@ -55,7 +55,7 @@ def fixture():
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
         input_schedule=None, observe_ram=None, observe_state=None, observe_audio=None,
-        observe_video=None, initial_state=None):
+        observe_video=None, initial_state=None, adaptive_schedule=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
@@ -126,7 +126,7 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
             region=bind("retro_get_region",C.c_uint)()
             assert region==1 and 49<av.timing.fps<51, (region,av.timing.fps)
             step=bind("retro_run",None)
-            if observe_ram is not None:
+            if observe_ram is not None or adaptive_schedule is not None:
                 memory=bind("retro_get_memory_data",C.c_void_p,C.c_uint)(2)
                 memory_size=bind("retro_get_memory_size",C.c_size_t,C.c_uint)(2)
                 if not memory or memory_size!=2048:
@@ -147,6 +147,8 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 state["frame"] = i
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
+                elif adaptive_schedule is not None:
+                    state["keys"] = set(adaptive_schedule(i, C.string_at(memory, memory_size)))
                 elif input_schedule is not None:
                     state["keys"]=set(input_schedule(i))
                 frame_pcm.clear()
