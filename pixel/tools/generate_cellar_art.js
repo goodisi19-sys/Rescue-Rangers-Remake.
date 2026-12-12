@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 function generateCellar(level){
   const W=256,H=240,COL=4,ROW=3,S=2;
-  const P={outline:"#291f29",dark:"#372a30",mortar:"#47333a",stone:"#6c4a43",stone2:"#805b4d",stone3:"#97705a",shadow:"#51383a",amber:"#d4a36a",light:"#f7cf8e",wood:"#704333",wood2:"#a36a42",wood3:"#c78b51",red:"#8e4c40",iron:"#4e5353",iron2:"#84918a",bottle:"#3d6250",glass:"#6f9670"};
+  const P={outline:"#261a36",dark:"#39263e",mortar:"#503145",stone:"#795249",stone2:"#996253",stone3:"#ba805e",shadow:"#583149",amber:"#d4a36a",light:"#f7cf8e",wood:"#704333",wood2:"#a36a42",wood3:"#c78b51",red:"#8e4c40",iron:"#4e5353",iron2:"#84918a",bottle:"#3d6250",glass:"#6f9670"};
   let out=[],g=[];
   const n=v=>Math.round(v*2)/2;
   const rect=(x,y,w,h,c)=>{if(w>0&&h>0)g.push(`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${c}"/>`)};
@@ -12,13 +12,14 @@ function generateCellar(level){
   const ellipse=(x,y,rx,ry,c)=>g.push(`<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${c}"/>`);
   function brickwall(i){
     rect(0,0,W,H,P.dark);
-    rect(0,17,W,191,"#64473f");
-    const shades=["#684940","#704e43","#785347","#61453e","#745347"];
+    rect(0,17,W,191,"#633d48");
+    const shades=["#6d4550","#75484f","#82504e","#5e3549","#7b514f"];
     for(let y=18;y<208;y+=12){let row=(y-18)/12;for(let x=(row%2?-15:0);x<256;x+=30){
       let xx=Math.max(0,x),ww=Math.min(256,x+29)-xx;
       rect(xx,y,ww,11,shades[(row*7+Math.floor((x+30)/30)*3+i)%5]);
-      rect(xx+1,y+1,ww-2,1,"#89604d");rect(xx+1,y+10,ww-1,1,P.shadow);
-      if((x+row*13+i*11)%4===0&&ww>8){rect(xx+5,y+5,4,0.5,"#5b403b");rect(xx+10,y+7,2,1,"#89604d")}
+      if(row%3!==1) rect(xx+2,y+1,ww*.55,1,"#a96c54");
+      poly([[xx,y+8],[xx+ww*.4,y+9],[xx+ww-1,y+8],[xx+ww-1,y+11],[xx,y+11]],P.shadow);
+      if((x+row*13+i*11)%4===0&&ww>8){rect(xx+5,y+5,4,0.5,"#5b403b");rect(xx+10,y+7,2,1,"#a96c54")}
     }}
     rect(0,0,256,15,P.outline);rect(0,12,256,5,P.stone);rect(0,17,256,2,P.stone3);
     rect(0,198,256,6,"#4c3434");rect(0,198,256,1,"#815647");
@@ -30,8 +31,8 @@ function generateCellar(level){
     const outer=[[x,y+h],[x,y+cap],[x+5,y+cap-11],[x+13,y+9],[x+Math.round(w*.35),y+2],[x+w-Math.round(w*.35),y+2],[x+w-13,y+9],[x+w-5,y+cap-11],[x+w,y+cap],[x+w,y+h]];
     poly(outer,P.stone3);
     const inner=[[x+inset,y+h],[x+inset,y+cap+2],[x+inset+5,y+cap-9],[x+inset+12,y+15],[x+Math.round(w*.35),y+11],[x+w-Math.round(w*.35),y+11],[x+w-inset-12,y+15],[x+w-inset-5,y+cap-9],[x+w-inset,y+cap+2],[x+w-inset,y+h]];
-    poly(inner,"#322832");
-    rect(x+inset,y+cap+8,w-2*inset,h-cap-8,"#3d3035");
+    poly(inner,"#30213c");
+    rect(x+inset,y+cap+8,w-2*inset,h-cap-8,"#422b42");
     for(let yy=y+cap+10;yy<y+h;yy+=14){rect(x+inset,yy,w-2*inset,1,"#30262e");rect(x+inset+((yy-y)%28?19:8),yy+1,1,13,"#30262e")}
     for(let yy=y+cap+7;yy<y+h;yy+=15){rect(x,yy,inset,2,P.shadow);rect(x+w-inset,yy,inset,2,P.shadow);rect(x+1,yy+2,2,11,"#ab7c5c")}
     poly([[x+Math.round(w/2)-5,y],[x+Math.round(w/2)+5,y],[x+Math.round(w/2)+4,y+12],[x+Math.round(w/2)-4,y+12]],"#b88d65");
@@ -41,8 +42,8 @@ function generateCellar(level){
   }
   function lantern(x,y){
     // Concentrated warm highlights on the wall; only a small bright core.
-    poly([[x-25,y+27],[x-11,y+9],[x+11,y+9],[x+25,y+27],[x+31,y+48],[x-31,y+48]],"#8b5a41");
-    poly([[x-15,y+25],[x-8,y+13],[x+8,y+13],[x+15,y+25],[x+19,y+40],[x-19,y+40]],"#ae7548");
+    poly([[x-25,y+27],[x-11,y+9],[x+11,y+9],[x+25,y+27],[x+31,y+48],[x-31,y+48]],"#9b543c");
+    poly([[x-15,y+25],[x-8,y+13],[x+8,y+13],[x+15,y+25],[x+19,y+40],[x-19,y+40]],"#c87d45");
     rect(x-2,y-14,4,15,"#4b3835");rect(x-9,y,18,3,P.outline);
     poly([[x-9,y+3],[x+9,y+3],[x+6,y+19],[x-6,y+19]],P.outline);
     poly([[x-6,y+5],[x+6,y+5],[x+4,y+17],[x-4,y+17]],"#e8aa57");

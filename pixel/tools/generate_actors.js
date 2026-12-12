@@ -367,7 +367,24 @@ function art(){
  let parts=[];
  const R=(x,y,w,h,c)=>{if(w>0&&h>0)parts.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`)};
  const P=(points,c)=>parts.push(`<polygon points="${points.map(a=>a.join(",")).join(" ")}" fill="${c}"/>`);
- const shell=(pts,c)=>{P(pts,ink);let cx=pts.reduce((a,p)=>a+p[0],0)/pts.length,cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;P(pts.map(([x,y])=>[Math.round(cx+(x-cx)*.82),Math.round(cy+(y-cy)*.82)]),c)};
+ const shell=(pts,c)=>{
+   P(pts,ink);
+   const cx=pts.reduce((sum,p)=>sum+p[0],0)/pts.length;
+   const cy=pts.reduce((sum,p)=>sum+p[1],0)/pts.length;
+   const inset=pts.map(([x,y])=>[Math.round(cx+(x-cx)*.82),Math.round(cy+(y-cy)*.82)]);
+   P(inset,c);
+   const channels=c.slice(1).match(/../g).map(channel=>parseInt(channel,16));
+   const tint=(offsets)=>"#"+channels.map((channel,i)=>
+     Math.max(0,Math.min(255,channel+offsets[i])).toString(16).padStart(2,"0")).join("");
+   const lit=tint([23,17,8]);
+   const shade=tint([-24,-21,-8]);
+   for(let i=0;i<inset.length;i++){
+     const a=inset[i],b=inset[(i+1)%inset.length];
+     if(Math.abs(b[0]-a[0])<4) continue;
+     if(a[1]<cy-2&&b[1]<cy-2) P([a,b,[b[0],b[1]+1],[a[0],a[1]+1]],lit);
+     if(a[1]>cy+2&&b[1]>cy+2) P([a,b,[b[0],b[1]-1],[a[0],a[1]-1]],shade);
+   }
+ };
  const rect=(x,y,w,h,c,hc)=>{R(x,y,w,h,ink);R(x+1,y+1,w-2,h-2,c);R(x+1,y+1,w-2,1,hc)};
  const disc=(x,y,r,c,h)=>{shell([[x-r,y-r+3],[x-r+3,y-r],[x+r-3,y-r],[x+r,y-r+3],[x+r,y+r-3],[x+r-3,y+r],[x-r+3,y+r],[x-r,y+r-3]],c);R(x-r+3,y-r+2,r,1,h)};
  function leg(x,y,step,c,h){shell([[x,y],[x+5,y],[x+5+step,y+5],[x+8+step,y+5],[x+8+step,y+8],[x+step,y+8],[x+step,y+6]],c);R(x+step+2,y+5,4,1,h)}

@@ -157,7 +157,18 @@ function render(level,scenes,pal){
  function R(x,y,w,h,c){let a=clamp(ox+x*sx,256),b=clamp(oy+y*sy,240),z=clamp(ox+(x+w)*sx,256),t=clamp(oy+(y+h)*sy,240);if(z>a&&t>b)parts.push(`<path fill="${c}" d="M${a} ${b}h${z-a}v${t-b}h${a-z}z"/>`)}
  function P(pts,c){parts.push(`<polygon fill="${c}" points="${pts.map(([x,y])=>clamp(ox+x*sx,256)+","+clamp(oy+y*sy,240)).join(" ")}"/>`)}
  function E(x,y,rx,ry,c){let pts=[];for(let i=0;i<16;i++){let a=i*Math.PI/8;pts.push([x+Math.cos(a)*rx,y+Math.sin(a)*ry])}P(pts,c)}
- function B(x,y,w,h,c=mid){R(x,y,w,h,deep);R(x+1.5,y+1.5,w-3,h-3,c);R(x+2,y+2,w-4,2,hi);R(x+2,y+2,2,h-4,hi);R(x+3,y+h-4,w-5,2,dark);R(x+w-4,y+4,2,h-8,dark)}
+ function B(x,y,w,h,c=mid){
+   const bevel=Math.min(4,w/7,h/7);
+   P([[x+bevel,y],[x+w-bevel,y],[x+w,y+bevel],[x+w,y+h-bevel],
+      [x+w-bevel,y+h],[x+bevel,y+h],[x,y+h-bevel],[x,y+bevel]],deep);
+   P([[x+bevel+1,y+1],[x+w-bevel-1,y+1],[x+w-1,y+bevel],
+      [x+w-1,y+h-bevel],[x+w-bevel,y+h-1],[x+bevel,y+h-1],
+      [x+1,y+h-bevel],[x+1,y+bevel]],c);
+   P([[x+1,y+bevel],[x+bevel+1,y+1],[x+w-bevel-1,y+1],
+      [x+w-bevel-3,y+3],[x+bevel+1,y+3],[x+1,y+bevel+3]],hi);
+   P([[x+w-1,y+bevel],[x+w-1,y+h-bevel],[x+w-bevel,y+h-1],
+      [x+bevel,y+h-1],[x+bevel+3,y+h-3],[x+w-bevel-2,y+h-3]],dark);
+ }
  function bolt(x,y){R(x,y,2,2,dark);R(x,y,1,1,hi)}
  function pipe(v){if(v){R(24,0,52,100,deep);R(28,0,44,100,metal);R(34,0,8,100,hi);R(60,0,12,100,dark);for(let y of [5,48,88])B(15,y,70,8,metal)}else{R(0,24,100,52,deep);R(0,28,100,44,metal);R(0,34,100,8,hi);R(0,60,100,12,dark);for(let x of [3,47,88])B(x,15,8,70,metal)}}
  function wheel(clock=false,rad=46){let pts=[];if(!clock){for(let i=0;i<48;i++){let a=i*Math.PI/24,rr=i%4<2?rad:rad*.83;pts.push([50+Math.cos(a)*rr,50+Math.sin(a)*rr])}P(pts,deep);P(pts.map(([x,y])=>[50+(x-50)*.93,50+(y-50)*.93]),mid)}E(50,50,rad*.86,rad*.86,dark);E(50,50,rad*.78,rad*.78,hi);E(50,50,rad*.68,rad*.68,clock?"#c3ac80":deep);
@@ -212,7 +223,61 @@ function render(level,scenes,pal){
  case"propeller":E(50,50,48,48,dark);E(50,50,43,43,deep);for(let i=0;i<4;i++){let a=i*Math.PI/2,dx=Math.cos(a),dy=Math.sin(a),u=-dy*8,v=dx*8;P([[50+u,50+v],[50+dx*36+u,50+dy*36+v],[50+dx*42-u,50+dy*42-v],[50-u,50-v]],metal)}E(50,50,11,11,deep);E(50,50,7,7,hi);break;
  default:throw Error("Unknown prop "+name);
  }}
- function wall(i){ox=oy=0;sx=sy=1;if(style==="sky"){R(0,0,256,240,sky);for(let j=0;j<9;j++)R(0,j*26,256,26,j<3?sky:j<6?dark:alt);if(level.stage==="2-1"){for(let j=0;j<22;j++){let x=(j*67+i*19)%256,y=(j*23+7)%96;R(x,y,1+(j%3===0?1:0),1,hi)}if(i%4===0){E(210,24,16,16,"#d6c6a5");E(216,18,15,15,sky)}}}else{R(0,0,256,240,base);let bw=style==="brick"?30:style==="tile"?24:style==="panel"?64:48,bh=style==="brick"?13:style==="tile"?18:style==="panel"?64:32;for(let y=18;y<208;y+=bh){let k=(y-18)/bh;for(let x=(style==="brick"&&k%2?-bw/2:0);x<256;x+=bw){R(x,y,bw-1,bh-1,(Math.floor(x/bw)+k+i)%3===0?alt:base);R(x,y,bw,1,dark);if(style==="brick"||style==="tile"){R(x+1,y+2,bw-3,1,mid);R(x+bw-1,y,1,bh,dark)}if(style==="panel"){R(x+2,y+2,bw-4,1,mid);for(let xx of [x+4,x+bw-5])bolt(xx,y+5)}if((x+k*11+i*7)%7===0)R(x+7,y+7,3,1,dark)}}R(0,0,256,13,deep);R(0,13,256,5,dark);R(0,18,256,2,mid);for(let x of [0,126,250]){R(x,20,6,178,dark);R(x,20,2,178,mid)}R(0,196,256,9,dark);R(0,196,256,2,mid)}}
+ function wall(i){
+   ox=oy=0;sx=sy=1;
+   if(style==="sky"){
+     R(0,0,256,240,sky);
+     for(const [height,color,offset] of [[120,dark,7],[155,alt,37]]){
+       for(let x=-32;x<256;x+=32){
+         const top=height-((x+64)*5+i*19+offset)%37;
+         P([[x,208],[x,top+9],[x+8,top+9],[x+8,top],[x+23,top],
+            [x+23,top+5],[x+34,top+5],[x+34,208]],color);
+       }
+     }
+     if(level.stage==="2-1"){
+       for(let j=0;j<20;j++) R((j*67+i*19)%256,(j*23+7)%92,1,1,hi);
+     }
+     return;
+   }
+   R(0,0,256,240,dark);
+   const lightCenter=56+(i*59)%150;
+   P([[lightCenter-27,19],[lightCenter+24,19],[lightCenter+78,153],
+      [lightCenter+56,194],[lightCenter-86,194],[lightCenter-95,145]],alt);
+   if(style==="brick"||style==="tile"){
+     const stone=style==="brick";
+     const rowHeight=stone?15:19;
+     for(let row=0;row<12;row++){
+       const y=20+row*rowHeight;
+       if(y>=194) break;
+       let x=stone&&row%2?-17:0;
+       for(let column=0;x<256;column++){
+         const width=stone?[25,33,40,29][(row+column*3+i)%4]:27;
+         const height=Math.min(rowHeight-1,194-y);
+         const lit=Math.abs(x+width/2-lightCenter)<60+(y-20)*.20;
+         const shade=lit?(column%3===0?alt:base):((row+column)%4===0?alt:dark);
+         P([[x,y+2],[x+2,y],[x+width-4,y],[x+width-1,y+2],
+            [x+width-2,y+height],[x+1,y+height]],shade);
+         if(lit&&(row+column)%3===0) R(x+3,y+1,width*.45,1,mid);
+         if(stone&&(row*3+column+i)%5===0){
+           P([[x+5,y+5],[x+13,y+4],[x+17,y+6],[x+10,y+7]],dark);
+         }
+         x+=width;
+       }
+     }
+   }else{
+     for(let x=-38+(i%3)*17;x<256;x+=76){
+       P([[x,24],[x+67,24],[x+72,31],[x+72,184],[x+65,193],
+          [x,193],[x-4,188],[x-4,30]],alt);
+       const lit=Math.abs(x+34-lightCenter)<86;
+       if(lit) P([[x+4,28],[x+65,28],[x+65,68],[x+48,137],
+         [x+6,173],[x+4,151]],base);
+       R(x+2,29,1,153,lit?mid:dark);
+       R(x+68,33,2,149,deep);
+     }
+   }
+   R(0,0,256,13,deep);R(0,13,256,5,dark);
+   R(0,196,256,9,deep);R(0,196,256,2,alt);
+ }
  function terrain(screen){ox=oy=0;sx=sy=1;let rows=screen.rows;for(let y=0;y<15;y++)for(let x=0;x<16;x++){let k=rows[y][x],X=x*16,Y=y*16;if(k==="~"){let wet=level.stage==="2-2";R(X,Y,16,16,wet?"#315a70":"#50373b");if(y===0||rows[y-1][x]!=="~"){R(X,Y,16,2,wet?"#8ec1be":"#d78d4f");R(X+2,Y+4,8,1,wet?"#62979e":"#a75e47")}R(X+(x*3+y*5)%9,Y+9,5,1,wet?"#5b9299":"#99604b");continue}if(k==="#"){let top=y===0||rows[y-1][x]!=="#",left=x===0||rows[y][x-1]!=="#",right=x===15||rows[y][x+1]!=="#";R(X,Y,16,16,deep);R(X+1,Y+1,14,14,floor);if(level.stage==="1-1"){R(X+2,Y+5,12,1,dark);R(X+5,Y+6,1,9,dark);R(X+9,Y+8,5,1,trim)}else if(["2-1","2-2","5-2"].includes(level.stage)){R(X+1,Y+8,14,1,dark);R(X+((x+y)%2?6:11),Y+9,1,6,dark);R(X+2,Y+2,12,1,trim)}else{R(X+2,Y+2,12,1,trim);R(X+2,Y+13,12,1,dark);bolt(X+3,Y+6);bolt(X+12,Y+11)}if(top){R(X,Y,16,2,edge);R(X,Y+2,16,2,trim);R(X,Y+4,16,1,dark)}if(left)R(X,Y+5,1,11,trim);if(right)R(X+15,Y+5,1,11,dark)}else if(k==="="){R(X,Y,16,6,deep);R(X,Y,16,2,edge);R(X,Y+2,16,2,trim);R(X,Y+4,16,1,floor);if(x===0||rows[y][x-1]!=="=")P([[X+1,Y+6],[X+8,Y+6],[X+1,Y+12]],dark);if(x===15||rows[y][x+1]!=="=")P([[X+8,Y+6],[X+15,Y+6],[X+15,Y+12]],dark)}}}
  if(scenes.length!==level.screens.length)throw Error(level.stage+" room count");
  for(let i=0;i<scenes.length;i++){parts=[];wall(i);for(let item of scenes[i].split(";")){let [name,x,y,w,h]=item.split(",");ox=+x;oy=+y;sx=+w/100;sy=+h/100;prop(name)}terrain(level.screens[i]);rooms.push(`<g transform="translate(${i%4*256} ${Math.floor(i/4)*240})">${parts.join("")}</g>`)}

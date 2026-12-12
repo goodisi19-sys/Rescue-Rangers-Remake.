@@ -1130,6 +1130,12 @@ func draw_decor(room: Dictionary) -> void:
 			6:
 				fan_anim(Vector2(x+63,79),24,0)
 				fan_anim(Vector2(x+190,79),24,3)
+	if stage_index == 1 and i in [1,3,6]:
+		for j in range(5):
+			var phase = fposmod(elapsed * (5.0+j) + j*7.0+i,29.0)
+			var dust_x = 40.0+j*42.0 + roundf(sin(phase*0.19+j)*5.0)
+			var dust_size = Vector2(2,1) if phase < 15.0 else Vector2.ONE
+			px(Rect2(Vector2(x+dust_x,75.0+floorf(phase)),dust_size),"#ba805e")
 	if stage_index == 2 and i == 6:
 		fan_anim(Vector2(x+66,108),24,i)
 		fan_anim(Vector2(x+211,121),18,i+1)
