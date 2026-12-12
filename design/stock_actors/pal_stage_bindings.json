@@ -12,7 +12,10 @@
     "bonus_candidate_type": 9,
     "bonus_candidate_verified": false,
     "exit_object_id": 33,
-    "no_extracted_assets": true
+    "no_extracted_assets": true,
+    "crate_alternative_type": 5,
+    "crate_alternative_verified": true,
+    "crate_selection": "two type4 crates, then one type5 crate, in blueprint marker order"
   },
   "stages": {
     "1-1": {
