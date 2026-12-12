@@ -116,6 +116,12 @@ jobs:
           name: golden-move-all-121-runtime-rooms
           path: build/pixel-visual/*.png
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/heads/remake/pixel-campaign-rewards')
+        with:
+          name: reward-round-runtime-screenshots
+          path: build/reward-visual/*.png
+          if-no-files-found: error
       - name: Export ARM64 debug APK
         run: |
           mkdir -p build

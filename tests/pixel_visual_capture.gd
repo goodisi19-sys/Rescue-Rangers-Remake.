@@ -44,5 +44,24 @@ func run() -> void:
 				quit(1)
 				return
 			count += 1
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/reward-visual"))
+	g.load_stage(1,"B01")
+	g.pos = g.monty_pos
+	g.hp = 2
+	g.max_hp = 3
+	g.tick_markers(false)
+	g.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/reward-visual/monty.png")
+	g.reward_summary = {"rr":63,"badge":true,"badges":1,"max_hp":3}
+	g.badges = 1
+	g.bonus_round.begin()
+	g.bonus_round.step(1.0/60.0,[false,false,false,false,false,false])
+	g.bonus_round.step(1.0/60.0,[false,false,false,true,false,false])
+	g.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://build/reward-visual/red-ball.png")
 	print("PIXEL VISUAL CAPTURE: "+str(count))
 	quit(0 if count==121 else 1)

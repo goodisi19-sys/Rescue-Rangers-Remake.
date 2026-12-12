@@ -13,6 +13,7 @@ const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const Rewards = preload("res://pixel/reward_rules.gd")
 const BonusRound = preload("res://pixel/bonus_round.gd")
 const REWARD_ART = preload("res://pixel/art/rewards.svg")
+const MONTY_ART = preload("res://pixel/art/monty.svg")
 const ENEMY_ART = preload("res://pixel/art/enemy_deluxe.svg")
 const BOSS_ART = preload("res://pixel/art/boss_deluxe.svg")
 const ACTOR_FRAMES = 6
@@ -46,6 +47,7 @@ var crates: Array[Dictionary] = []
 var enemies: Array[Dictionary] = []
 var bonuses: Array[Vector2] = []
 var reward_items: Dictionary = {}
+var monty_pos = Vector2.INF
 var collected_rewards: Dictionary = {}
 var reward_stage = -1
 var rr_count = 0
@@ -207,6 +209,7 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 	enemies = []
 	bonuses = []
 	reward_items.clear()
+	monty_pos = Vector2.INF
 	doors = []
 	checkpoints = []
 	exits = []
@@ -261,6 +264,9 @@ func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = 
 		for item in reward_plan["items"]:
 			var item_pos = Vector2(offset+int(item[0])*16+8,int(item[1])*16+8)
 			spawn_reward(item_pos,str(item[2]),"item:%s:%d:%d"%[screen["id"],item[0],item[1]])
+	if optional_id=="B01" and Rewards.MONTY.has(str(level["stage"])):
+		var coords = Rewards.MONTY[str(level["stage"])]
+		monty_pos = Vector2(coords[0],coords[1])
 	world_width = float(maxi(1,rooms.size())*256)
 	for e in enemies:
 		var p: Vector2 = e["p"]
@@ -870,7 +876,18 @@ func finish_rewards() -> void:
 	rr_count = 0
 
 
+func meet_monty() -> void:
+	if monty_pos==Vector2.INF or hp>=max_hp or collected_rewards.has("monty:B01"):
+		return
+	if pos.distance_to(monty_pos)>28:
+		return
+	collected_rewards["monty:B01"] = true
+	hp = max_hp
+	show_message("Рокфор: угощайся сыром! Здоровье восстановлено.")
+
+
 func tick_markers(up_edge: bool) -> bool:
+	meet_monty()
 	for i in range(bonuses.size()-1,-1,-1):
 		if body(pos).grow(4).has_point(bonuses[i]):
 			collect_reward(bonuses[i])
@@ -1569,6 +1586,9 @@ func _draw() -> void:
 			var size = 14.0 if icon_index==0 else 17.0
 			var bob = roundf(sin(elapsed*4+p.x)*1.5)
 			draw_texture_rect_region(REWARD_ART,Rect2(p-Vector2(size/2,size/2+bob),Vector2(size,size)),Rect2(icon_index*40,0,40,40))
+	if monty_pos!=Vector2.INF:
+		var tint = Color("#b5aaa1") if collected_rewards.has("monty:B01") else Color.WHITE
+		draw_texture_rect(MONTY_ART,Rect2(monty_pos-Vector2(18,34),Vector2(36,36)),false,tint)
 	for e in enemies:
 		draw_enemy(e)
 	for c in crates:

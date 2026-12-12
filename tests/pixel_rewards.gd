@@ -121,6 +121,24 @@ func run() -> void:
 	check(g.saved_badges==5 and g.saved_hp==4,"badge and HP saved")
 	g.start_campaign(true)
 	check(g.badges==5 and g.max_hp==5 and g.hp==4,"resume restores expanded health")
+	for stage in [1,3,5,7,9,11]:
+		g.load_stage(stage,"B01")
+		check(g.monty_pos!=Vector2.INF,"Monty present in optional room "+str(stage+1))
+		g.max_hp=5
+		g.hp=2
+		g.pos=g.monty_pos
+		g.tick_markers(false)
+		check(g.hp==5,"Monty restores full health "+str(stage+1))
+		g.hp=1
+		g.load_stage(stage)
+		g.load_stage(stage,"B01")
+		g.pos=g.monty_pos
+		g.tick_markers(false)
+		check(g.hp==1,"Monty is not farmable on repeat visits "+str(stage+1))
+	g.load_stage(0)
+	g.hp=3
+	g.max_hp=3
+	g.badges=0
 	# Actual controller step tests for the one-shot bonus round.
 	var neutral = [false,false,false,false,false,false]
 	var action = [false,false,false,true,false,false]
