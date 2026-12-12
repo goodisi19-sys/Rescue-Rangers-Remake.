@@ -81,6 +81,25 @@ class ActorRuntimeTest(unittest.TestCase):
                     self.assertEqual(outside["force_y"], 0)
                 self.assertTrue(any(value for value in carried), (name, carried))
 
+    def test_actor_pool_high_offset_and_page_crossing(self):
+        for offset in (252, 276, 396):
+            with self.subTest(offset=offset):
+                sim = sim_actors.Harness(sim_actors.config([
+                    sim_actors.mechanism("conveyor", [0, 2])]))
+                # Rebuild synthetic ROM with the record at a later pool offset.
+                rom = bytearray(sim.rom)
+                base = 16 + sim_actors.ENGINE_BANK * 0x4000
+                table = base + sim_actors.ACT_TABLE - 0x8000
+                pool = base + sim_actors.ACT_POOL - 0x8000
+                record = bytes(rom[pool:pool + 12])
+                rom[pool:pool + 12] = bytes(12)
+                rom[pool + offset:pool + offset + 12] = record
+                rom[table:table + 2] = offset.to_bytes(2, "little")
+                sim.machine = sim_actors.Machine(bytes(rom))
+                state = sim.frame(player_x=144, player_y=200)
+                self.assertEqual(state["force_x"], 2)
+                self.assertEqual(state["rects"], [(136, 200, 2, 1)])
+
     def test_boss_fights(self):
         for boss, name, hp in (("mole", "mole", 5), ("mepps", "mepps", 5),
                                ("robo_cat", "robo_cat", 7), ("fat_cat", "fat_cat", 8)):
