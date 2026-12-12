@@ -1190,6 +1190,9 @@ func activate_menu(index: int) -> void:
 				start_campaign(true)
 		2: dale = not dale
 		3: open_classic()
+		4:
+			if not QuickState.read(self,quick_path):
+				menu_notice = "Нет совместимого быстрого сохранения"
 
 func clamp_button(p: Vector2, i: int) -> Vector2:
 	var radius = float(radii[i])
@@ -1357,8 +1360,8 @@ func ui_click(p: Vector2) -> bool:
 				break
 		return true
 	if menu or finished:
-		for i in range(4):
-			if Rect2(245,214+i*59,470,49).has_point(p):
+		for i in range(5):
+			if Rect2(245,212+i*53,470,45).has_point(p):
 				menu_index = i
 				activate_menu(i)
 				break
@@ -1409,9 +1412,9 @@ func _input(event: InputEvent) -> void:
 		elif menu and event.keycode==KEY_ENTER:
 			activate_menu(menu_index)
 		elif menu and event.keycode==KEY_UP:
-			menu_index = posmod(menu_index-1,4)
+			menu_index = posmod(menu_index-1,5)
 		elif menu and event.keycode==KEY_DOWN:
-			menu_index = posmod(menu_index+1,4)
+			menu_index = posmod(menu_index+1,5)
 		elif menu and event.keycode==KEY_C:
 			dale = not dale
 	if event is InputEventJoypadButton and event.pressed:
@@ -1436,9 +1439,9 @@ func _input(event: InputEvent) -> void:
 		elif event.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]:
 			activate_menu(menu_index)
 		elif event.button_index==JOY_BUTTON_DPAD_UP:
-			menu_index = posmod(menu_index-1,4)
+			menu_index = posmod(menu_index-1,5)
 		elif event.button_index==JOY_BUTTON_DPAD_DOWN:
-			menu_index = posmod(menu_index+1,4)
+			menu_index = posmod(menu_index+1,5)
 		elif event.button_index==JOY_BUTTON_X:
 			dale = not dale
 	if event is InputEventScreenTouch:
@@ -1913,12 +1916,13 @@ func draw_menu() -> void:
 	text_at(Vector2(250,193),"Операция «Золотой ход»",31,Color("#dfad6d"))
 	if finished:
 		text_at(Vector2(316,202),"Кампания завершена!",24,Color("#f5d9a1"))
-	for i in range(4):
-		var y = 214+i*59
-		px(Rect2(245,y,470,49),"#6b4c42" if i!=1 or has_save else "#403543")
+	for i in range(5):
+		var y = 212+i*53
+		var available = (i!=1 or has_save) and (i!=4 or FileAccess.file_exists(quick_path))
+		px(Rect2(245,y,470,45),"#6b4c42" if available else "#403543")
 		px(Rect2(245,y,470,3),"#d4a36a" if menu_index==i else "#927458")
 		if menu_index==i:
-			px(Rect2(245,y,5,49),"#f6d29a")
-		var title = ["Золотой ход — новая игра","Продолжить","Герой: "+("Дейл" if dale else "Чип"),"Оригинальная кампания"][i]
+			px(Rect2(245,y,5,45),"#f6d29a")
+		var title = ["Золотой ход — новая игра","Продолжить","Герой: "+("Дейл" if dale else "Чип"),"Оригинальная кампания","Быстрая загрузка"][i]
 		text_at(Vector2(273,y+32),title,24,Color("#f9e3b2"))
-	text_at(Vector2(245,485),menu_notice if not menu_notice.is_empty() else "12 новых уровней • 4 босса • оригинальная игра",16,Color("#c3ac99"))
+	text_at(Vector2(245,505),menu_notice if not menu_notice.is_empty() else "12 новых уровней • 4 босса • оригинальная игра",16,Color("#c3ac99"))

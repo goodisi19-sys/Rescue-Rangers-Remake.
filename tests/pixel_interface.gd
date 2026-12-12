@@ -72,6 +72,10 @@ func run() -> void:
 	check(Q.write(g,g.quick_path),"save during dialogue")
 	g.load_stage(2)
 	check(Q.read(g,g.quick_path) and Q.capture(g)==dialog,"dialogue progress restored")
+	g.menu = true
+	g.load_stage(7)
+	g.activate_menu(4)
+	check(not g.menu and Q.capture(g)==dialog,"main menu quick load restores saved moment")
 	var bad = FileAccess.open(g.quick_path,FileAccess.WRITE)
 	bad.store_var({"version":999})
 	bad.close()
