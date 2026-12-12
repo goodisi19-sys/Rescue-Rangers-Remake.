@@ -1,5 +1,5 @@
 The new android-nes frontend source is licensed under GNU GPL version 2 or (at your option) any later version. Nestopia is separately authored upstream software under its applicable GPL and other component licenses; see the included upstream COPYING and corresponding source archive with notices.
 Core revision: 42058b8d0dd3f1cad84dce3ada9cc42724b57e69
 Upstream: https://github.com/libretro/nestopia
-This is an unofficial private-use development preview. No commercial ROM, game assets or keys are bundled. Users supply their own exact Europe ROM. This APK contains only the emulator and frontend; original and new game content remain separate.
+This is an unofficial private-use development preview. No commercial ROM, game assets or keys are bundled. Users supply their own exact Europe ROM. This APK contains the emulator, frontend, an original synthetic test cartridge generator, and original interface artwork; commercial original and new campaign game content remain separate.
 The artifact containing the APK must include corresponding frontend and core source archives, build instructions and license notices. Debug signing keys generated per build are not retained; upgrade compatibility is not yet provided.
