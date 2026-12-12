@@ -61,6 +61,12 @@ function generateCellar(level){
     rect(x+w*.28,y+3,w*.38,1,colors[3]);
     for(let yy of [y+h*.24,y+h*.72]){poly([[x+1,yy-2],[x+w*.5,yy+2],[x+w-1,yy-2],[x+w-1,yy+4],[x+w*.5,yy+8],[x+1,yy+4]],"#494143");poly([[x+2,yy-2],[x+w*.5,yy+2],[x+w-2,yy-2],[x+w-2,yy],[x+w*.5,yy+4],[x+2,yy]],"#8d7b69");for(let xx of [x+5,x+w*.5,x+w-6])rect(xx,yy+2,1.5,1.5,"#b6a48b")}
     ellipse(x+w*.61,y+h*.52,3.5,3.5,colors[0]);ellipse(x+w*.61,y+h*.52,2,2,colors[3]);
+    for(const [gx,gy,length] of [[.25,.33,.13],[.34,.40,.10],[.46,.57,.17],[.26,.84,.09]]){
+      const grainX=x+w*gx, grainY=y+h*gy;
+      poly([[grainX,grainY],[grainX+w*length*.7,grainY-1],
+        [grainX+w*length,grainY],[grainX+w*length*.6,grainY+1]],colors[3]);
+      rect(grainX+w*.025,grainY+2,w*length*.65,1,colors[0]);
+    }
     rect(x+w*.22,y+h*.39,w*.09,2,colors[3]);
   }
   function bottle(x,y,w,h,c){
