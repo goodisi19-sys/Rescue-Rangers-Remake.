@@ -133,7 +133,9 @@ eng_actors_segment:
         jsr eng_actors_init
         lda STEP
         cmp S_INIT_STEP
-        beq .done
+        bne .new_segment
+        rts
+.new_segment:
         sta S_INIT_STEP
         lda #0
         sta S_EXIT
@@ -149,6 +151,8 @@ eng_actors_segment:
         sta S_AUDIO_PREV
         sta S_AUDIO_DELAY
         sta S_WATER
+        sta S_FRAME
+        sta S_FRAME + 1
         lda #1
         sta S_BOSS_PHASE
         jsr eng_stage_of
@@ -186,11 +190,61 @@ eng_actors_segment:
         sta S_BOSS_STATE
         lda #45
         sta S_BOSS_TIMER
+        ; Segment setup precedes the usual per-frame ROW_TABLE refresh.
+        ; Resolve the new screen row *before* finding the boss actor.
+        ldx STEP
+        lda ROW_TABLE,x
+        sta S_ROW
         jsr eng_boss_find
         ; Exactly once at boss segment activation; native dispatcher owns APU.
         lda #$0D
         jsr STOCK_SOUND_COMMAND
 .done:
+        rts
+
+; Read field Y from the full 16-bit actor offset. No new RAM or ZP.
+act_read:
+        tya
+        clc
+        adc S_ACTOR_X
+        tax
+        lda S_ACTOR_X + 1
+        adc #0
+        beq .p0
+        cmp #1
+        beq .p1
+        cmp #2
+        beq .p2
+        cmp #3
+        beq .p3
+        cmp #4
+        beq .p4
+        cmp #5
+        beq .p5
+        cmp #6
+        beq .p6
+        lda #$FF
+        rts
+.p0:
+        lda ACT_POOL,x
+        rts
+.p1:
+        lda ACT_POOL + $100,x
+        rts
+.p2:
+        lda ACT_POOL + $200,x
+        rts
+.p3:
+        lda ACT_POOL + $300,x
+        rts
+.p4:
+        lda ACT_POOL + $400,x
+        rts
+.p5:
+        lda ACT_POOL + $500,x
+        rts
+.p6:
+        lda ACT_POOL + $600,x
         rts
 
 ; find the boss actor (type 2) and copy its position to the base and live vars
@@ -203,14 +257,18 @@ eng_boss_find:
         sta S_ACTOR_CNT
         lda ACT_TABLE + 0,y
         sta S_ACTOR_X
+        lda ACT_TABLE + 1,y
+        sta S_ACTOR_X + 1
         lda #0
         sta S_LOOP
 .loop:
         ldx S_ACTOR_X
-        lda ACT_POOL + 10,x
+        ldy #10
+        jsr act_read
         cmp S_ROW
         bne .skip
-        lda ACT_POOL,x
+        ldy #0
+        jsr act_read
         cmp #2
         beq .found
 .skip:
@@ -218,16 +276,21 @@ eng_boss_find:
         clc
         adc #ACTOR_RECORD
         sta S_ACTOR_X
+        bcc .offset_ok
+        inc S_ACTOR_X + 1
+.offset_ok:
         inc S_LOOP
         lda S_LOOP
         cmp S_ACTOR_CNT
         bcc .loop
         rts
 .found:
-        lda ACT_POOL + 2,x
+        ldy #2
+        jsr act_read
         sta S_BBASE_X
         sta S_BX
-        lda ACT_POOL + 3,x
+        ldy #3
+        jsr act_read
         sta S_BBASE_Y
         sta S_BY
         rts
@@ -355,23 +418,31 @@ eng_actors_walk:
         beq .done
         lda ACT_TABLE + 0,y
         sta S_ACTOR_X
+        lda ACT_TABLE + 1,y
+        sta S_ACTOR_X + 1
         lda #0
         sta S_LOOP
 .loop:
         ldx S_ACTOR_X
-        lda ACT_POOL + 10,x
+        ldy #10
+        jsr act_read
         cmp S_ROW
         bne .next
-        lda ACT_POOL,x
+        ldy #0
+        jsr act_read
         cmp #1
         bne .next
-        lda ACT_POOL + 1,x
+        ldy #1
+        jsr act_read
         jsr eng_mechanism
 .next:
         lda S_ACTOR_X
         clc
         adc #ACTOR_RECORD
         sta S_ACTOR_X
+        bcc .offset_ok
+        inc S_ACTOR_X + 1
+.offset_ok:
         inc S_LOOP
         lda S_LOOP
         cmp S_ACTOR_CNT
@@ -422,28 +493,46 @@ eng_mechanism:
 ; load x,y and p0..p2 from the record at S_PTR into S_BX/S_BY/S_P0..S_P2
 mech_load:
         ldx S_ACTOR_X
-        lda ACT_POOL + 2,x
+        ldy #2
+        jsr act_read
         sta S_BX
-        lda ACT_POOL + 3,x
+        ldy #3
+        jsr act_read
         sta S_BY
-        lda ACT_POOL + 4,x
+        ldy #4
+        jsr act_read
         sta S_P0
-        lda ACT_POOL + 5,x
+        ldy #5
+        jsr act_read
         sta S_P1
-        lda ACT_POOL + 6,x
+        ldy #6
+        jsr act_read
         sta S_P2
         rts
 
-; A = frame low, X = period -> A = remainder. Preserves X. Clobbers Y.
+ ; X = period (nonzero), return full 16-bit frame modulo period.
+; Fixed 16 iterations; no new state. Preserve X, clobber Y and scratch.
 act_mod:
         stx S_TMP1
+        lda S_FRAME
+        sta S_TMP2
+        lda S_FRAME + 1
+        sta S_TMP0
+        lda #0
+        ldy #16
 .loop:
+        asl S_TMP2
+        rol S_TMP0
+        rol a
+        bcs .subtract
         cmp S_TMP1
-        bcc .done
+        bcc .next
+.subtract:
         sec
         sbc S_TMP1
+.next:
+        dey
         bne .loop
-.done:
         rts
 
 ; append a rect: S_BX, S_BY, S_TMP1=type, S_TMP0=size
@@ -551,6 +640,41 @@ act_hazard:
 .done:
         rts
 
+ ; Return C=1 only for a rider on the 32x8 moving surface.
+; All dynamic transports share the same screen-space contact test.
+; Requires platform coordinates in S_BX/S_BY; clobbers only A/flags.
+act_platform_rider:
+        lda S_BY
+        sec
+        sbc #8
+        cmp PLAYER_FOOT_Y
+        beq .foot_ok
+        bcs .no
+.foot_ok:
+        lda S_BY
+        clc
+        adc #2
+        cmp PLAYER_FOOT_Y
+        bcc .no
+        ; Player's 8-pixel footprint must intersect the 32-pixel platform.
+        lda PLAYER_X
+        clc
+        adc #8
+        cmp S_BX
+        bcc .no
+        beq .no
+        lda S_BX
+        clc
+        adc #32
+        cmp PLAYER_X
+        bcc .no
+        beq .no
+        sec
+        rts
+.no:
+        clc
+        rts
+
 ; platform at S_BX/S_BY size A
 act_platform:
         sta S_TMP0
@@ -567,7 +691,6 @@ mech_steam:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0              ; t
         lda S_P0
@@ -639,19 +762,42 @@ mech_platform:
         jsr act_triangle
         ldx #MECH_SWITCH
         jsr mech_turn_audio
-        sta S_TMP1              ; offset
+        sta S_P2                ; current displacement
+        ; Native player physics stays untouched. Publish only the platform's
+        ; measured one-frame movement for the shared native adapter.
+        lda S_FRAME
+        pha
+        sec
+        sbc #1
+        sta S_FRAME
+        jsr act_triangle
+        sta S_TMP2              ; previous displacement
+        pla
+        sta S_FRAME
+        lda S_P2
+        sec
+        sbc S_TMP2
+        sta S_P1                ; signed displacement delta
         lda S_TMP0
         beq .horizontal
         lda S_BY
         clc
-        adc S_TMP1
+        adc S_P2
         sta S_BY
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_Y
         jmp .emit
 .horizontal:
         lda S_BX
         clc
-        adc S_TMP1
+        adc S_P2
         sta S_BX
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_X
 .emit:
         lda #1
         jsr act_platform
@@ -659,19 +805,25 @@ mech_platform:
 
 mech_water:
         jsr mech_load
+        lda S_FRAME + 1
+        sta S_TMP1
         lda S_FRAME
         ldx S_P1
         beq .level
 .shift:
-        lsr a
+        lsr S_TMP1
+        ror a
         dex
         bne .shift
 .level:
         sta S_TMP0
+        lda S_TMP1
+        bne .saturated
         lda S_P0
         sec
         sbc S_TMP0
         bcs .positive
+.saturated:
         lda #0
 .positive:
         sta S_WATER
@@ -697,36 +849,23 @@ mech_water:
         lda S_WATER
         sta S_BY
         lda #4
-        jsr act_hazard
+        jsr act_rect_water
 .done:
         rts
+
+; Water contact is a half-plane, not a 32-pixel rectangle above the surface.
+act_rect_water:
+        sta S_TMP0
+        lda #RECT_HAZARD
+        sta S_TMP1
+        jsr act_rect
+        jmp act_damage
 
 mech_conveyor:
         jsr mech_load
         lda #1
         jsr act_platform
-        ; player standing on the belt (foot within 8 px above it)
-        lda S_BY
-        sec
-        sbc #8
-        cmp PLAYER_FOOT_Y
-        beq .on_surface
-        bcs .done
-.on_surface:
-        lda S_BY
-        clc
-        adc #2
-        cmp PLAYER_FOOT_Y
-        bcc .done
-        lda S_BX
-        sec
-        sbc #16
-        cmp PLAYER_X
-        bcs .done
-        lda S_BX
-        clc
-        adc #32
-        cmp PLAYER_X
+        jsr act_platform_rider
         bcc .done
         lda S_P1
         ldx S_P0
@@ -747,7 +886,6 @@ mech_press:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0
@@ -785,7 +923,6 @@ mech_electric:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0
@@ -834,29 +971,31 @@ mech_crane:
         jsr act_triangle
         ldx #MECH_SWITCH
         jsr mech_turn_audio
-        sta S_TMP0
+        sta S_P2                ; current displacement
+        lda S_FRAME
+        pha
+        sec
+        sbc #1
+        sta S_FRAME
+        jsr act_triangle
+        sta S_TMP0              ; previous displacement
+        pla
+        sta S_FRAME
+        lda S_TMP0
+        sec
+        sbc S_P2
+        sta S_P1                ; actual vertical delta (up AND down)
         lda S_BY
         sec
-        sbc S_TMP0
+        sbc S_P2
         sta S_BY
+        jsr act_platform_rider
+        bcc .emit
+        lda S_P1
+        sta S_FORCE_Y
+.emit:
         lda #1
         jsr act_platform
-        ; lift force when the player stands on it
-        lda S_BY
-        sec
-        sbc #8
-        cmp PLAYER_FOOT_Y
-        beq .on_surface
-        bcs .done
-.on_surface:
-        lda S_BY
-        clc
-        adc #2
-        cmp PLAYER_FOOT_Y
-        bcc .done
-        lda #$FE
-        sta S_FORCE_Y
-.done:
         rts
 
 mech_wind:
@@ -864,7 +1003,6 @@ mech_wind:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0

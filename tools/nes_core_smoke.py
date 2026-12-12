@@ -54,7 +54,8 @@ def fixture():
     return bytes(rom), (1, bytes(markers.values()))
 
 def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None, *,
-        input_schedule=None, observe_ram=None, observe_state=None, observe_audio=None):
+        input_schedule=None, observe_ram=None, observe_state=None, observe_audio=None,
+        observe_video=None):
     if input_schedule is not None and restaurant_probe:
         raise ValueError("Choose either scheduled input or the restaurant replay")
     lib=C.CDLL(str(core.resolve()))
@@ -89,7 +90,10 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
         def video(p,w,h,pitch):
             if p and w and h:
                 state["video"]+=1
-                state["last"]=(w,h,pitch,hashlib.sha256(C.string_at(p,pitch*h)).hexdigest())
+                pixels=C.string_at(p,pitch*h)
+                state["last"]=(w,h,pitch,hashlib.sha256(pixels).hexdigest())
+                if observe_video is not None:
+                    observe_video(state.get("frame", -1), pixels, w, h, pitch, state["format"])
         @AUDIO
         def audio(l,r):
             state["audio"]+=1
@@ -134,6 +138,7 @@ def run(core, rom, frames, synthetic, restaurant_probe=False, expected_ram=None,
                 state_buffer = C.create_string_buffer(state_size)
                 serialize = bind("retro_serialize", C.c_bool, C.c_void_p, C.c_size_t)
             for i in range(frames):
+                state["frame"] = i
                 if restaurant_probe:
                     state["keys"]={3} if 120<=i<=640 and i%90<12 else ({7,8} if (i-730)%55<27 else {7}) if i>=730 else set()
                 elif input_schedule is not None:
