@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "rom_sha256": "317343b30d1795355f87cd630baf798c9d32f2635d1ceac4fb6b951b00df62da",
-  "status": "ROM-inventory-backed candidates; all except 0x25/0x27 need live per-bank animation/interaction proof",
+  "status": "ROM-backed native actor source-bank candidates; real PAL core isolated object-render differential verified for selected IDs; combat and multi-stage integration unverified",
   "record_format": {
     "enemy": "(16*layout_x+tile_x,16*layout_y+tile_y,stock_id)",
     "crate": "(16*ordinal+tile_x,16*4+tile_y)",
@@ -82,8 +82,7 @@
       "source_area": "4-1",
       "native_enemy_ids": [
         48,
-        49,
-        50
+        49
       ],
       "selection": "cycle-through-stock-object-ids-per-stage",
       "sprite_requirement": "use exact source PAL stage sprite_bank, not the bakery default",
@@ -92,7 +91,6 @@
     "4-2": {
       "source_area": "4-1",
       "native_enemy_ids": [
-        50,
         49,
         48
       ],
@@ -115,7 +113,6 @@
       "source_area": "9-1",
       "native_enemy_ids": [
         55,
-        58,
         22
       ],
       "selection": "cycle-through-stock-object-ids-per-stage",
@@ -136,7 +133,6 @@
       "source_area": "9-1",
       "native_enemy_ids": [
         55,
-        58,
         22
       ],
       "selection": "cycle-through-stock-object-ids-per-stage",
