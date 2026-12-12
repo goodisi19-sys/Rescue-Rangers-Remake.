@@ -510,16 +510,29 @@ mech_load:
         sta S_P2
         rts
 
-; A = frame low, X = period -> A = remainder. Preserves X. Clobbers Y.
+ ; X = period (nonzero), return full 16-bit frame modulo period.
+; Fixed 16 iterations; no new state. Preserve X, clobber Y and scratch.
 act_mod:
         stx S_TMP1
+        lda S_FRAME
+        sta S_TMP2
+        lda S_FRAME + 1
+        sta S_TMP0
+        lda #0
+        ldy #16
 .loop:
+        asl S_TMP2
+        rol S_TMP0
+        rol a
+        bcs .subtract
         cmp S_TMP1
-        bcc .done
+        bcc .next
+.subtract:
         sec
         sbc S_TMP1
+.next:
+        dey
         bne .loop
-.done:
         rts
 
 ; append a rect: S_BX, S_BY, S_TMP1=type, S_TMP0=size
@@ -678,7 +691,6 @@ mech_steam:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0              ; t
         lda S_P0
@@ -874,7 +886,6 @@ mech_press:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0
@@ -912,7 +923,6 @@ mech_electric:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0
@@ -993,7 +1003,6 @@ mech_wind:
         lda S_P0
         beq .done
         tax
-        lda S_FRAME
         jsr act_mod
         sta S_TMP0
         lda S_P0
