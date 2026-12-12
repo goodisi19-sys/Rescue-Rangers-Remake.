@@ -17,6 +17,12 @@ def schedule(kind):
         if kind == "left_throw": return ({6, 0, 8} if f % 90 < 30 else {6, 0})
         if kind == "right_throw": return ({7, 0, 8} if f % 90 < 30 else {7, 0})
         if kind == "center_throw": return ({0, 8} if f % 70 < 24 else {0})
+        if kind == "jump_throw":
+            # Repeated ordinary jump/throw windows while walking toward the
+            # arena centre; unlike the old probes this does not hold B every
+            # frame, so the native carry/throw edge can be observed.
+            phase = f % 96
+            return ({7, 8} if phase < 12 else ({7, 0} if phase < 36 else {6}))
         return set()
     return keys
 
@@ -30,7 +36,7 @@ def main():
     run(a.core,bytes(image),a.capture_frame+1,False,input_schedule=lambda f: ({3} if 120<=f<=640 and f%90<12 else ({7,8} if f>=730 and (f%80)<38 else {7}) if f>=730 else set()),observe_state=save,observe_ram=noop)
     if "blob" not in captured: raise SystemExit("state capture missed requested frame")
     out=[]
-    for name in ("left_throw","right_throw","center_throw"):
+    for name in ("left_throw","right_throw","center_throw","jump_throw"):
         states=[]
         def obs(f,r):
             if f%10==0: states.append((f,r[0x40],r[0x72],r[0x73],r[0xA7]))
@@ -38,3 +44,4 @@ def main():
         out.append({"probe":name,"states":states[-8:],"advanced":any(x[3]!=0 for x in states)})
     print(json.dumps({"slot":a.slot,"capture_frame":a.capture_frame,"probes":out},indent=2))
 if __name__=="__main__": main()
+
