@@ -43,7 +43,8 @@ class TestArtManifestContract(unittest.TestCase):
     def test_rejects_unexpected_chr_page_mutation(self):
         source = bytes(16 + 8*16384 + 32*4096)
         cart = bytearray(source)
-        cart[16 + 8*16384 + 16] = 3
+        cart[m.CONFIG] = 27  # The diagnostic background is page 27, not page zero.
+        cart[16 + 8*16384 + 16] = 3  # Unrelated stock/sprite page zero.
         bp = {"screens": [{"id": "S01", "rows": ["."*16]*15}]}
         pages = {"S01": bytes([0x93]*240)}
         with self.assertRaisesRegex(ValueError, "CHR outside"):
