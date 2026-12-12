@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "scope": "Original PAL diagnostic captures only; not authored art compatibility or combat acceptance. IDs decimal; offsets file-relative.",
+  "frames": [
+    700,
+    750,
+    800
+  ],
+  "groups": [
+    {
+      "stages": [
+        "1-1",
+        "1-2"
+      ],
+      "source_area": "1-1",
+      "sprite_bank": 0,
+      "palette_offset": 61742,
+      "ids": [
+        37,
+        39
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "2-1"
+      ],
+      "source_area": "2-1",
+      "sprite_bank": 2,
+      "palette_offset": 61806,
+      "ids": [
+        42,
+        40,
+        41
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "2-2",
+        "6-1"
+      ],
+      "source_area": "6-1",
+      "sprite_bank": 6,
+      "palette_offset": 61838,
+      "ids": [
+        51,
+        56
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "3-1",
+        "3-2"
+      ],
+      "source_area": "3-1",
+      "sprite_bank": 3,
+      "palette_offset": 61822,
+      "ids": [
+        44,
+        57,
+        60
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "4-1",
+        "4-2"
+      ],
+      "source_area": "4-1",
+      "sprite_bank": 4,
+      "palette_offset": 61969,
+      "ids": [
+        48,
+        49
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "5-1"
+      ],
+      "source_area": "5-1",
+      "sprite_bank": 5,
+      "palette_offset": 61854,
+      "ids": [
+        45,
+        46,
+        47
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    },
+    {
+      "stages": [
+        "5-2",
+        "6-2"
+      ],
+      "source_area": "9-1",
+      "sprite_bank": 8,
+      "palette_offset": 62162,
+      "ids": [
+        55,
+        22
+      ],
+      "classification": "render candidates; individual enemy behavior requires controlled verification"
+    }
+  ]
+}
