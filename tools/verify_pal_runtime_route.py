@@ -205,18 +205,70 @@ def verify_streams(core, source):
             "gameplay_checkpoints": state, "full_clear": False}
 
 
+
+def verify_active_pilot_route(core, source):
+    """Full active stock pilot test; diagnostic empty hazards, no RAM writes."""
+    validate_rom(source)
+    authored = blueprints()
+    cartridge, manifest = build_private_image(source, authored, diagnostic_pits=True,
+                                              pilot_native_streams=True)
+    inputs, observation = _adaptive_route_controller(authored)
+    milestones = []
+    hp_changes = []
+    first_fall = None
+    last_step = None
+    last_hp = None
+    last_state = None
+
+    def observe(frame, ram):
+        nonlocal last_step, last_hp, last_state, first_fall
+        observation(frame, ram)
+        state = (ram[GAME_STATE], ram[AREA], ram[STEP])
+        if state[0] == 4 and state[1] == 0:
+            if state[2] != last_step:
+                milestones.append({"frame": frame, "step": state[2],
+                                   "camera": ram[CAMERA_X]})
+                last_step = state[2]
+            hp = ram[0xA7]
+            if last_hp is not None and hp < last_hp:
+                hp_changes.append({"frame": frame, "from": last_hp, "to": hp,
+                                   "step": state[2], "camera": ram[CAMERA_X],
+                                   "fine_scroll": ram[0x10], "player_x": ram[0xC0],
+                                   "foot_y": ram[0xC2]})
+            last_hp = hp
+            if (first_fall is None and state[2] == 0 and ram[CAMERA_X] == 6
+                    and ram[0xC2] >= 232):
+                first_fall = {"frame": frame, "camera": ram[CAMERA_X],
+                              "fine_scroll": ram[0x10], "foot_y": ram[0xC2]}
+        last_state = state
+
+    run(core, cartridge, 3200, False, input_schedule=inputs, observe_ram=observe)
+    route = [item["step"] for item in milestones]
+    status = {"route": milestones, "hp_loss": hp_changes,
+              "first_fall_at_S07": first_fall, "final_state": last_state,
+              "stock_records": manifest["object_and_prize_streams"]["records"],
+              "hazards": "diagnostic empty pits, not native damage",
+              "no_ram_writes": True, "full_clear": False}
+    if route[:3] != [0, 3, 4]:
+        raise RuntimeError(f"Active pilot route blocked; no enemies removed: {status}")
+    status["full_clear"] = True
+    return status
+
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--rom", required=True, type=Path)
     ap.add_argument("--core", required=True, type=Path)
     ap.add_argument("--pilot-native-streams", action="store_true")
+    ap.add_argument("--active-route", action="store_true", help="3200f active-stock pilot acceptance; fails closed")
     ap.add_argument("--frames-dir", type=Path, help="Private real PAL screenshots; never commit")
     a = ap.parse_args()
     try:
         source = a.rom.read_bytes()
         with redirect_stdout(sys.stderr):
-            result = verify_route(a.core, source, frames_dir=a.frames_dir)
-            if a.pilot_native_streams:
+            result = verify_active_pilot_route(a.core, source) if a.active_route else verify_route(a.core, source, frames_dir=a.frames_dir)
+            if a.pilot_native_streams and not a.active_route:
                 result["stock_stream_pilot"] = verify_streams(a.core, source)
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, RuntimeError) as error:
