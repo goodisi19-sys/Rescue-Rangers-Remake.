@@ -1,5 +1,6 @@
 extends SceneTree
 const GAME = preload("res://pixel/campaign.tscn")
+const BonusRound = preload("res://pixel/bonus_round.gd")
 var failed = 0
 var checks = 0
 func check(ok: bool, label: String) -> void:
@@ -120,6 +121,59 @@ func run() -> void:
 	check(g.saved_badges==5 and g.saved_hp==4,"badge and HP saved")
 	g.start_campaign(true)
 	check(g.badges==5 and g.max_hp==5 and g.hp==4,"resume restores expanded health")
+	# Actual controller step tests for the one-shot bonus round.
+	var neutral = [false,false,false,false,false,false]
+	var action = [false,false,false,true,false,false]
+	var left = [true,false,false,false,false,false]
+	g.menu = false
+	g.finished = false
+	g.bonus_round.begin()
+	g.tick(1.0/60.0,neutral)
+	g.tick(1.0/60.0,action)
+	check(g.bonus_round.holding,"bonus ball picked up with normal action")
+	g.tick(1.0/60.0,neutral)
+	g.tick(1.0/60.0,action)
+	check(g.bonus_round.flying and not g.bonus_round.holding,"bonus ball thrown with second action")
+	for i in range(150):
+		g.tick(1.0/60.0,neutral)
+	check(not g.bonus_round.active,"one throw returns to next stage")
+	g.bonus_round.begin()
+	g.tick(1.0/60.0,neutral)
+	var origin = g.bonus_round.x
+	for i in range(12):
+		g.tick(1.0/60.0,left)
+	check(g.bonus_round.x<origin-20,"bonus character moves under regular controls")
+	for i in range(720):
+		g.tick(1.0/60.0,neutral)
+	check(not g.bonus_round.active,"bonus countdown expires safely")
+	# Aim a real throw at the moving +2 target, using only controller input.
+	g.lives=3
+	g.bonus_round.begin()
+	g.tick(1.0/60.0,neutral)
+	g.tick(1.0/60.0,action)
+	# Throw as target two approaches the swept ball line.
+	for i in range(540):
+		g.tick(1.0/60.0,neutral)
+		var future = g.bonus_round.clock+(BonusRound.FLOOR_Y-58.0-BonusRound.TARGET_Y)/410.0
+		var target = BonusRound.LEFT+fposmod(296.0+future*145.0,BonusRound.RIGHT-BonusRound.LEFT)
+		if absf(target-g.bonus_round.x)<12:
+			break
+	g.tick(1.0/60.0,action)
+	for i in range(150):
+		g.tick(1.0/60.0,neutral)
+	check(g.lives==5,"timed ordinary throw wins two lives")
+	g.load_stage(0)
+	g.pos = g.exits[0]
+	g.grounded = true
+	g.tick_markers(true)
+	while not g.dialogue_lines.is_empty():
+		g.advance_dialogue()
+	check(g.stage_index==1 and g.bonus_round.active,"real stage exit opens bonus round")
+	g.tick(1.0/60.0,neutral)
+	g.tick(1.0/60.0,[false,false,false,false,true,false])
+	for i in range(100):
+		g.tick(1.0/60.0,neutral)
+	check(not g.bonus_round.active and g.stage_index==1,"up skips and resumes next stage")
 	DirAccess.remove_absolute(g.save_path)
 	print("REWARD TESTS ", "PASSED" if failed==0 else "FAILED", ": ",checks," checks; ",placements," placed, ",hidden," hidden")
 	quit(0 if failed==0 else 1)

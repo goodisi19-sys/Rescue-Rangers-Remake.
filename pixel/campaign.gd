@@ -11,6 +11,7 @@ var stage_art: Texture2D
 var loaded_art_stage = -1
 const OBJECT_ART = preload("res://pixel/art/objects.svg")
 const Rewards = preload("res://pixel/reward_rules.gd")
+const BonusRound = preload("res://pixel/bonus_round.gd")
 const REWARD_ART = preload("res://pixel/art/rewards.svg")
 const ENEMY_ART = preload("res://pixel/art/enemy_deluxe.svg")
 const BOSS_ART = preload("res://pixel/art/boss_deluxe.svg")
@@ -54,6 +55,8 @@ var saved_badges = 0
 var saved_hp = 3
 var reward_summary: Dictionary = {}
 var reward_summary_time = 0.0
+var bonus_round = BonusRound.new()
+var pending_bonus_round = false
 var doors: Array[Dictionary] = []
 var checkpoints: Array[Vector2] = []
 var exits: Array[Vector2] = []
@@ -165,6 +168,8 @@ func start_campaign(resume: bool) -> void:
 	reward_stage = -1
 	reward_summary.clear()
 	reward_summary_time = 0.0
+	bonus_round.active = false
+	pending_bonus_round = false
 	main_snapshot.clear()
 	load_stage(saved_stage if resume and has_save else 0)
 	save_progress()
@@ -178,6 +183,7 @@ func art_offset(index: int) -> int:
 	return result
 
 func load_stage(index: int, optional_id: String = "", spawn_override: Vector2 = Vector2(-1,-1)) -> void:
+	bonus_round.active = false
 	stage_index = clampi(index,0,11)
 	if reward_stage != stage_index:
 		reward_stage = stage_index
@@ -766,6 +772,7 @@ func enter_door() -> void:
 				return
 
 func next_stage() -> void:
+	pending_bonus_round = stage_index<11
 	if EXIT_DIALOGUE.has(stage_index):
 		begin_dialogue(str(EXIT_DIALOGUE[stage_index]),true)
 	else:
@@ -805,6 +812,10 @@ func advance_stage() -> void:
 	load_stage(stage_index+1)
 	save_progress()
 	show_message(str(level["title"]))
+	if pending_bonus_round:
+		pending_bonus_round = false
+		bonus_round.begin()
+		fingers.clear()
 
 func spawn_reward(p: Vector2, kind: String, id: String) -> void:
 	if kind not in Rewards.ITEMS or id.is_empty() or collected_rewards.has(id):
@@ -930,6 +941,9 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	if menu or editing or finished or pause_in_game:
 		return
+	if bonus_round.active:
+		tick_bonus_round(dt,controls)
+		return
 	if not dialogue_lines.is_empty():
 		var pressed_now = bool(controls[2]) or bool(controls[3]) or bool(controls[4])
 		if pressed_now and not dialogue_pressed:
@@ -995,6 +1009,22 @@ func tick(dt: float, controls: Array) -> void:
 		return
 	camera_x = clampf(pos.x-VIEW_W*0.42,0,maxf(0,world_width-VIEW_W))
 
+func tick_bonus_round(dt: float, controls: Array) -> void:
+	var prize = bonus_round.step(dt,controls)
+	if prize.is_empty():
+		return
+	match prize:
+		"one": lives = mini(9,lives+1)
+		"two": lives = mini(9,lives+2)
+		"heart": hp = mini(max_hp,hp+1)
+	# Award only once after the result screen; save the completed next-stage entry.
+	save_progress()
+	fingers.clear()
+	prev_action = bool(controls[3])
+	prev_up = bool(controls[4])
+	reward_summary_time = 0.0
+
+
 func desired_music_cue() -> int:
 	if not app_focused or pause_in_game or editing:
 		return -1
@@ -1002,7 +1032,7 @@ func desired_music_cue() -> int:
 		return 0x1a
 	if menu:
 		return 1
-	if not bonus_id.is_empty():
+	if bonus_round.active or not bonus_id.is_empty():
 		return 0x1c
 	if not boss.is_empty():
 		if int(boss["hp"])<=0:
@@ -1444,8 +1474,71 @@ func draw_player() -> void:
 func world_left() -> float:
 	return maxf(0,(VIEW_W-world_width))
 
+func draw_bonus_round() -> void:
+	# Pixel-art fairground presentation, not a menu overlay on the next map.
+	px(Rect2(0,0,960,540),"#232239")
+	px(Rect2(104,72,752,335),"#4c354b")
+	px(Rect2(114,82,732,312),"#6c4550")
+	for x in range(126,840,48):
+		px(Rect2(x,90,12,298),"#593749")
+		px(Rect2(x+12,90,3,298),"#835058")
+	px(Rect2(104,72,752,9),"#e0ad65")
+	px(Rect2(104,393,752,14),"#b87545")
+	px(Rect2(104,407,752,8),"#71414a")
+	for x in range(108,854,38):
+		px(Rect2(x,398,33,3),"#e3b478")
+	text_at(Vector2(260,42),"БОНУСНАЯ ИГРА",34,Color("#ffe6a5"))
+	text_at(Vector2(135,116),"R/R: %d / 50"%int(reward_summary.get("rr",0)),20,Color("#fff0bd"))
+	text_at(Vector2(505,116),"Медали: %d"%badges,20,Color("#fff0bd"))
+	text_at(Vector2(710,42),"%02d"%maxi(0,ceili(10.0-bonus_round.clock)),30,Color("#ffe6a5"))
+	for i in range(3):
+		var x = roundf(bonus_round.target_x(i))
+		var y = BonusRound.TARGET_Y
+		px(Rect2(x-24,y-31,48,62),"#34263d")
+		px(Rect2(x-21,y-28,42,55),["#7894b0","#d9a24c","#c45b64"][i])
+		px(Rect2(x-19,y-27,38,3),"#fce4b4")
+		px(Rect2(x-19,y+23,38,3),"#493548")
+		if i<2:
+			draw_texture_rect_region(REWARD_ART,Rect2(x-18,y-25,36,36),Rect2(160,0,40,40))
+			text_at(Vector2(x-12,y+25),"+%d"%(i+1),17,Color("#fff7d7"))
+		else:
+			px(Rect2(x-14,y-10,12,11),"#ffd7bc")
+			px(Rect2(x+2,y-10,12,11),"#ffd7bc")
+			px(Rect2(x-10,y+1,20,8),"#f37b73")
+			px(Rect2(x-5,y+9,10,5),"#f37b73")
+	var foot = Vector2(roundf(bonus_round.x),BonusRound.FLOOR_Y)
+	if hero_texture!=null:
+		var frame = 4 if bonus_round.holding else 0
+		draw_set_transform(foot,0,Vector2(2*bonus_round.facing,2))
+		draw_texture_rect_region(hero_texture,Rect2(-16,-32,32,32),Rect2(frame*32,32 if dale else 0,32,32))
+		draw_set_transform(Vector2.ZERO)
+	if bonus_round.result.is_empty():
+		var b = Vector2(roundf(bonus_round.ball_x),roundf(bonus_round.ball_y))
+		px(Rect2(b-Vector2(14,10),Vector2(28,20)),"#702b3d")
+		px(Rect2(b-Vector2(10,14),Vector2(20,28)),"#702b3d")
+		px(Rect2(b-Vector2(10,10),Vector2(20,20)),"#d75449")
+		px(Rect2(b-Vector2(6,9),Vector2(8,5)),"#ffb48c")
+		px(Rect2(b+Vector2(0,7),Vector2(8,3)),"#ab3a43")
+		text_at(Vector2(225,273),"Бери шар кнопкой B и бросай вверх!",23,Color("#ffe7be"))
+		text_at(Vector2(321,433),"↑ — пропустить раунд",18,Color("#e2ba90"))
+	else:
+		var result_text = {"one":"+1 жизнь","two":"+2 жизни","heart":"+1 сердце","miss":"В другой раз!","skip":"Продолжаем!"}
+		text_at(Vector2(340,265),str(result_text.get(bonus_round.result,"")),30,Color("#ffdd8f"))
+	if bool(reward_summary.get("badge",false)):
+		draw_texture_rect_region(REWARD_ART,Rect2(182,185,48,48),Rect2(200,0,40,40))
+		text_at(Vector2(238,216),"Медаль получена!",20,Color("#ffe6a5"))
+
+
 func _draw() -> void:
 	if font==null:
+		return
+	if bonus_round.active and not menu:
+		draw_bonus_round()
+		if not pad_active or editing:
+			draw_controls()
+		if pause_in_game:
+			px(Rect2(320,210,320,85),"#211e2c")
+			text_at(Vector2(414,263),"ПАУЗА",32)
 		return
 	draw_rect(Rect2(0,0,960,540),Color("#201e2b"))
 	draw_set_transform(Vector2(world_left()-camera_x*2,60),0,Vector2(2,2))
