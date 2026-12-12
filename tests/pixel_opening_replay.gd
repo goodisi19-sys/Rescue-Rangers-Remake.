@@ -80,6 +80,7 @@ func run() -> void:
 		["res://tests/pixel_test_range_inputs.json",9],
 		["res://tests/pixel_clock_tower_inputs.json",9],
 		["res://tests/pixel_airship_inputs.json",9],
+		["res://tests/pixel_bridge_inputs.json",10],
 	]
 	for i in range(routes.size()):
 		if not passed:
@@ -87,10 +88,12 @@ func run() -> void:
 		passed = replay_stage(g,routes[i][0],routes[i][1],secret_stage)
 		if i == secret_stage:
 			break
+	if secret_stage < 0:
+		passed = passed and g.finished
 	set_keys([])
 	DirAccess.remove_absolute(SAVE_PATH)
 	if passed and secret_stage < 0:
-		print("Reached stage ", g.stage_index+1, " through keyboard gameplay, spawn=",g.pos)
+		print("Campaign completed through keyboard gameplay. Score=",g.score," lives=",g.lives)
 	quit(0 if passed else 1)
 
 func verify_secret(g, stage_index: int) -> bool:
@@ -134,6 +137,9 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 			var lives = g.lives
 			g._physics_process(1.0/60.0)
 			frame += 1
+			if g.reset_requested:
+				push_error("Game over on stage %d, frame %d" % [stage_index+1,frame])
+				return false
 			var secret_frame = {0:423,2:402,4:207,5:609}.get(stage_index,-1)
 			if stage_index == secret_stage and frame == int(secret_frame):
 				return verify_secret(g,stage_index)
@@ -151,8 +157,12 @@ func replay_stage(g, route_path: String, expected_rooms: int, secret_stage: int)
 					push_error("Secret input is missing for stage %d" % (stage_index+1))
 					return false
 				print("Exit stage=",stage_index+1," frame=",frame," visits=",visits," lives=",g.lives," losses=",losses," score=",g.score)
-				if visits.size()==expected_rooms and g.lives>0 and (g.boss.is_empty() or int(g.boss["hp"])==0) and advance_dialogue(g) and g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
-					return true
+				var boss_defeated = g.boss.is_empty() or int(g.boss["hp"])==0
+				if visits.size()==expected_rooms and g.lives>0 and boss_defeated and advance_dialogue(g):
+					if stage_index == 11:
+						return g.finished and int(g.boss.get("hp",-1))==0
+					if g.stage_index==stage_index+1 and g.rooms[0].screen.id=="S01":
+						return true
 				push_error("Unexpected route or story transition from stage %s" % (stage_index+1))
 				return false
 	push_error("Keyboard route did not reach exit at frame %s, x=%s" % [frame,g.pos.x])
