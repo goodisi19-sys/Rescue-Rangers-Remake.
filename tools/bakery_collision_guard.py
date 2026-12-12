@@ -2,7 +2,10 @@
 Native collision classes must be supplied from independently verified PAL data.
 This module does not patch ROM or infer collision from artwork.
 """
-PAL_REFERENCE = {".": 0x93, "#": 0xD3, "=": 0xC0, "~": 0xA7}
+# Only bindings proven by the read-only PAL probes belong here.  In
+# particular, 0xA7 was used by old diagnostic fixtures as a convenient
+# supporting tile; it is not a verified native hazard binding.
+PAL_REFERENCE = {".": 0x93, "#": 0xD3, "=": 0xC0}
 MARKERS = set("PXbe*DC!")
 
 def bind_screen(rows, art, verified_classes):
@@ -15,6 +18,8 @@ def bind_screen(rows, art, verified_classes):
         if symbol in MARKERS:
             result.append(PAL_REFERENCE["."])
             continue
+        if symbol == "~":
+            raise ValueError("Native hazard binding is not verified for the PAL tileset")
         if symbol not in PAL_REFERENCE:
             raise ValueError(f"Unknown terrain at {pos}: {symbol}")
         if symbol != "." or tile is None:
